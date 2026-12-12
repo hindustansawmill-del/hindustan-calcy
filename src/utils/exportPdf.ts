@@ -15,9 +15,12 @@ import { FOREST_EXEMPTION_PAGES } from './forestExemptionPagesBase64';
 import { numberToIndianCurrencyWords, formatIndianCurrency } from './indianNumberWords';
 import { sortTimberEntries, calculateRFT, calculateSheetAmount, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit, resolveSheetWidth, formatValue, getCutLogItemDescription, getCutLogItemSectionHeading, getInvoiceItemWidth, hasWidthGroupTransition, normalizeTeakGrade } from './calculator';
 import {
+  formatRoundLogGirthDisplay,
+  formatRoundLogLengthDisplay,
   formatRoundLogNo,
-  groupRoundLogsBySpeciesFirst,
-  getRoundLogUnitConfig
+  formatRoundLogSlabHeading,
+  formatRoundLogSpeciesHeading,
+  groupRoundLogsBySpeciesFirst
 } from './roundLogCalculator';
 
 export interface ProformaInvoiceExportData {
@@ -310,7 +313,7 @@ export function createProformaInvoiceDoc(
   const roundLogInputUnit = invoiceData?.roundLogInputUnit || sheet.roundLogInputUnit || 'girth_ft_length_ft';
   const roundLogSlabRates = invoiceData?.roundLogSlabRates || sheet.roundLogSlabRates || {};
 
-  const { speciesSections, overallTotals: roundOverallTotals } = groupRoundLogsBySpeciesFirst(
+  const { speciesSections, overallTotals: roundOverallTotals, averages: roundAverages } = groupRoundLogsBySpeciesFirst(
     roundLogItems,
     roundLogOutputUnit,
     roundLogInputUnit,
@@ -840,11 +843,11 @@ export function createProformaInvoiceDoc(
     let globalSlNo = 1;
     let itemIdx = 0;
     for (const spSec of speciesSections) {
-      // 1. Parent Header: Wood Species Banner
+      // 1. Parent Header: Wood Species Banner (with total log count in brackets)
       const speciesBorder = { top: 0.2, bottom: 0.2, left: 0.2, right: 0.2 };
       tableBody.push([
         {
-          content: spSec.woodType.toUpperCase(),
+          content: formatRoundLogSpeciesHeading(spSec.woodType, spSec.totalPieces),
           colSpan: 5,
           styles: {
             fontStyle: 'bold',
@@ -859,11 +862,9 @@ export function createProformaInvoiceDoc(
       ]);
 
       for (const slabGroup of spSec.slabGroups) {
-        // 2. Girth Slab Sub-section Header inside this wood
+        // 2. Girth Slab Sub-section Header inside this wood (with slab log count in brackets)
         const slabBorder = { top: 0.2, bottom: 0.2, left: 0.2, right: 0.2 };
-        const slabBannerTitle = slabGroup.slabTitle.endsWith('Logs')
-          ? slabGroup.slabTitle
-          : `${slabGroup.slabTitle} Logs`;
+        const slabBannerTitle = formatRoundLogSlabHeading(slabGroup.slabTitle, slabGroup.totalPieces);
 
         tableBody.push([
           {
@@ -884,9 +885,8 @@ export function createProformaInvoiceDoc(
         // 3. Individual Log Rows (5 columns: Sl No, Log No, Length, Girth, Volume)
         const itemBorder = { top: 0, bottom: 0.2, left: 0.2, right: 0.2 };
         for (const it of slabGroup.items) {
-          const rowCfg = getRoundLogUnitConfig(it.inputUnit || roundLogInputUnit);
-          const lStr = `${it.length} ${rowCfg.lengthUnit}`;
-          const gStr = it.girthFtInStr || (it.girthInches !== undefined ? `${formatValue(it.girthInches, 1)}"` : `${it.girth}`);
+          const lStr = formatRoundLogLengthDisplay(it.length, it.inputUnit, roundLogInputUnit);
+          const gStr = formatRoundLogGirthDisplay(it, roundLogInputUnit);
           const activeVol = roundLogOutputUnit === 'CFT' ? (it.cft || it.volume) : (it.cbm || it.volume);
           const zebraBg = (itemIdx++ % 2 === 0) ? [255, 255, 255] : [219, 232, 248];
 
@@ -895,7 +895,7 @@ export function createProformaInvoiceDoc(
             { content: formatRoundLogNo(it), styles: { lineWidth: itemBorder, halign: 'center', fillColor: zebraBg, cellPadding: { top: 0.45, bottom: 0.45 } } },
             { content: lStr, styles: { lineWidth: itemBorder, halign: 'center', fontStyle: 'bold', fillColor: zebraBg, cellPadding: { top: 0.45, bottom: 0.45 } } },
             { content: gStr, styles: { lineWidth: itemBorder, halign: 'center', fontStyle: 'bold', fillColor: zebraBg, cellPadding: { top: 0.45, bottom: 0.45 } } },
-            { content: formatValue(activeVol, 4), styles: { lineWidth: itemBorder, halign: 'right', fontStyle: 'bold', fillColor: zebraBg, cellPadding: { right: 2.5, top: 0.45, bottom: 0.45 } } }
+            { content: formatValue(activeVol, 2), styles: { lineWidth: itemBorder, halign: 'center', fontStyle: 'bold', fillColor: zebraBg, cellPadding: { top: 0.45, bottom: 0.45 } } }
           ]);
         }
       }
@@ -913,19 +913,19 @@ export function createProformaInvoiceDoc(
           {
             content: isMeasurementOnly
               ? `${slabLabel}  :  ${slabGroup.totalPieces} logs`
-              : `${slabLabel}  :  ${slabGroup.totalPieces} logs   ${formatValue(slabGroup.totalVolume, 4)} ${roundLogOutputUnit}  @  Rs. ${formatValue(slabGroup.rate, 2)}  =`,
+              : `${slabLabel}  :  ${slabGroup.totalPieces} logs   ${formatValue(slabGroup.totalVolume, 2)} ${roundLogOutputUnit}  @  Rs. ${formatValue(slabGroup.rate, 2)}  =`,
             colSpan: 4,
             styles: {
               fontStyle: 'bold',
-              halign: 'left',
-              cellPadding: { left: 5.0, top: 0.5, bottom: 0.5 },
+              halign: 'right',
+              cellPadding: { right: 2.5, top: 0.5, bottom: 0.5 },
               fillColor: pricingBg,
               lineWidth: pricingBorder
             }
           },
           {
             content: isMeasurementOnly
-              ? `${formatValue(slabGroup.totalVolume, 4)} ${roundLogOutputUnit}`
+              ? `${formatValue(slabGroup.totalVolume, 2)} ${roundLogOutputUnit}`
               : `Rs. ${formatIndianCurrency(slabGroup.subtotal)}`,
             styles: {
               fontStyle: 'bold',
@@ -946,19 +946,19 @@ export function createProformaInvoiceDoc(
           {
             content: isMeasurementOnly
               ? `Total ${spSec.woodType.toUpperCase()}  :  ${spSec.totalPieces} logs`
-              : `Total ${spSec.woodType.toUpperCase()}  :  ${spSec.totalPieces} logs  |  ${formatValue(roundLogOutputUnit === 'CFT' ? spSec.totalCft : spSec.totalCbm, 4)} ${roundLogOutputUnit}  =`,
+              : `Total ${spSec.woodType.toUpperCase()}  :  ${spSec.totalPieces} logs  |  ${formatValue(roundLogOutputUnit === 'CFT' ? spSec.totalCft : spSec.totalCbm, 2)} ${roundLogOutputUnit}  =`,
             colSpan: 4,
             styles: {
               fontStyle: 'bold',
-              halign: 'left',
-              cellPadding: { left: 3.5, top: 0.6, bottom: 0.6 },
+              halign: 'right',
+              cellPadding: { right: 2.5, top: 0.6, bottom: 0.6 },
               fillColor: speciesTotalBg,
               lineWidth: speciesTotalBorder
             }
           },
           {
             content: isMeasurementOnly
-              ? `${formatValue(roundLogOutputUnit === 'CFT' ? spSec.totalCft : spSec.totalCbm, 4)} ${roundLogOutputUnit}`
+              ? `${formatValue(roundLogOutputUnit === 'CFT' ? spSec.totalCft : spSec.totalCbm, 2)} ${roundLogOutputUnit}`
               : `Rs. ${formatIndianCurrency(spSec.totalAmount)}`,
             styles: {
               fontStyle: 'bold',
@@ -976,7 +976,7 @@ export function createProformaInvoiceDoc(
     if (!isMeasurementOnly && totalPieces > 0) {
       const totalWoodBorder = { top: 0.3, bottom: 0.3, left: 0.2, right: 0.2 };
       const woodBg: [number, number, number] = [191, 213, 240];
-      const roundVolText = `${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 4)} ${roundLogOutputUnit}`;
+      const roundVolText = `${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 2)} ${roundLogOutputUnit}`;
       tableBody.push([
         {
           content: 'TOTAL MATERIALS',
@@ -1394,12 +1394,19 @@ export function createProformaInvoiceDoc(
     return null;
   }
 
+  function splitGirthFtIn(s: string) {
+    if (!s || typeof s !== 'string') return null;
+    const match = s.trim().match(/^(\d+)\s*'\s*([\d.]+)\s*"$/);
+    if (!match) return null;
+    return { ft: match[1], inPart: match[2] };
+  }
+
   const roundHead = [[
     { content: 'Sl\nNo.', styles: { halign: 'center', valign: 'middle' } },
     { content: 'Log\nNo.', styles: { halign: 'center', valign: 'middle' } },
     { content: 'Length', styles: { halign: 'center', valign: 'middle' } },
     { content: 'Girth', styles: { halign: 'center', valign: 'middle' } },
-    { content: `Volume\n(${roundLogOutputUnit})`, styles: { halign: 'right', valign: 'middle' } }
+    { content: `Volume\n(${roundLogOutputUnit})`, styles: { halign: 'center', valign: 'middle' } }
   ]];
 
   const cutHead = [[
@@ -1467,7 +1474,7 @@ export function createProformaInvoiceDoc(
             styles: { halign: 'center' }
           },
           {
-            content: `${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 4)} ${roundLogOutputUnit}`,
+            content: `${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 2)} ${roundLogOutputUnit}`,
             styles: { halign: 'right', fontStyle: 'bold', cellPadding: { right: 1.8 } }
           }
         ],
@@ -1486,7 +1493,7 @@ export function createProformaInvoiceDoc(
             styles: { halign: 'center' }
           },
           {
-            content: `${effectiveTotalCbm.toFixed(4)} CBM`,
+            content: `${effectiveTotalCbm.toFixed(2)} CBM`,
             styles: { halign: 'right', fontStyle: 'bold', cellPadding: { right: 1.8 } }
           }
         ]
@@ -1503,7 +1510,7 @@ export function createProformaInvoiceDoc(
             styles: { halign: 'center', fontStyle: 'bold' }
           },
           {
-            content: `${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 4)} ${roundLogOutputUnit}`,
+            content: `${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 2)} ${roundLogOutputUnit}`,
             styles: { halign: 'right', fontStyle: 'bold' }
           },
           {
@@ -1681,7 +1688,10 @@ export function createProformaInvoiceDoc(
         const isSectionBanner = (rawRow[0] as any)?.colSpan >= (isRoundLog ? 4 : (totalCutCols - 1)) || (rawRow[1] as any)?.colSpan >= (isRoundLog ? 4 : (totalCutCols - 1));
         if (isSectionBanner) return;
         const raw = (data.cell.text || []).join(' ').trim();
-        if (splitDimension(raw) || splitDecimalNumber(raw)) {
+        if (isRoundLog && data.section === 'body' && data.column.index === 3 && splitGirthFtIn(raw)) {
+          (data.cell as any).customDrawGirth = splitGirthFtIn(raw);
+          data.cell.text = [];
+        } else if (splitDimension(raw) || splitDecimalNumber(raw)) {
           (data.cell as any).customDrawText = raw;
           data.cell.text = [];
         }
@@ -1724,6 +1734,22 @@ export function createProformaInvoiceDoc(
         } else if (!isChargeRow && !isEmptyPaddingRow && !isWidthSpacer) {
           doc.line(10, data.cell.y + data.cell.height, 200, data.cell.y + data.cell.height);
         }
+      }
+
+      if (data.section === 'body' && (data.cell as any).customDrawGirth) {
+        const gParts = (data.cell as any).customDrawGirth as { ft: string; inPart: string };
+        const centerX = data.cell.x + data.cell.width / 2;
+        const baseline = data.cell.y + data.cell.height / 2 + 1.0;
+        const textColor = data.cell.styles.textColor || [0, 0, 0];
+        if (Array.isArray(textColor)) {
+          doc.setTextColor(textColor[0], textColor[1], textColor[2]);
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        const hasDecimalIn = gParts.inPart.includes('.');
+        doc.text(`${gParts.ft}'`, hasDecimalIn ? centerX - 1.5 : centerX - 0.8, baseline, { align: 'right' });
+        doc.text(`${gParts.inPart}"`, hasDecimalIn ? centerX + 6.8 : centerX + 6.4, baseline, { align: 'right' });
+        doc.setTextColor(0, 0, 0);
       }
 
       if ((data.section === 'body' || data.section === 'foot') && (data.cell as any).customDrawText) {
@@ -1836,10 +1862,13 @@ export function createProformaInvoiceDoc(
           }
 
           const scaledAnchorIntDotW = maxItemCftIntDotW * (currentBaseFontSize / baseFontSize);
-          // Strict column confinement: curX anchors item CFT decimals on their decimal point, respects left-alignment indentation, or stays flush right
+          const isCenterAligned = data.cell.styles.halign === 'center';
+          // Strict column confinement: curX anchors item CFT decimals, centers middle-aligned Round Log volumes, respects left-alignment, or stays flush right
           let curX = isItemCftCell
             ? Math.min(Math.max(x + padLeft, x + padLeft + scaledAnchorIntDotW - wInt), Math.max(x + padLeft, x + w - padRight - totalW))
-            : (isLeftAligned ? (x + padLeft) : Math.max(x + padLeft, x + w - padRight - totalW));
+            : (isCenterAligned
+              ? Math.max(x + padLeft, x + (w - totalW) / 2)
+              : (isLeftAligned ? (x + padLeft) : Math.max(x + padLeft, x + w - padRight - totalW)));
 
           doc.setFont('helvetica', isBold ? 'bold' : 'normal');
           doc.setFontSize(currentBaseFontSize);
@@ -1870,7 +1899,7 @@ export function createProformaInvoiceDoc(
       : Array.from(new Set(items.map((it) => getCutLogItemSectionHeading(it as any).trim().toUpperCase()).filter(Boolean)));
     const woodNameText = uniqueWoods.length > 0 ? uniqueWoods.join(', ') : 'TIMBER';
     const qtyCountText = isRoundLog ? `${totalPieces} logs` : `${totalPieces} pcs`;
-    const cbmText = effectiveTotalCbm.toFixed(4);
+    const cbmText = isRoundLog ? effectiveTotalCbm.toFixed(2) : effectiveTotalCbm.toFixed(4);
     const vehText = motorVehicleNo || '__________';
     const gstInvText = gstNumber || '__________';
     const datedText = formattedDate || '__________';
@@ -2142,8 +2171,9 @@ export function createProformaInvoiceDoc(
   // 4. Bottom Summary, Terms, Tax & Bank Details
   // -------------------------------------------------------------
   let bottomY = finalY;
+  const avgRowHeight = isRoundLog && roundAverages ? 5.5 : 0;
   // If not enough room on current page, add new page
-  if (bottomY > 238) {
+  if (bottomY > (avgRowHeight > 0 ? 232.5 : 238)) {
     doc.addPage();
     bottomY = 15;
   }
@@ -2160,7 +2190,27 @@ export function createProformaInvoiceDoc(
   doc.setFontSize(8.2);
   doc.text(amountInWords, 11.5, bottomY + 6.3);
 
-  const blockY = bottomY + 7.5;
+  // A2. Round Log Average Length & Average Girth Row (right after Amount Chargeable)
+  if (isRoundLog && roundAverages) {
+    const avgY = bottomY + 7.5;
+    doc.rect(10, avgY, 190, avgRowHeight);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.6);
+    doc.setTextColor(60, 60, 60);
+    doc.text('Average Length :', 11.5, avgY + 3.7);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text(roundAverages.avgLengthText, 34.5, avgY + 3.7);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(60, 60, 60);
+    doc.text('Average Girth :', 105, avgY + 3.7);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(0, 0, 0);
+    doc.text(roundAverages.avgGirthText, 126, avgY + 3.7);
+  }
+
+  const blockY = bottomY + 7.5 + avgRowHeight;
   const blockHeight = 31;
 
   // Outer container for Bank Details (Left), UPI Scanner (Middle), and Seals (Right)

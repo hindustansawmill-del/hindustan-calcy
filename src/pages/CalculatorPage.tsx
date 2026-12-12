@@ -205,8 +205,8 @@ const WhatsAppLogo: React.FC<{ size?: number }> = ({ size = 24 }) => (
   </svg>
 );
 
-type CalcWorkflowStep = 1 | 3 | 4 | 5 | 6 | 7 | 12 | 15;
-const CALC_STEP_ORDER: CalcWorkflowStep[] = [1, 3, 4, 5, 6, 7, 15];
+type CalcWorkflowStep = 1 | 3 | 4 | 5 | 6 | 7 | 12;
+const CALC_STEP_ORDER: CalcWorkflowStep[] = [1, 3, 4, 5, 6, 7];
 
 export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   sheetToEdit,
@@ -250,7 +250,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   // Linear Workflow State (opening an existing saved sheet lands in Step 6 unless restored from active refresh session)
   const [currentStep, setCurrentStep] = useState<CalcWorkflowStep>(() => {
-    if (seedSession?.currentStep) return seedSession.currentStep;
+    if (seedSession?.currentStep) return seedSession.currentStep === 15 ? 7 : seedSession.currentStep;
     return sheetToEdit ? 6 : 1;
   });
 
@@ -437,7 +437,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const isInitialMount = useRef(true);
   // Track the ID of the sheet currently loaded in state so auto-save/onSaved never overwrites active user selections
   const loadedSheetIdRef = useRef<string | null>(sheetId);
+  const activeSheetIdRef = useRef<string>(sheetId);
   const sheetMetaRef = useRef<Partial<MeasurementSheet> | null>(seedSheet || null);
+  useEffect(() => {
+    activeSheetIdRef.current = sheetId;
+  }, [sheetId]);
   const pendingDraftFlushRef = useRef<(() => void) | null>(null);
   const pendingSavePayloadRef = useRef<{ build: () => Partial<MeasurementSheet>; userId: string } | null>(null);
   const onSavedRef = useRef(onSaved);
@@ -509,6 +513,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   useEffect(() => {
     if (sheetToEdit && sheetToEdit.id !== loadedSheetIdRef.current) {
       loadedSheetIdRef.current = sheetToEdit.id;
+      activeSheetIdRef.current = sheetToEdit.id;
       sheetMetaRef.current = sheetToEdit;
       isSheetPersistedRef.current = true;
       hasProceededPastStep1Ref.current = true;
@@ -1194,6 +1199,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         dbService.saveDraft(draftSheet);
         const sheetObj = sanitizeAndComputeSheet(draftSheet, uid);
         const res = await dbService.saveSheet(sheetObj, uid);
+        if (activeSheetIdRef.current !== res.sheet.id) return;
         sheetMetaRef.current = res.sheet;
         isSheetPersistedRef.current = true;
         loadedSheetIdRef.current = res.sheet.id;
@@ -1345,57 +1351,84 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     return attachPageHideFlush(flushAllForReload);
   }, []);
 
-  // Save to database
-  const handleSave = async () => {
+  const prepareSheetSaveSnapshot = (): { sheetObj: MeasurementSheet; uid: string } => {
     pendingDraftFlushRef.current = null;
     pendingSavePayloadRef.current = null;
     isSheetPersistedRef.current = true;
     hasProceededPastStep1Ref.current = true;
-    setSaveStatus('saving');
     setErrorMessage(null);
     persistCurrentCustomer();
+    return {
+      sheetObj: getCurrentSheetObject(),
+      uid: user?.id || 'guest'
+    };
+  };
 
-    const sheetObj = getCurrentSheetObject();
-    const result = await dbService.saveSheet(sheetObj, user?.id || 'guest');
-    sheetMetaRef.current = result.sheet;
+  const persistSheetInBackground = async (sheetObj: MeasurementSheet, uid: string) => {
+    try {
+      const result = await dbService.saveSheet(sheetObj, uid);
+      if (activeSheetIdRef.current !== sheetObj.id) return result;
+      sheetMetaRef.current = result.sheet;
+      loadedSheetIdRef.current = result.sheet.id;
+      setSaveStatus(result.error ? 'error' : 'saved');
+      setErrorMessage(result.error || null);
+      if (onSavedRef.current) {
+        onSavedRef.current(result.sheet);
+      }
+      return result;
+    } catch (err) {
+      console.warn('Cloud save notice:', err);
+      if (activeSheetIdRef.current === sheetObj.id) {
+        setSaveStatus('error');
+      }
+      return { sheet: sheetObj };
+    }
+  };
 
-    setSaveStatus(result.error ? 'error' : 'saved');
-    setErrorMessage(result.error || null);
-    dbService.saveDraft(result.sheet);
-    persistCurrentCalcSession(true);
-    loadedSheetIdRef.current = result.sheet.id;
-    if (onSaved) {
-      onSaved(result.sheet);
+  // Save to database (explicit await when user clicks Save)
+  const handleSave = async () => {
+    setSaveStatus('saving');
+    const { sheetObj, uid } = prepareSheetSaveSnapshot();
+    const result = await persistSheetInBackground(sheetObj, uid);
+    if (activeSheetIdRef.current === sheetObj.id) {
+      dbService.saveDraft(result.sheet);
+      persistCurrentCalcSession(true);
     }
     setIsActionsModalOpen(false);
   };
 
   const [isFinalizingStatus, setIsFinalizingStatus] = useState(false);
 
-  const handleFinalizeSheetStatus = async (confirmed: boolean) => {
+  const handleFinalizeSheetStatus = (confirmed: boolean) => {
     if (isFinalizingStatus) return;
     setIsFinalizingStatus(true);
     try {
       isConfirmedRef.current = confirmed;
-      await handleSave();
+      setSaveStatus('saving');
+      const { sheetObj, uid } = prepareSheetSaveSnapshot();
       if (confirmed) {
+        dbService.saveDraft(sheetObj);
+        void persistSheetInBackground(sheetObj, uid);
         setCurrentStep(12);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         handleNewCleanSheet();
+        void dbService.saveSheet(sheetObj, uid);
       }
+      setIsActionsModalOpen(false);
     } finally {
       setIsFinalizingStatus(false);
     }
   };
 
-  const handleCompleteConfirmedDiscount = async () => {
+  const handleCompleteConfirmedDiscount = () => {
     if (isFinalizingStatus) return;
     setIsFinalizingStatus(true);
     try {
       isConfirmedRef.current = true;
-      await handleSave();
+      const { sheetObj, uid } = prepareSheetSaveSnapshot();
       handleNewCleanSheet();
+      void dbService.saveSheet(sheetObj, uid);
     } finally {
       setIsFinalizingStatus(false);
     }
@@ -1406,6 +1439,45 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setItems([]);
     setIsClearModalOpen(false);
     setIsActionsModalOpen(false);
+  };
+
+  // Switch Round Log billing unit cleanly while keeping item volumes & slab amounts synchronized
+  const handleSwitchRoundLogOutputUnit = (outU: RoundLogOutputUnit) => {
+    setRoundLogOutputUnit(outU);
+    setRoundLogItems((prev) =>
+      prev.map((item) => {
+        const cftVal =
+          typeof item.cft === 'number' && item.cft > 0
+            ? item.cft
+            : item.outputUnit === 'CFT'
+              ? item.volume
+              : Math.round(item.volume * 35.3147 * 10000) / 10000;
+        const cbmVal =
+          typeof item.cbm === 'number' && item.cbm > 0
+            ? item.cbm
+            : item.outputUnit === 'CBM'
+              ? item.volume
+              : Math.round((item.volume / 35.3147) * 10000) / 10000;
+        const activeVol = outU === 'CFT' ? cftVal : cbmVal;
+        const w = (item.woodType || 'Mahagony').trim().toUpperCase();
+        const s = item.slabId || 'upto_23';
+        const key = `${w}__${s}`;
+        let r = roundLogSlabRates[key];
+        if (r === undefined) {
+          const foundKey = Object.keys(roundLogSlabRates).find((k) => k.trim().toUpperCase() === key);
+          r = foundKey ? roundLogSlabRates[foundKey] : (typeof item.rate === 'number' ? item.rate : 0);
+        }
+        return {
+          ...item,
+          outputUnit: outU,
+          cft: cftVal,
+          cbm: cbmVal,
+          volume: activeVol,
+          rate: r,
+          amount: r > 0 ? Math.round(activeVol * r * 100) / 100 : 0
+        };
+      })
+    );
   };
 
   // Create new clean sheet
@@ -1426,6 +1498,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     hasProceededPastStep1Ref.current = false;
     const newId = generateId();
     loadedSheetIdRef.current = newId;
+    activeSheetIdRef.current = newId;
     setSheetId(newId);
     setSheetName('K Timber Tally Sheet');
     isConfirmedRef.current = false;
@@ -1671,9 +1744,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     return { current, exportData };
   };
 
-  // Preload PDF/print chunk when entering Step 12 or Step 15 so click-handlers remain instant
+  // Preload PDF/print chunk when entering Step 7 or Step 12 so click-handlers remain instant
   useEffect(() => {
-    if (currentStep === 12 || currentStep === 15) {
+    if (currentStep === 7 || currentStep === 12) {
       void import('../utils/exportPdf');
     }
   }, [currentStep]);
@@ -2802,7 +2875,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setRoundLogOutputUnit('CFT');
+                      handleSwitchRoundLogOutputUnit('CFT');
                       setCurrentStep(6);
                     }}
                     style={{
@@ -2829,7 +2902,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      setRoundLogOutputUnit('CBM');
+                      handleSwitchRoundLogOutputUnit('CBM');
                       setCurrentStep(6);
                     }}
                     style={{
@@ -2886,7 +2959,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   });
                   setRoundLogItems(withRates);
                 }}
-                onOutputUnitChange={(outU) => setRoundLogOutputUnit(outU)}
+                onOutputUnitChange={handleSwitchRoundLogOutputUnit}
                 onInputUnitChange={(inU) => setRoundLogInputUnit(inU)}
                 customerName={customerName}
                 onNewSheet={() => {
@@ -3399,6 +3472,168 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 Total (with Tax): ₹{formatIndianCurrency(totalBeforeDiscount)}
               </strong>
             </div>
+
+            {/* Compact Instant Share, Print, Preview & New Sheet Actions (shared by Cut Size & Round Log) */}
+            <div style={{ maxWidth: '640px', margin: '0.55rem auto 0', width: '100%', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  onClick={handleShareWhatsApp}
+                  disabled={isSendingWhatsApp}
+                  title="Downloads PDF file and redirects directly to customer's WhatsApp chat"
+                  style={{
+                    backgroundColor: '#25D366',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    minHeight: '46px',
+                    padding: '0.35rem 0.25rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 800,
+                    cursor: isSendingWhatsApp ? 'wait' : 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.15rem',
+                    lineHeight: 1.15
+                  }}
+                >
+                  <WhatsAppLogo size={16} />
+                  <span>{isSendingWhatsApp ? 'Opening...' : 'WhatsApp'}</span>
+                  {(customerPhone || consigneePhone) && (
+                    <span style={{ fontSize: '0.58rem', fontWeight: 700, opacity: 0.92, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {(customerPhone || consigneePhone).trim()}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleNativePdfFileShare}
+                  title="Share official A4 Proforma Invoice as PDF"
+                  style={{
+                    backgroundColor: '#dc2626',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    minHeight: '46px',
+                    padding: '0.35rem 0.25rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.18rem',
+                    lineHeight: 1.15
+                  }}
+                >
+                  <Share2 size={16} />
+                  <span>Share PDF</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  title="Sends official Proforma Invoice directly to printer"
+                  style={{
+                    backgroundColor: 'var(--primary-700, #4b3621)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '8px',
+                    minHeight: '46px',
+                    padding: '0.35rem 0.25rem',
+                    fontSize: '0.73rem',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.18rem',
+                    lineHeight: 1.15
+                  }}
+                >
+                  <Printer size={16} />
+                  <span>Print</span>
+                </button>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setIsProformaModalOpen(true)}
+                  style={{
+                    width: '100%',
+                    justifyContent: 'center',
+                    fontWeight: 700,
+                    padding: '0.4rem 0.5rem',
+                    fontSize: '0.76rem',
+                    minHeight: '36px',
+                    borderRadius: '8px'
+                  }}
+                >
+                  <FileText size={14} /> Full Invoice Preview
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleNewCleanSheet()}
+                  style={{
+                    width: '100%',
+                    justifyContent: 'center',
+                    fontWeight: 800,
+                    padding: '0.4rem 0.5rem',
+                    fontSize: '0.76rem',
+                    minHeight: '36px',
+                    borderRadius: '8px'
+                  }}
+                >
+                  <FilePlus size={14} /> New Sheet
+                </button>
+              </div>
+
+              {whatsAppRedirectInfo && (
+                <div style={{
+                  marginTop: '0.25rem',
+                  padding: '0.6rem 0.75rem',
+                  borderRadius: '8px',
+                  backgroundColor: '#f0fdf4',
+                  border: '1.5px solid #86efac',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.35rem'
+                }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534' }}>
+                    ✓ PDF &ldquo;{whatsAppRedirectInfo.filename}&rdquo; downloaded — attach it inside WhatsApp (+{whatsAppRedirectInfo.phone})
+                  </div>
+                  <a
+                    href={whatsAppRedirectInfo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.35rem',
+                      backgroundColor: '#16a34a',
+                      color: '#ffffff',
+                      padding: '0.45rem 0.75rem',
+                      borderRadius: '6px',
+                      fontSize: '0.8rem',
+                      fontWeight: 800,
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <WhatsAppLogo size={15} /> Open WhatsApp Chat Now &rarr;
+                  </a>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -3713,185 +3948,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           </div>
         )}
 
-        {/* =========================================================================
-            STEP 15: FINAL REVIEW, WHATSAPP SHARE, PDF DOWNLOAD & PRINT
-            ========================================================================= */}
-        {currentStep === 15 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-
-            {/* 3 High-Impact Primary Mobile Action Buttons (WhatsApp, PDF, Print) */}
-            <div className="card calc-step-card" style={{ backgroundColor: 'var(--bg-card)' }}>
-              <div className="calc-step-header">
-                <h3 className="calc-step-title">
-                  <Printer size={17} color="var(--primary-600)" /> Instant Share &amp; Export Options
-                </h3>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
-                {/* 1. Share via WhatsApp (Redirects straight to customer's mobile number + sends direct PDF invoice link & downloads PDF) */}
-                <button
-                  type="button"
-                  onClick={handleShareWhatsApp}
-                  disabled={isSendingWhatsApp}
-                  className="calc-export-btn"
-                  style={{
-                    backgroundColor: '#25D366',
-                    color: '#ffffff',
-                    minHeight: '62px',
-                    padding: '0.85rem 1.35rem',
-                    fontSize: '1.12rem',
-                    fontWeight: 800,
-                    borderRadius: '12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.15rem',
-                    border: 'none',
-                    cursor: isSendingWhatsApp ? 'wait' : 'pointer',
-                    boxShadow: '0 4px 14px rgba(37, 211, 102, 0.4)',
-                    transition: 'all 0.15s ease'
-                  }}
-                  title="Downloads PDF file and redirects directly to customer's WhatsApp chat"
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                    <WhatsAppLogo size={24} />
-                    <span>{isSendingWhatsApp ? 'Opening WhatsApp...' : 'Send PDF to WhatsApp'}</span>
-                  </div>
-                  {(customerPhone || consigneePhone) && (
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, opacity: 0.92 }}>
-                      Redirects to {(customerPhone || consigneePhone).trim()}
-                    </span>
-                  )}
-                </button>
-
-                {/* 2. Share as PDF */}
-                <button
-                  type="button"
-                  onClick={handleNativePdfFileShare}
-                  className="calc-export-btn"
-                  style={{
-                    backgroundColor: '#dc2626',
-                    color: '#ffffff',
-                    minHeight: '62px',
-                    padding: '1.15rem 1.35rem',
-                    fontSize: '1.15rem',
-                    fontWeight: 800,
-                    borderRadius: '12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.65rem',
-                    border: 'none',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 14px rgba(220, 38, 38, 0.35)',
-                    transition: 'all 0.15s ease'
-                  }}
-                  title="Share official A4 Proforma Invoice as PDF"
-                >
-                  <Share2 size={24} />
-                  <span>Share as PDF</span>
-                </button>
-
-                {/* 3. Print Official Invoice */}
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  className="calc-export-btn"
-                  style={{
-                    backgroundColor: 'var(--primary-700, #4b3621)',
-                    color: '#ffffff',
-                    minHeight: '62px',
-                    padding: '1.15rem 1.35rem',
-                    fontSize: '1.15rem',
-                    fontWeight: 800,
-                    borderRadius: '12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.65rem',
-                    border: 'none',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 14px rgba(15, 23, 42, 0.22)',
-                    transition: 'all 0.15s ease'
-                  }}
-                  title="Sends official Proforma Invoice directly to printer"
-                >
-                  <Printer size={26} />
-                  <span>Print Sheet Invoice</span>
-                </button>
-              </div>
-
-              {/* Full Proforma Modal trigger, Direct Share & New Sheet Options */}
-              <div style={{ marginTop: '0.55rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setIsProformaModalOpen(true)}
-                  style={{ width: '100%', justifyContent: 'center', fontWeight: 700, padding: '0.65rem 0.95rem', fontSize: '0.92rem', minHeight: '44px', borderRadius: '10px' }}
-                >
-                  <FileText size={16} /> Full Invoice Preview
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => handleNewCleanSheet()}
-                  style={{
-                    width: '100%',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                    padding: '0.7rem 1rem',
-                    fontSize: '0.96rem',
-                    minHeight: '46px',
-                    borderRadius: '10px',
-                    marginTop: '0.1rem'
-                  }}
-                >
-                  <FilePlus size={18} /> New Sheet
-                </button>
-              </div>
-
-              {whatsAppRedirectInfo && (
-                <div style={{
-                  marginTop: '0.75rem',
-                  padding: '0.75rem 0.9rem',
-                  borderRadius: '10px',
-                  backgroundColor: '#f0fdf4',
-                  border: '1.5px solid #86efac',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.45rem'
-                }}>
-                  <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#166534' }}>
-                    ✓ PDF &ldquo;{whatsAppRedirectInfo.filename}&rdquo; downloaded — attach it inside WhatsApp (+{whatsAppRedirectInfo.phone})
-                  </div>
-                  <a
-                    href={whatsAppRedirectInfo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.4rem',
-                      backgroundColor: '#16a34a',
-                      color: '#ffffff',
-                      padding: '0.55rem 0.85rem',
-                      borderRadius: '8px',
-                      fontSize: '0.86rem',
-                      fontWeight: 800,
-                      textDecoration: 'none'
-                    }}
-                  >
-                    <WhatsAppLogo size={16} /> Open WhatsApp Chat Now &rarr;
-                  </a>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
         {/* Sticky Step Dock Bar (Persistent bottom navigation across all viewports) */}
         <div className="calc-mobile-docked-nav no-print">
           <div className="calc-dock-inner">
@@ -3901,7 +3957,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 className="btn btn-secondary calc-dock-btn calc-dock-prev"
                 onClick={() => {
                   if (currentStep === 12) {
-                    setCurrentStep(15);
+                    setCurrentStep(7);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                     return;
                   }
@@ -3970,7 +4026,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </button>
             )}
 
-            {currentStep !== 15 ? (
+            {currentStep !== 7 ? (
               <button
                 type="button"
                 className="btn btn-primary calc-dock-btn calc-dock-next"
@@ -4703,8 +4759,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         )}
       </div>
 
-      {/* Printable Official Proforma Invoice (Mounted only on final step so Steps 1-14 stay fast) */}
-      {currentStep === 15 && (
+      {/* Printable Official Proforma Invoice (Mounted only on final Charges/Discount steps so earlier steps stay fast) */}
+      {(currentStep === 7 || currentStep === 12) && (
         <div className="sheet-print-container">
           <Suspense fallback={null}>
             <PrintableProformaInvoice

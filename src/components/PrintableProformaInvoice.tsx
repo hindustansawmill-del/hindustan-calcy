@@ -9,9 +9,35 @@ import type {
 import { formatIndianCurrency, numberToIndianCurrencyWords } from '../utils/indianNumberWords';
 import { PAYMENT_QR_BASE64 } from '../utils/paymentQrBase64';
 import { resolveBusinessSettings } from '../utils/businessSettings';
-import { formatRoundLogNo, groupRoundLogsBySpeciesFirst, getRoundLogUnitConfig } from '../utils/roundLogCalculator';
+import {
+  formatRoundLogGirthDisplay,
+  formatRoundLogLengthDisplay,
+  formatRoundLogNo,
+  formatRoundLogSlabHeading,
+  formatRoundLogSpeciesHeading,
+  groupRoundLogsBySpeciesFirst
+} from '../utils/roundLogCalculator';
 import { calculateRFT, formatValue, calculateSheetAmount, calculateSheetSqft, getCutLogItemDescription, getCutLogItemSectionHeading, hasWidthGroupTransition, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit } from '../utils/calculator';
 import './ProformaInvoice.css';
+
+export const renderRoundLogGirthHtml = (gStr: string) => {
+  const match = (gStr || '').trim().match(/^(\d+)\s*'\s*([\d.]+)\s*"$/);
+  if (!match) return gStr;
+  const inColW = match[2].includes('.') ? '4.6ch' : '3.4ch';
+  return (
+    <span
+      style={{
+        display: 'inline-grid',
+        gridTemplateColumns: `2.2ch ${inColW}`,
+        columnGap: '0.25ch',
+        fontVariantNumeric: 'tabular-nums'
+      }}
+    >
+      <span style={{ textAlign: 'right' }}>{match[1]}&apos;</span>
+      <span style={{ textAlign: 'right' }}>{match[2]}&quot;</span>
+    </span>
+  );
+};
 
 export const renderDimensionHtml = (dim: string) => {
   if (!dim) return null;
@@ -673,7 +699,7 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                   <th style={{ width: '9.0%', textAlign: 'center' }}>Log<br />No.</th>
                   <th style={{ width: '25.0%', textAlign: 'center' }}>Length</th>
                   <th style={{ width: '27.0%', textAlign: 'center' }}>Girth</th>
-                  <th style={{ width: '32.0%', textAlign: 'right', paddingRight: '8px' }}>Volume ({roundLogOutputUnit})</th>
+                  <th style={{ width: '32.0%', textAlign: 'center' }}>Volume ({roundLogOutputUnit})</th>
                 </tr>
               </thead>
               <tbody>
@@ -684,14 +710,12 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                       {/* 1. Parent Header: Wood Species */}
                       <tr className="p-item-row" style={{ backgroundColor: '#e2e8f0', borderTop: '1px solid #111', borderBottom: '1px solid #111', fontWeight: 900 }}>
                         <td colSpan={5} style={{ paddingLeft: '8px', fontSize: '9.2px', textTransform: 'uppercase', letterSpacing: '0.02em', color: '#0f172a' }}>
-                          {spSec.woodType.toUpperCase()}
+                          {formatRoundLogSpeciesHeading(spSec.woodType, spSec.totalPieces)}
                         </td>
                       </tr>
 
                       {spSec.slabGroups.map((slabGroup, sIdx) => {
-                        const slabBannerTitle = slabGroup.slabTitle.endsWith('Logs')
-                          ? slabGroup.slabTitle
-                          : `${slabGroup.slabTitle} Logs`;
+                        const slabBannerTitle = formatRoundLogSlabHeading(slabGroup.slabTitle, slabGroup.totalPieces);
 
                         return (
                           <React.Fragment key={`sp-slab-${spIdx}-${sIdx}`}>
@@ -705,9 +729,8 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                             {/* 3. Individual Log Rows (5 columns: Sl No, Log No, Length, Girth, Volume) */}
                             {slabGroup.items.map((it, itemIdx) => {
                               const slNo = globalSlNo++;
-                              const rowCfg = getRoundLogUnitConfig(it.inputUnit || roundLogInputUnit);
-                              const lStr = `${it.length} ${rowCfg.lengthUnit}`;
-                              const gStr = it.girthFtInStr || (it.girthInches !== undefined ? `${formatValue(it.girthInches, 1)}"` : `${it.girth}`);
+                              const lStr = formatRoundLogLengthDisplay(it.length, it.inputUnit, roundLogInputUnit);
+                              const gStr = formatRoundLogGirthDisplay(it, roundLogInputUnit);
                               const activeVol = roundLogOutputUnit === 'CFT' ? (it.cft || it.volume) : (it.cbm || it.volume);
 
                               return (
@@ -719,9 +742,9 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                                     {formatRoundLogNo(it)}
                                   </td>
                                   <td className="text-center font-bold">{lStr}</td>
-                                  <td className="text-center font-bold">{gStr}</td>
-                                  <td className="text-right p-mono font-bold" style={{ paddingRight: '8px', color: '#0f172a' }}>
-                                    {renderWithSmallDecimalHtml(formatValue(activeVol, 4))}
+                                  <td className="text-center font-bold">{renderRoundLogGirthHtml(gStr)}</td>
+                                  <td className="text-center p-mono font-bold" style={{ color: '#0f172a' }}>
+                                    {renderWithSmallDecimalHtml(formatValue(activeVol, 2))}
                                   </td>
                                 </tr>
                               );
@@ -738,8 +761,8 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
 
                         return (
                           <tr key={`sp-pricing-${spIdx}-${sIdx}`} className="p-item-row p-slab-pricing-row" style={{ backgroundColor: '#f8fafc', borderTop: '1px solid #cbd5e1', borderBottom: '1px solid #cbd5e1', fontWeight: 800 }}>
-                            <td colSpan={4} className="text-left font-bold" style={{ paddingLeft: '16px', fontSize: '8.5px', color: '#1e293b' }}>
-                              {slabLabel} &nbsp;:&nbsp; {slabGroup.totalPieces} logs &nbsp;&nbsp; {formatValue(slabGroup.totalVolume, 4)} {roundLogOutputUnit} &nbsp;&nbsp; @ &nbsp;&nbsp; ₹ {formatValue(slabGroup.rate, 2)} &nbsp;=
+                            <td colSpan={4} className="text-right font-bold" style={{ paddingRight: '8px', fontSize: '8.5px', color: '#1e293b' }}>
+                              {slabLabel} &nbsp;:&nbsp; {slabGroup.totalPieces} logs &nbsp;&nbsp; {formatValue(slabGroup.totalVolume, 2)} {roundLogOutputUnit} &nbsp;&nbsp; @ &nbsp;&nbsp; ₹ {formatValue(slabGroup.rate, 2)} &nbsp;=
                             </td>
                             <td className="text-right p-mono font-bold" style={{ paddingRight: '8px', color: '#0f172a' }}>
                               {renderWithSmallDecimalHtml(formatIndianCurrency(slabGroup.subtotal), '₹ ')}
@@ -750,8 +773,8 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
 
                       {/* 5. Species Total Row: Bold Total [WOOD SPECIES] */}
                       <tr className="p-item-row p-wood-subtotal-row" style={{ backgroundColor: '#eef2f6', borderTop: '1.5px solid #000000', borderBottom: '1.5px solid #000000', fontWeight: 900 }}>
-                        <td colSpan={4} className="text-left font-bold" style={{ paddingLeft: '8px', textTransform: 'uppercase', fontSize: '8.8px', color: '#000000' }}>
-                          Total {spSec.woodType.toUpperCase()} &nbsp;:&nbsp; {spSec.totalPieces} logs &nbsp;|&nbsp; {formatValue(roundLogOutputUnit === 'CFT' ? spSec.totalCft : spSec.totalCbm, 4)} {roundLogOutputUnit} &nbsp;=
+                        <td colSpan={4} className="text-right font-bold" style={{ paddingRight: '8px', textTransform: 'uppercase', fontSize: '8.8px', color: '#000000' }}>
+                          Total {spSec.woodType.toUpperCase()} &nbsp;:&nbsp; {spSec.totalPieces} logs &nbsp;|&nbsp; {formatValue(roundLogOutputUnit === 'CFT' ? spSec.totalCft : spSec.totalCbm, 2)} {roundLogOutputUnit} &nbsp;=
                         </td>
                         <td className="text-right p-mono font-bold" style={{ paddingRight: '8px', color: '#000000' }}>
                           {renderWithSmallDecimalHtml(formatIndianCurrency(spSec.totalAmount), '₹ ')}
@@ -771,7 +794,7 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                       {totalPieces} LOGS CLASSIFIED
                     </td>
                     <td className="text-right p-mono font-bold">
-                      {renderWithSmallDecimalHtml(`${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 4)} ${roundLogOutputUnit}`)}
+                      {renderWithSmallDecimalHtml(`${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 2)} ${roundLogOutputUnit}`)}
                     </td>
                     <td className="text-right p-mono font-bold" style={{ paddingRight: '8px' }}>
                       {renderWithSmallDecimalHtml(formatIndianCurrency(timberTotalAmount), 'Rs. ')}
@@ -887,7 +910,7 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                     {totalPieces} LOGS
                   </td>
                   <td className="text-right p-mono font-bold">
-                    {renderWithSmallDecimalHtml(`${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 4)} ${roundLogOutputUnit}`)}
+                    {renderWithSmallDecimalHtml(`${formatValue(roundLogOutputUnit === 'CFT' ? totalCft : totalCbm, 2)} ${roundLogOutputUnit}`)}
                   </td>
                   <td className="text-right p-mono font-bold p-final-total-highlight" style={{ paddingRight: '8px' }}>
                     {renderWithSmallDecimalHtml(formatIndianCurrency(effectiveTotal), 'Rs. ')}
@@ -1241,6 +1264,20 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
           </div>
           <div className="p-eoe">E. &amp; O.E</div>
         </div>
+
+        {/* 4b. Round Log Average Length & Average Girth Row */}
+        {isRound && roundSpeciesData.averages && (
+          <div className="p-words-bar" style={{ fontSize: '9px', padding: '4px 8px', justifyContent: 'flex-start', gap: '3rem' }}>
+            <div>
+              <span style={{ color: '#475569', fontWeight: 700 }}>Average Length : </span>
+              <strong style={{ color: '#0f172a' }}>{roundSpeciesData.averages.avgLengthText}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#475569', fontWeight: 700 }}>Average Girth : </span>
+              <strong style={{ color: '#0f172a' }}>{roundSpeciesData.averages.avgGirthText}</strong>
+            </div>
+          </div>
+        )}
 
         {/* 5. Bottom Grid: Company's Bank Details (Left) | Payment Scanner (Middle) | Big Seals (Right) */}
         {(() => {

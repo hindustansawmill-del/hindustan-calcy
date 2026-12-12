@@ -3,10 +3,10 @@ import { Layers, Plus } from 'lucide-react';
 import type { RoundLogItem, RoundLogOutputUnit, RoundLogInputUnitType } from '../types';
 import {
   calculateRoundLogTotals,
+  formatRoundLogLengthDisplay,
   formatRoundLogNo,
   groupRoundLogsBySpeciesAndSlab,
-  getEffectiveSlabList,
-  getRoundLogUnitConfig
+  getEffectiveSlabList
 } from '../utils/roundLogCalculator';
 import { formatValue } from '../utils/calculator';
 
@@ -32,7 +32,6 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
     inputUnit,
     {}
   );
-  const unitConfig = getRoundLogUnitConfig(inputUnit);
   const effectiveSlabs = getEffectiveSlabList(items);
 
   return (
@@ -200,7 +199,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                           Log {formatRoundLogNo(it)}
                         </td>
                         <td style={{ textAlign: 'center', fontWeight: 700, padding: '0.3rem 0.2rem' }}>
-                          {l} {unitConfig.lengthUnit}
+                          {formatRoundLogLengthDisplay(l, it.inputUnit, inputUnit)}
                         </td>
                         <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--text-main)', padding: '0.3rem 0.2rem' }}>
                           {it.girthFtInStr || (it.girthFt !== undefined ? `${it.girthFt}' ${it.girthInPart || 0}"` : `${it.girth}"`)}
@@ -377,7 +376,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
 
                             <div style={{ flex: 1, textAlign: 'center', padding: '0 0.3rem' }}>
                               <span style={{ fontSize: '0.76rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                                {l} {unitConfig.lengthUnit} × {gStr}
+                                {formatRoundLogLengthDisplay(l, it.inputUnit, inputUnit)} × {gStr}
                               </span>
                               {inStr && (
                                 <span style={{ fontSize: '0.64rem', color: 'var(--text-muted)', marginLeft: '0.2rem', fontWeight: 700 }}>

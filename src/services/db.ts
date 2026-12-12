@@ -923,12 +923,12 @@ export const dbService = {
     };
     const sanitized = sanitizeAndComputeSheet(normalizedInput, userId);
 
+    // Mirror to local storage immediately before queueing cloud sync so fast navigation/reloads never stall or see stale data
+    localDb.saveSheet(sanitized);
+
     return enqueueSheetSave(sanitized.id, async () => {
       const { isConfigured } = getSupabaseCredentials();
       const supabase = getSupabase();
-
-      // Always mirror to local storage as safety backup (quota-safe, never blocks Supabase)
-      localDb.saveSheet(sanitized);
 
       if (!isConfigured || !supabase) {
         setPendingSync(sanitized.id, true);

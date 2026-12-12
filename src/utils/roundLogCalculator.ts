@@ -204,6 +204,24 @@ export interface NormalizedRoundLogCalc {
   pieces: number;
 }
 
+/** Formats girth in inches into clean `ft' in"` string with proper 12-inch rollover. */
+export function formatRoundLogFtInGirth(girthInches: number, wholeInchesOnly = false): string {
+  const gIn = Number.isFinite(girthInches) && girthInches > 0 ? girthInches : 0;
+  if (wholeInchesOnly) {
+    const whole = Math.round(gIn);
+    const ft = Math.floor(whole / 12);
+    const remIn = whole % 12;
+    return `${ft}' ${remIn}"`;
+  }
+  let ft = Math.floor(gIn / 12);
+  let remIn = Math.round((gIn % 12) * 10) / 10;
+  if (remIn >= 12) {
+    ft += Math.floor(remIn / 12);
+    remIn = Math.round((remIn % 12) * 10) / 10;
+  }
+  return `${ft}' ${remIn}"`;
+}
+
 /**
  * Computes normalized dimensions, girth in inches, ft|in string, CFT, CBM, and girth slab
  * based on the exact user-specified formulas.
@@ -240,9 +258,7 @@ export function computeRoundLogDimensions(params: {
     }
     case 'girth_in_length_ft': {
       gIn = girth > 0 ? girth : 0;
-      const ft = Math.floor(gIn / 12);
-      const remIn = Math.round((gIn % 12) * 10) / 10;
-      gFtInStr = `${ft}' ${remIn}"`;
+      gFtInStr = formatRoundLogFtInGirth(gIn, false);
       cft = ((gIn * gIn * l) / 2304) * p;
       cbm = ((gIn * gIn * l) / 81364.9921) * p;
       break;
@@ -250,9 +266,7 @@ export function computeRoundLogDimensions(params: {
     case 'girth_m_length_m': {
       const gM = girth > 0 ? girth : 0;
       gIn = Math.round(gM * 39.3701 * 100) / 100;
-      const ft = Math.floor(gIn / 12);
-      const remIn = Math.round((gIn % 12) * 10) / 10;
-      gFtInStr = `${ft}' ${remIn}"`;
+      gFtInStr = formatRoundLogFtInGirth(gIn, true);
       cbm = ((gM * gM * l) / 16) * p;
       cft = (((gM * gM * l) / 16) * 35.3147) * p;
       break;
@@ -260,9 +274,7 @@ export function computeRoundLogDimensions(params: {
     case 'girth_cm_length_cm': {
       const gCm = girth > 0 ? girth : 0;
       gIn = Math.round((gCm / 2.54) * 100) / 100;
-      const ft = Math.floor(gIn / 12);
-      const remIn = Math.round((gIn % 12) * 10) / 10;
-      gFtInStr = `${ft}' ${remIn}"`;
+      gFtInStr = formatRoundLogFtInGirth(gIn, true);
       cbm = ((gCm * gCm * l) / 16000000) * p;
       cft = ((gCm * gCm * l) / 453069.5455) * p;
       break;
@@ -354,12 +366,13 @@ export function calculateRoundLogTotals(
     if (!hasValidDims) continue;
 
     const p = typeof it.pieces === 'number' && it.pieces > 0 ? it.pieces : 1;
-    const cft = typeof it.cft === 'number' ? it.cft : (it.outputUnit === 'CFT' ? vol : vol * 35.3147);
-    const cbm = typeof it.cbm === 'number' ? it.cbm : (it.outputUnit === 'CBM' ? vol : vol / 35.3147);
+    const cft = typeof it.cft === 'number' && it.cft > 0 ? it.cft : (it.outputUnit === 'CFT' ? vol : vol * 35.3147);
+    const cbm = typeof it.cbm === 'number' && it.cbm > 0 ? it.cbm : (it.outputUnit === 'CBM' ? vol : vol / 35.3147);
+    const activeVol = outputUnit === 'CFT' ? cft : cbm;
     const amt = typeof it.amount === 'number' ? it.amount : 0;
 
     totalPieces += p;
-    totalVolume += vol;
+    totalVolume += activeVol;
     totalCft += cft;
     totalCbm += cbm;
     totalAmount += amt;
@@ -485,8 +498,9 @@ export function groupRoundLogsBySpeciesAndSlab(
       let cftVal = typeof it.cft === 'number' && it.cft > 0 ? it.cft : 0;
       let cbmVal = typeof it.cbm === 'number' && it.cbm > 0 ? it.cbm : 0;
       let slabIdVal = normalizeRoundLogSlabId(it.slabId, it.customAboveGirth, it.slabOverride);
+      const missingGirth = !it.girthFtInStr || !(typeof it.girthInches === 'number' && it.girthInches > 0);
 
-      if (!slabIdVal || (cftVal === 0 && cbmVal === 0)) {
+      if (!slabIdVal || (cftVal === 0 && cbmVal === 0) || missingGirth) {
         const computed = computeRoundLogDimensions({
           girth: g,
           girthInPart: gInP,
@@ -497,17 +511,21 @@ export function groupRoundLogsBySpeciesAndSlab(
           customAboveGirth: it.customAboveGirth,
           slabOverride: it.slabOverride
         });
-        cftVal = computed.cft;
-        cbmVal = computed.cbm;
-        slabIdVal = computed.slab.id;
-        it.cft = computed.cft;
-        it.cbm = computed.cbm;
-        it.girthInches = computed.girthInches;
-        it.girthFtInStr = computed.girthFtInStr;
-        it.slabId = computed.slab.id;
-        it.slabLabel = computed.slab.label;
-        it.volume = computed.volume;
+        if (cftVal === 0) cftVal = computed.cft;
+        if (cbmVal === 0) cbmVal = computed.cbm;
+        if (!slabIdVal) slabIdVal = computed.slab.id;
+        it.cft = cftVal;
+        it.cbm = cbmVal;
+        if (!(typeof it.girthInches === 'number' && it.girthInches > 0)) it.girthInches = computed.girthInches;
+        if (!it.girthFtInStr) it.girthFtInStr = computed.girthFtInStr;
+        it.slabId = slabIdVal;
+        it.slabLabel = it.slabLabel || computed.slab.label;
       }
+      if (cftVal > 0 && cbmVal === 0) cbmVal = Math.round((cftVal / 35.3147) * 10000) / 10000;
+      if (cbmVal > 0 && cftVal === 0) cftVal = Math.round((cbmVal * 35.3147) * 10000) / 10000;
+      it.cft = cftVal;
+      it.cbm = cbmVal;
+      it.volume = outputUnit === 'CFT' ? cftVal : cbmVal;
 
       const safeSlabId = slabIdVal || 'above_48';
       if (!slabsAcc[safeSlabId]) {
@@ -670,7 +688,7 @@ export function groupRoundLogsBySlabFirst(
     let gInches = it.girthInches;
     let gFtInStr = it.girthFtInStr;
 
-    if (!slabId || (cft === 0 && cbm === 0)) {
+    if (!slabId || (cft === 0 && cbm === 0) || !gFtInStr || !(typeof gInches === 'number' && gInches > 0)) {
       const comp = computeRoundLogDimensions({
         girth: g,
         girthInPart: gInP,
@@ -681,12 +699,14 @@ export function groupRoundLogsBySlabFirst(
         customAboveGirth: it.customAboveGirth,
         slabOverride: it.slabOverride
       });
-      slabId = comp.slab.id;
-      cft = comp.cft;
-      cbm = comp.cbm;
-      gInches = comp.girthInches;
-      gFtInStr = comp.girthFtInStr;
+      if (!slabId) slabId = comp.slab.id;
+      if (cft === 0) cft = comp.cft;
+      if (cbm === 0) cbm = comp.cbm;
+      if (!(typeof gInches === 'number' && gInches > 0)) gInches = comp.girthInches;
+      if (!gFtInStr) gFtInStr = comp.girthFtInStr;
     }
+    if (cft > 0 && cbm === 0) cbm = Math.round((cft / 35.3147) * 10000) / 10000;
+    if (cbm > 0 && cft === 0) cft = Math.round((cbm * 35.3147) * 10000) / 10000;
 
     return {
       ...it,
@@ -850,6 +870,142 @@ export function formatRoundLogNo(item: {
   return String(base);
 }
 
+/** Formats round log length cleanly (e.g., "7'" instead of "7 ft" for feet). */
+export function formatRoundLogLengthDisplay(
+  length: number | string,
+  inputUnit?: RoundLogInputUnitType,
+  fallbackInputUnit: RoundLogInputUnitType = 'girth_in_length_ft'
+): string {
+  const rowCfg = getRoundLogUnitConfig(inputUnit || fallbackInputUnit);
+  return rowCfg.lengthUnit === 'ft' ? `${length}'` : `${length} ${rowCfg.lengthUnit}`;
+}
+
+/** Formats round log girth consistently as `ft' in"` across all input/output units (including CBM / metric entries). */
+export function formatRoundLogGirthDisplay(
+  item: {
+    girth?: number | string;
+    girthFt?: number | string;
+    girthInPart?: number | string;
+    girthInches?: number;
+    girthFtInStr?: string;
+    inputUnit?: RoundLogInputUnitType;
+  },
+  fallbackInputUnit: RoundLogInputUnitType = 'girth_ft_length_ft'
+): string {
+  const effectiveInputUnit = item.inputUnit || fallbackInputUnit;
+  const isMetricInput = effectiveInputUnit === 'girth_m_length_m' || effectiveInputUnit === 'girth_cm_length_cm';
+
+  if (typeof item.girthInches === 'number' && item.girthInches > 0) {
+    if (isMetricInput || !item.girthFtInStr) {
+      return formatRoundLogFtInGirth(item.girthInches, isMetricInput);
+    }
+  }
+
+  if (item.girthFtInStr) {
+    if (isMetricInput) {
+      const m = item.girthFtInStr.trim().match(/^(\d+)\s*'\s*([\d.]+)\s*"$/);
+      if (m) {
+        const totalIn = (parseInt(m[1], 10) || 0) * 12 + (parseFloat(m[2]) || 0);
+        return formatRoundLogFtInGirth(totalIn, true);
+      }
+    }
+    return item.girthFtInStr;
+  }
+
+  const gFtNum = typeof item.girthFt === 'number' ? item.girthFt : (item.girthFt !== undefined && item.girthFt !== '' ? parseFloat(String(item.girthFt)) : NaN);
+  const gNum = typeof item.girth === 'number' ? item.girth : parseFloat(String(item.girth)) || 0;
+  const gInP = typeof item.girthInPart === 'number' ? item.girthInPart : parseFloat(String(item.girthInPart)) || 0;
+  const primaryGirth = Number.isFinite(gFtNum) ? gFtNum : gNum;
+  if (primaryGirth > 0 || gInP > 0) {
+    return computeRoundLogDimensions({
+      girth: primaryGirth,
+      girthInPart: gInP,
+      length: 1,
+      pieces: 1,
+      inputUnit: effectiveInputUnit,
+      outputUnit: 'CFT'
+    }).girthFtInStr;
+  }
+  return item.girth !== undefined ? String(item.girth) : '';
+}
+
+export interface RoundLogAverageMetrics {
+  avgLength: number;
+  avgLengthText: string;
+  avgGirthInches: number;
+  avgGirthText: string;
+}
+
+/**
+ * Computes weighted average length and average girth across valid round log entries.
+ */
+export function computeRoundLogAverages(
+  items: RoundLogItem[],
+  fallbackInputUnit: RoundLogInputUnitType = 'girth_in_length_ft'
+): RoundLogAverageMetrics | null {
+  let totalPieces = 0;
+  let totalLength = 0;
+  let totalGirthIn = 0;
+
+  for (const it of items || []) {
+    const l = typeof it.length === 'number' ? it.length : parseFloat(String(it.length)) || 0;
+    const g = typeof it.girth === 'number' ? it.girth : parseFloat(String(it.girth)) || 0;
+    const gInP = typeof it.girthInPart === 'number' ? it.girthInPart : parseFloat(String(it.girthInPart)) || 0;
+    if (l <= 0 || (g <= 0 && gInP <= 0)) continue;
+
+    const p = typeof it.pieces === 'number' && it.pieces > 0 ? it.pieces : 1;
+    let gIn = typeof it.girthInches === 'number' && it.girthInches > 0 ? it.girthInches : 0;
+    if (gIn <= 0) {
+      gIn = computeRoundLogDimensions({
+        girth: g,
+        girthInPart: gInP,
+        length: l,
+        pieces: p,
+        inputUnit: it.inputUnit || fallbackInputUnit,
+        outputUnit: it.outputUnit || 'CFT'
+      }).girthInches;
+    }
+
+    totalPieces += p;
+    totalLength += l * p;
+    totalGirthIn += gIn * p;
+  }
+
+  if (totalPieces <= 0) return null;
+
+  const avgLength = totalLength / totalPieces;
+  const avgGirthInches = totalGirthIn / totalPieces;
+
+  return {
+    avgLength,
+    avgLengthText: formatRoundLogLengthDisplay(avgLength.toFixed(2), fallbackInputUnit, fallbackInputUnit),
+    avgGirthInches,
+    avgGirthText: formatRoundLogFtInGirth(avgGirthInches, true)
+  };
+}
+
+/** Formats a wood species invoice banner with its total log count in brackets. */
+export function formatRoundLogSpeciesHeading(woodType: string, totalLogs: number): string {
+  return `${woodType.toUpperCase()} (${totalLogs} ${totalLogs === 1 ? 'Log' : 'Logs'})`;
+}
+
+/** Formats a girth slab invoice banner with its total log count in brackets. */
+export function formatRoundLogSlabHeading(slabTitle: string, totalLogs: number): string {
+  const base = slabTitle.endsWith('Logs') ? slabTitle : `${slabTitle} Logs`;
+  return `${base} (${totalLogs} ${totalLogs === 1 ? 'Log' : 'Logs'})`;
+}
+
+/** Returns a shallow copy sorted ascending by numeric length, then ascending by girth for equal lengths. */
+function sortRoundLogsByLengthAsc(items: RoundLogItem[]): RoundLogItem[] {
+  return [...items].sort((a, b) => {
+    const lenDiff = (Number(a.length) || 0) - (Number(b.length) || 0);
+    if (lenDiff !== 0) return lenDiff;
+    const gA = typeof a.girthInches === 'number' && a.girthInches > 0 ? a.girthInches : (Number(a.girth) || 0);
+    const gB = typeof b.girthInches === 'number' && b.girthInches > 0 ? b.girthInches : (Number(b.girth) || 0);
+    return gA - gB;
+  });
+}
+
 /**
  * Re-indexes Round Log item serial numbers sequentially per wood species.
  * Main logs increment 1, 2, 3...; sub-logs under the current main log keep that parent number
@@ -935,6 +1091,7 @@ export function groupRoundLogsBySpeciesFirst(
     totalCbm: number;
     totalAmount: number;
   };
+  averages: RoundLogAverageMetrics | null;
 } {
   // 1. Reindex per wood species first so serialNumber / N(a) stay exact, then keep valid entered logs
   const reindexedItems = reindexRoundLogsPerSpecies(items || []);
@@ -959,7 +1116,7 @@ export function groupRoundLogsBySpeciesFirst(
     let gInches = it.girthInches;
     let gFtInStr = it.girthFtInStr;
 
-    if (!slabId || (cft === 0 && cbm === 0)) {
+    if (!slabId || (cft === 0 && cbm === 0) || !gFtInStr || !(typeof gInches === 'number' && gInches > 0)) {
       const comp = computeRoundLogDimensions({
         girth: g,
         girthInPart: gInP,
@@ -970,12 +1127,14 @@ export function groupRoundLogsBySpeciesFirst(
         customAboveGirth: it.customAboveGirth,
         slabOverride: it.slabOverride
       });
-      slabId = comp.slab.id;
-      cft = comp.cft;
-      cbm = comp.cbm;
-      gInches = comp.girthInches;
-      gFtInStr = comp.girthFtInStr;
+      if (!slabId) slabId = comp.slab.id;
+      if (cft === 0) cft = comp.cft;
+      if (cbm === 0) cbm = comp.cbm;
+      if (!(typeof gInches === 'number' && gInches > 0)) gInches = comp.girthInches;
+      if (!gFtInStr) gFtInStr = comp.girthFtInStr;
     }
+    if (cft > 0 && cbm === 0) cbm = Math.round((cft / 35.3147) * 10000) / 10000;
+    if (cbm > 0 && cft === 0) cft = Math.round((cbm * 35.3147) * 10000) / 10000;
 
     return {
       ...it,
@@ -1030,7 +1189,9 @@ export function groupRoundLogsBySpeciesFirst(
     let spAmount = 0;
 
     for (const slabDef of SLAB_DEFS) {
-      const itemsInSlab = woodItems.filter((it) => it.slabId === slabDef.id);
+      const itemsInSlab = sortRoundLogsByLengthAsc(
+        woodItems.filter((it) => it.slabId === slabDef.id)
+      );
       if (itemsInSlab.length === 0) continue; // Only show slabs that have logs for this wood
 
       // Find matching slab rate
@@ -1119,5 +1280,7 @@ export function groupRoundLogsBySpeciesFirst(
   overallTotals.totalCbm = Math.round(overallTotals.totalCbm * 10000) / 10000;
   overallTotals.totalAmount = Math.round(overallTotals.totalAmount * 100) / 100;
 
-  return { speciesSections, overallTotals };
+  const averages = computeRoundLogAverages(normalizedItems, inputUnit);
+
+  return { speciesSections, overallTotals, averages };
 }
