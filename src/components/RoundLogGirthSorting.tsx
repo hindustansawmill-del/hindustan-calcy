@@ -5,7 +5,7 @@ import {
   calculateRoundLogTotals,
   formatRoundLogNo,
   groupRoundLogsBySpeciesAndSlab,
-  GIRTH_SLAB_LIST,
+  getEffectiveSlabList,
   getRoundLogUnitConfig
 } from '../utils/roundLogCalculator';
 import { formatValue } from '../utils/calculator';
@@ -33,6 +33,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
     {}
   );
   const unitConfig = getRoundLogUnitConfig(inputUnit);
+  const effectiveSlabs = getEffectiveSlabList(items);
 
   return (
     <div className="measurement-tally-root" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -90,7 +91,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
           <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--text-main)' }}>
             Timber Girth Slabs:
           </span>
-          {GIRTH_SLAB_LIST.map((s) => (
+          {effectiveSlabs.map((s) => (
             <span
               key={s.id}
               style={{
@@ -169,7 +170,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                     <th style={{ textAlign: 'center', width: '40px', padding: '0.4rem 0.2rem' }}>PCS</th>
                     <th style={{ textAlign: 'right', width: '68px', padding: '0.4rem 0.3rem' }}>CFT</th>
                     <th style={{ textAlign: 'right', width: '68px', padding: '0.4rem 0.3rem' }}>CBM</th>
-                    {GIRTH_SLAB_LIST.map((slab) => (
+                    {effectiveSlabs.map((slab) => (
                       <th
                         key={slab.id}
                         style={{
@@ -217,8 +218,8 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                           {formatValue(cbmVal, 4)}
                         </td>
 
-                        {/* 5 Slab Columns: active billing volume placed in matching slab column, '-' in others */}
-                        {GIRTH_SLAB_LIST.map((slab) => {
+                        {/* Dynamic Slab Columns: active billing volume placed in matching slab column, '-' in others */}
+                        {effectiveSlabs.map((slab) => {
                           const isMatch = it.slabId === slab.id;
                           return (
                             <td
@@ -258,8 +259,8 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                     </td>
 
                     {/* Slab subtotals for this wood species */}
-                    {GIRTH_SLAB_LIST.map((slab) => {
-                      const slabData = sp.slabs[slab.id];
+                    {effectiveSlabs.map((slab) => {
+                      const slabData = sp.slabs[slab.id] || { volume: 0, pieces: 0 };
                       return (
                         <td
                           key={slab.id}
@@ -289,7 +290,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
             {/* Mobile View: Clean Girth Slab Boxes - ONLY shows boxes with entries */}
             <div className="mobile-show" style={{ width: '100%', padding: '0.4rem 0.45rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
               {sp.activeSlabs.map((s) => {
-                const slabDef = GIRTH_SLAB_LIST.find((g) => g.id === s.slabId);
+                const slabDef = effectiveSlabs.find((g) => g.id === s.slabId);
                 const rangeStr = slabDef
                   ? (slabDef.minGirthIn === 0 ? `≤${slabDef.maxGirthIn}"` : slabDef.maxGirthIn === Infinity ? `≥${slabDef.minGirthIn}"` : `${slabDef.minGirthIn}"-${slabDef.maxGirthIn}"`)
                   : '';
@@ -426,8 +427,8 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.4rem' }}>
-            {GIRTH_SLAB_LIST.map((slab) => {
-              const s = overallTotals.slabs[slab.id];
+            {effectiveSlabs.map((slab) => {
+              const s = overallTotals.slabs[slab.id] || { volume: 0, pieces: 0 };
               return (
                 <div
                   key={slab.id}

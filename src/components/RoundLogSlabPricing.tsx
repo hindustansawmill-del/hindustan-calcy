@@ -173,7 +173,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
                         {/* Slab Name */}
                         <td style={{ padding: '0.45rem 0.65rem' }}>
                           <span style={{ fontWeight: 800, color: 'var(--primary-900)', fontSize: '0.86rem' }}>
-                            {slab.slabLabel}
+                            {slab.slabLabel} Price
                           </span>
                           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block' }}>
                             {slab.items.length} logs classified
@@ -201,7 +201,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
                               inputMode="decimal"
                               step="any"
                               min="0"
-                              placeholder="Enter rate"
+                              placeholder={`${slab.slabLabel} price`}
                               className="calc-input"
                               value={currentRate === 0 && slabRates[rateKey] === undefined ? '' : currentRate}
                               onChange={(e) => {
@@ -273,7 +273,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                         <span style={{ fontWeight: 800, fontSize: '0.8rem', color: 'var(--primary-900)' }}>
-                          {slab.slabLabel}
+                          {slab.slabLabel} Price
                         </span>
                         <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                           ({slab.pieces} Pcs)
@@ -295,7 +295,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
                           inputMode="decimal"
                           step="any"
                           min="0"
-                          placeholder="Rate"
+                          placeholder={`${slab.slabLabel}`}
                           className="calc-input"
                           value={currentRate === 0 && slabRates[rateKey] === undefined ? '' : currentRate}
                           onChange={(e) => {

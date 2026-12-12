@@ -110,10 +110,10 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     length: string;
     girth: string;
     girthInPart: string;
-    slabOverride?: 'above_58' | 'above_60';
+    customAbove?: string;
   }
   const [subLogDrafts, setSubLogDrafts] = useState<SubLogDraftRow[]>([]);
-  const [quickSlabOverride, setQuickSlabOverride] = useState<'above_58' | 'above_60'>('above_58');
+  const [quickCustomAbove, setQuickCustomAbove] = useState<string>('');
 
   // Mobile virtual keyboard & responsive viewport tracking (no scroll/resize re-renders)
   const isMobileViewport = useIsMobile(768);
@@ -137,10 +137,28 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     }, 180);
   };
 
+  const parseCustomAboveVal = (raw?: string): number | undefined => {
+    if (!raw || !raw.trim()) return undefined;
+    const n = parseFloat(raw);
+    return !isNaN(n) && n > 0 ? n : undefined;
+  };
+  const formatInchClean = (inches: number): string =>
+    Number.isInteger(inches) ? String(inches) : formatValue(inches, 1);
+
   // Live calculation for quick entry preview (Always 1 log / PCS = 1)
   const gVal = parseFloat(quickGirth) || 0;
   const gInPVal = isFtIn ? parseFloat(quickGirthInPart) || 0 : 0;
   const lVal = parseFloat(quickLength) || 0;
+  const validQuickCustomAbove = parseCustomAboveVal(quickCustomAbove);
+  const baseLiveGirth = computeRoundLogDimensions({
+    girth: gVal,
+    girthInPart: gInPVal,
+    length: lVal,
+    pieces: 1,
+    inputUnit: activeInputUnit,
+    outputUnit
+  }).girthInches;
+  const isMainAbove48 = baseLiveGirth > 48;
   const liveCalc = computeRoundLogDimensions({
     girth: gVal,
     girthInPart: gInPVal,
@@ -148,9 +166,8 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     pieces: 1, // Every single log entry is 1 piece
     inputUnit: activeInputUnit,
     outputUnit,
-    slabOverride: quickSlabOverride
+    customAboveGirth: isMainAbove48 ? validQuickCustomAbove : undefined
   });
-  const isMain58Eligible = liveCalc.girthInches >= 58 && liveCalc.girthInches < 60;
 
   // Real-time table totals
   const totals = useMemo(() => calculateRoundLogTotals(items, outputUnit), [items, outputUnit]);
@@ -225,6 +242,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
         pieces: p,
         inputUnit: target.inputUnit || inputUnit,
         outputUnit: target.outputUnit || outputUnit,
+        customAboveGirth: target.customAboveGirth,
         slabOverride: target.slabOverride
       });
 
@@ -234,7 +252,8 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
       target.cbm = hasValidDims ? comp.cbm : 0;
       target.girthInches = hasValidDims ? comp.girthInches : 0;
       target.girthFtInStr = hasValidDims ? comp.girthFtInStr : '';
-      if (comp.girthInches < 58 || comp.girthInches >= 60) {
+      if (comp.girthInches <= 48) {
+        delete target.customAboveGirth;
         delete target.slabOverride;
       }
       target.slabId = comp.slab.id;
@@ -249,10 +268,11 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     onChange(updated);
   };
 
-  // Toggle an already-added 58"-59.99" log row between Above 58" and Above 60"
-  const handleToggle58Slab = (index: number, nextSlab: 'above_58' | 'above_60') => {
+  // Update a >48" row's custom "Above N\"" slab threshold directly
+  const handleCustomAboveRowChange = (index: number, rawVal: string) => {
     const updated = [...items];
     const target = { ...updated[index] };
+    const customNum = parseCustomAboveVal(rawVal);
     const g = typeof target.girthFt === 'number' ? target.girthFt : (typeof target.girth === 'number' ? target.girth : 0);
     const gInP = typeof target.girthInPart === 'number' ? target.girthInPart : 0;
     const l = typeof target.length === 'number' ? target.length : 0;
@@ -263,9 +283,14 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
       pieces: 1,
       inputUnit: target.inputUnit || inputUnit,
       outputUnit: target.outputUnit || outputUnit,
-      slabOverride: nextSlab
+      customAboveGirth: customNum
     });
-    target.slabOverride = nextSlab;
+    if (customNum !== undefined) {
+      target.customAboveGirth = customNum;
+    } else {
+      delete target.customAboveGirth;
+    }
+    delete target.slabOverride;
     target.slabId = comp.slab.id;
     target.slabLabel = comp.slab.label;
     updated[index] = target;
@@ -406,8 +431,17 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     girthInVal: number,
     woodType: string,
     isSub: boolean,
-    slabOverride?: 'above_58' | 'above_60'
+    customAboveNum?: number
   ): RoundLogItem => {
+    const baseComp = computeRoundLogDimensions({
+      girth: girthVal,
+      girthInPart: girthInVal,
+      length: lengthVal,
+      pieces: 1,
+      inputUnit: activeInputUnit,
+      outputUnit
+    });
+    const activeCustomNum = baseComp.girthInches > 48 ? customAboveNum : undefined;
     const comp = computeRoundLogDimensions({
       girth: girthVal,
       girthInPart: girthInVal,
@@ -415,9 +449,8 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
       pieces: 1,
       inputUnit: activeInputUnit,
       outputUnit,
-      slabOverride
+      customAboveGirth: activeCustomNum
     });
-    const is58Eligible = comp.girthInches >= 58 && comp.girthInches < 60;
     return {
       id: generateId(),
       serialNumber: 1,
@@ -435,7 +468,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
       cbm: comp.cbm,
       slabId: comp.slab.id,
       slabLabel: comp.slab.label,
-      slabOverride: is58Eligible ? (slabOverride || 'above_58') : undefined,
+      customAboveGirth: activeCustomNum,
       outputUnit,
       inputUnit: activeInputUnit,
       rate: 0,
@@ -469,7 +502,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
         girthInputRef.current?.focus();
         return;
       }
-      toAppend.push(buildRoundLogRow(l, gFt, gInPart, finalWood, false, quickSlabOverride));
+      toAppend.push(buildRoundLogRow(l, gFt, gInPart, finalWood, false, validQuickCustomAbove));
     }
 
     for (let i = 0; i < subLogDrafts.length; i++) {
@@ -495,7 +528,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
         subGirthRefs.current[d.id]?.focus();
         return;
       }
-      toAppend.push(buildRoundLogRow(dl, dg, dgIn, finalWood, true, d.slabOverride || 'above_58'));
+      toAppend.push(buildRoundLogRow(dl, dg, dgIn, finalWood, true, parseCustomAboveVal(d.customAbove)));
     }
 
     if (toAppend.length === 0 && subLogDrafts.length > 0) {
@@ -513,7 +546,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     setQuickLength('');
     setQuickGirth('');
     setQuickGirthInPart('');
-    setQuickSlabOverride('above_58');
+    setQuickCustomAbove('');
     setSubLogDrafts([]);
 
     setTimeout(() => {
@@ -790,7 +823,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                 const dg = parseFloat(draft.girth) || 0;
                 const dgIn = isFtIn ? parseFloat(draft.girthInPart) || 0 : 0;
                 const dl = parseFloat(draft.length) || 0;
-                const draftSlabChoice = draft.slabOverride || 'above_58';
+                const draftCustomNum = parseCustomAboveVal(draft.customAbove);
                 const subComp =
                   dg > 0 || dgIn > 0
                     ? computeRoundLogDimensions({
@@ -800,13 +833,11 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         pieces: 1,
                         inputUnit: activeInputUnit,
                         outputUnit,
-                        slabOverride: draftSlabChoice
+                        customAboveGirth: draftCustomNum
                       })
                     : null;
                 const subVol = subComp && dl > 0 ? subComp.volume : 0;
-                const isSub58Eligible = Boolean(
-                  subComp && subComp.girthInches >= 58 && subComp.girthInches < 60
-                );
+                const isSubAbove48 = Boolean(subComp && subComp.girthInches > 48);
                 return (
                   <div
                     key={draft.id}
@@ -920,7 +951,19 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                           }}
                         />
                       )}
-                      {subVol > 0 && (
+                      {isSubAbove48 ? (
+                        <span
+                          style={{
+                            fontSize: '0.68rem',
+                            fontWeight: 800,
+                            color: '#1d4ed8',
+                            fontFamily: 'var(--font-mono)',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {formatInchClean(subComp!.girthInches)}&quot;
+                        </span>
+                      ) : subVol > 0 ? (
                         <span
                           style={{
                             fontSize: '0.68rem',
@@ -932,7 +975,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         >
                           {formatValue(subVol, 2)}
                         </span>
-                      )}
+                      ) : null}
                       <button
                         type="button"
                         tabIndex={-1}
@@ -954,56 +997,39 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         <X size={14} />
                       </button>
                     </div>
-                    {isSub58Eligible && (
+                    {isSubAbove48 && (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem', paddingLeft: '54px' }}>
                         <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#92400e', whiteSpace: 'nowrap' }}>
-                          Slab ({formatValue(subComp!.girthInches, 1)}&quot;):
+                          Custom Slab ({formatInchClean(subComp!.girthInches)}&quot;):
                         </span>
-                        <div style={{ display: 'flex', gap: '0.25rem' }}>
-                          <button
-                            type="button"
-                            tabIndex={-1}
-                            onClick={() =>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.22rem' }}>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#92400e' }}>Above</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="any"
+                            min="1"
+                            placeholder={subComp!.girthInches >= 60 ? '60' : '48'}
+                            value={draft.customAbove || ''}
+                            onChange={(e) =>
                               setSubLogDrafts((prev) =>
-                                prev.map((row) => (row.id === draft.id ? { ...row, slabOverride: 'above_58' } : row))
+                                prev.map((row) => (row.id === draft.id ? { ...row, customAbove: e.target.value } : row))
                               )
                             }
                             style={{
-                              padding: '0.16rem 0.4rem',
-                              borderRadius: '5px',
-                              border: draftSlabChoice === 'above_58' ? '1.5px solid #1d4ed8' : '1px solid #cbd5e1',
-                              backgroundColor: draftSlabChoice === 'above_58' ? '#1d4ed8' : '#ffffff',
-                              color: draftSlabChoice === 'above_58' ? '#ffffff' : '#334155',
+                              width: '54px',
+                              height: '24px',
+                              padding: '0 0.2rem',
+                              textAlign: 'center',
                               fontWeight: 800,
-                              fontSize: '0.68rem',
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap'
-                            }}
-                          >
-                            {draftSlabChoice === 'above_58' ? '✓ ' : ''}Above 58&quot;
-                          </button>
-                          <button
-                            type="button"
-                            tabIndex={-1}
-                            onClick={() =>
-                              setSubLogDrafts((prev) =>
-                                prev.map((row) => (row.id === draft.id ? { ...row, slabOverride: 'above_60' } : row))
-                              )
-                            }
-                            style={{
-                              padding: '0.16rem 0.4rem',
+                              fontSize: '0.76rem',
                               borderRadius: '5px',
-                              border: draftSlabChoice === 'above_60' ? '1.5px solid #047857' : '1px solid #cbd5e1',
-                              backgroundColor: draftSlabChoice === 'above_60' ? '#047857' : '#ffffff',
-                              color: draftSlabChoice === 'above_60' ? '#ffffff' : '#334155',
-                              fontWeight: 800,
-                              fontSize: '0.68rem',
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap'
+                              border: '1.5px solid #d97706',
+                              backgroundColor: '#ffffff',
+                              color: '#78350f'
                             }}
-                          >
-                            {draftSlabChoice === 'above_60' ? '✓ ' : ''}Above 60&quot;
-                          </button>
+                          />
+                          <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#92400e' }}>&quot;</span>
                         </div>
                       </div>
                     )}
@@ -1013,65 +1039,54 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
             </div>
           )}
 
-          {/* Popup Slab Choice when main Quick Entry girth is >= 58" and < 60" */}
-          {isMain58Eligible && (
+          {/* Custom Above Number Input when Quick Entry girth > 48" */}
+          {isMainAbove48 && (
             <div
               style={{
                 marginTop: '0.35rem',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                gap: '0.35rem',
-                padding: '0.3rem 0.45rem',
+                gap: '0.4rem',
+                padding: '0.32rem 0.5rem',
                 borderRadius: '8px',
                 backgroundColor: '#eff6ff',
                 border: '1.5px solid #93c5fd'
               }}
             >
-              <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#1e3a8a', whiteSpace: 'nowrap' }}>
-                Slab ({formatValue(liveCalc.girthInches, 1)}&quot;):
+              <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1e3a8a', whiteSpace: 'nowrap' }}>
+                Girth: {formatInchClean(liveCalc.girthInches)}&quot; &bull; Above Column:
               </span>
-              <div style={{ display: 'flex', gap: '0.3rem', flex: 1, justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setQuickSlabOverride('above_58')}
-                  style={{
-                    flex: 1,
-                    maxWidth: '125px',
-                    padding: '0.26rem 0.45rem',
-                    borderRadius: '6px',
-                    border: quickSlabOverride === 'above_58' ? '1.5px solid #1d4ed8' : '1px solid #cbd5e1',
-                    backgroundColor: quickSlabOverride === 'above_58' ? '#1d4ed8' : '#ffffff',
-                    color: quickSlabOverride === 'above_58' ? '#ffffff' : '#334155',
-                    fontWeight: 800,
-                    fontSize: '0.74rem',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#1d4ed8' }}>Above</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="1"
+                  placeholder={liveCalc.girthInches >= 60 ? '60' : '48'}
+                  value={quickCustomAbove}
+                  onChange={(e) => setQuickCustomAbove(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleQuickAdd();
+                    }
                   }}
-                >
-                  {quickSlabOverride === 'above_58' ? '✓ ' : ''}Above 58&quot;
-                </button>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setQuickSlabOverride('above_60')}
                   style={{
-                    flex: 1,
-                    maxWidth: '125px',
-                    padding: '0.26rem 0.45rem',
+                    width: '66px',
+                    height: '28px',
+                    padding: '0 0.25rem',
+                    textAlign: 'center',
+                    fontWeight: 900,
+                    fontSize: '0.86rem',
                     borderRadius: '6px',
-                    border: quickSlabOverride === 'above_60' ? '1.5px solid #047857' : '1px solid #cbd5e1',
-                    backgroundColor: quickSlabOverride === 'above_60' ? '#047857' : '#ffffff',
-                    color: quickSlabOverride === 'above_60' ? '#ffffff' : '#334155',
-                    fontWeight: 800,
-                    fontSize: '0.74rem',
-                    cursor: 'pointer',
-                    whiteSpace: 'nowrap'
+                    border: '1.5px solid #2563eb',
+                    backgroundColor: '#ffffff',
+                    color: '#1e3a8a'
                   }}
-                >
-                  {quickSlabOverride === 'above_60' ? '✓ ' : ''}Above 60&quot;
-                </button>
+                />
+                <span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#1e3a8a' }}>&quot;</span>
               </div>
             </div>
           )}
@@ -1141,18 +1156,26 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
             </button>
           </div>
 
-          {/* Live Preview Chip (Shows volume for 1 log, no price) */}
-          {liveCalc.volume > 0 && (
+          {/* Live Preview Chip: displays inches instead of CFT/CBM when girth > 48" */}
+          {(liveCalc.volume > 0 || isMainAbove48) && (
             <div className="quick-live-preview-chip" style={{ marginTop: '0.3rem' }}>
-              <span>{formatValue(liveCalc.volume, 4)} {outputUnit}</span>
-              <span className="sep">&bull;</span>
-              <span>1 Log</span>
-              {isMain58Eligible && (
+              {isMainAbove48 ? (
                 <>
+                  <span style={{ color: '#1d4ed8', fontWeight: 900 }}>
+                    {formatInchClean(liveCalc.girthInches)}&quot;
+                  </span>
                   <span className="sep">&bull;</span>
-                  <span style={{ color: quickSlabOverride === 'above_60' ? '#047857' : '#1d4ed8', fontWeight: 800 }}>
+                  <span>1 Log</span>
+                  <span className="sep">&bull;</span>
+                  <span style={{ color: validQuickCustomAbove ? '#047857' : '#1e3a8a', fontWeight: 800 }}>
                     {liveCalc.slab.label}
                   </span>
+                </>
+              ) : (
+                <>
+                  <span>{formatValue(liveCalc.volume, 4)} {outputUnit}</span>
+                  <span className="sep">&bull;</span>
+                  <span>1 Log</span>
                 </>
               )}
             </div>
@@ -1317,28 +1340,34 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         <div>{item.girthInches !== undefined ? `${formatValue(item.girthInches, 1)}"` : `${g}"`}</div>
                         {(() => {
                           const rowGIn = item.girthInches !== undefined ? item.girthInches : g;
-                          if (rowGIn < 58 || rowGIn >= 60) return null;
-                          const is60 = item.slabId === 'above_60';
+                          if (rowGIn <= 48) return null;
                           return (
-                            <button
-                              type="button"
-                              onClick={() => handleToggle58Slab(index, is60 ? 'above_58' : 'above_60')}
-                              title="Click to switch invoice placement between Above 58&quot; and Above 60&quot;"
-                              style={{
-                                marginTop: '2px',
-                                padding: '1px 6px',
-                                borderRadius: '999px',
-                                border: `1px solid ${is60 ? '#059669' : '#2563eb'}`,
-                                backgroundColor: is60 ? '#ecfdf5' : '#eff6ff',
-                                color: is60 ? '#047857' : '#1d4ed8',
-                                fontSize: '0.64rem',
-                                fontWeight: 800,
-                                cursor: 'pointer',
-                                whiteSpace: 'nowrap'
-                              }}
-                            >
-                              {is60 ? '✓ Above 60"' : 'Above 58" ⇄ 60"'}
-                            </button>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', marginTop: '2px' }}>
+                              <span style={{ fontSize: '0.64rem', fontWeight: 800, color: '#1d4ed8' }}>Above</span>
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                step="any"
+                                min="1"
+                                placeholder={rowGIn >= 60 ? '60' : '48'}
+                                value={item.customAboveGirth !== undefined ? item.customAboveGirth : ''}
+                                onChange={(e) => handleCustomAboveRowChange(index, e.target.value)}
+                                title="Custom Above girth threshold for invoice grouping & pricing"
+                                style={{
+                                  width: '44px',
+                                  height: '20px',
+                                  textAlign: 'center',
+                                  fontWeight: 800,
+                                  fontSize: '0.7rem',
+                                  borderRadius: '4px',
+                                  border: '1px solid #60a5fa',
+                                  backgroundColor: '#eff6ff',
+                                  color: '#1e3a8a',
+                                  padding: '0 2px'
+                                }}
+                              />
+                              <span style={{ fontSize: '0.64rem', fontWeight: 800, color: '#1d4ed8' }}>&quot;</span>
+                            </div>
                           );
                         })()}
                       </td>
@@ -1348,11 +1377,23 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                       </td>
 
                       <td className="col-numeric" style={{ textAlign: 'right', padding: '0.25rem 0.25rem', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '0.84rem' }}>
-                        {formatValue(item.cft !== undefined ? item.cft : (outputUnit === 'CFT' ? item.volume : item.volume * 35.3147), 4)}
+                        {(() => {
+                          const rowGIn = item.girthInches !== undefined ? item.girthInches : g;
+                          if (rowGIn > 48) {
+                            return <span style={{ color: '#1d4ed8', fontWeight: 800 }}>{formatInchClean(rowGIn)}&quot;</span>;
+                          }
+                          return formatValue(item.cft !== undefined ? item.cft : (outputUnit === 'CFT' ? item.volume : item.volume * 35.3147), 4);
+                        })()}
                       </td>
 
                       <td className="col-numeric" style={{ textAlign: 'right', padding: '0.25rem 0.25rem', whiteSpace: 'nowrap', fontWeight: 700, fontSize: '0.84rem' }}>
-                        {formatValue(item.cbm !== undefined ? item.cbm : (outputUnit === 'CBM' ? item.volume : item.volume / 35.3147), 4)}
+                        {(() => {
+                          const rowGIn = item.girthInches !== undefined ? item.girthInches : g;
+                          if (rowGIn > 48) {
+                            return <span style={{ color: '#64748b', fontSize: '0.74rem' }}>{item.slabLabel || `Above ${rowGIn >= 60 ? 60 : 48}"`}</span>;
+                          }
+                          return formatValue(item.cbm !== undefined ? item.cbm : (outputUnit === 'CBM' ? item.volume : item.volume / 35.3147), 4);
+                        })()}
                       </td>
 
                       <td style={{ textAlign: 'center', padding: '0.2rem 0.05rem', width: '38px' }}>
@@ -1490,28 +1531,33 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                     </span>
                     {(() => {
                       const rowGIn = item.girthInches !== undefined ? item.girthInches : g;
-                      if (rowGIn < 58 || rowGIn >= 60) return null;
-                      const is60 = item.slabId === 'above_60';
+                      if (rowGIn <= 48) return null;
                       return (
-                        <button
-                          type="button"
-                          onClick={() => handleToggle58Slab(index, is60 ? 'above_58' : 'above_60')}
-                          style={{
-                            marginTop: '2px',
-                            padding: '0 4px',
-                            borderRadius: '4px',
-                            border: `1px solid ${is60 ? '#059669' : '#2563eb'}`,
-                            backgroundColor: is60 ? '#ecfdf5' : '#eff6ff',
-                            color: is60 ? '#047857' : '#1d4ed8',
-                            fontSize: '0.56rem',
-                            fontWeight: 800,
-                            cursor: 'pointer',
-                            whiteSpace: 'nowrap',
-                            lineHeight: 1.35
-                          }}
-                        >
-                          {is60 ? '✓ 60"+' : '58"+ ⇄ 60"'}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '1px', marginTop: '1px' }}>
+                          <span style={{ fontSize: '0.54rem', fontWeight: 800, color: '#1d4ed8' }}>Abv</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            step="any"
+                            min="1"
+                            placeholder={rowGIn >= 60 ? '60' : '48'}
+                            value={item.customAboveGirth !== undefined ? item.customAboveGirth : ''}
+                            onChange={(e) => handleCustomAboveRowChange(index, e.target.value)}
+                            style={{
+                              width: '30px',
+                              height: '16px',
+                              padding: '0 1px',
+                              textAlign: 'center',
+                              fontWeight: 800,
+                              fontSize: '0.58rem',
+                              borderRadius: '3px',
+                              border: '1px solid #60a5fa',
+                              backgroundColor: '#eff6ff',
+                              color: '#1e3a8a'
+                            }}
+                          />
+                          <span style={{ fontSize: '0.54rem', fontWeight: 800, color: '#1d4ed8' }}>&quot;</span>
+                        </div>
                       );
                     })()}
                   </div>
@@ -1606,14 +1652,33 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                     })()}
                   </div>
 
-                  {/* Volume */}
+                  {/* Volume (shows girth inches instead of CFT/CBM when girth > 48") */}
                   <div style={{ width: '54px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.15 }}>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--primary-700)', fontFamily: 'var(--font-mono)' }}>
-                      {formatValue(item.volume, 4)}
-                    </span>
-                    <span style={{ fontSize: '0.58rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-                      {outputUnit === 'CFT' ? `${formatValue(item.cbm || 0, 3)} CBM` : `${formatValue(item.cft || 0, 3)} CFT`}
-                    </span>
+                    {(() => {
+                      const rowGIn = item.girthInches !== undefined ? item.girthInches : g;
+                      if (rowGIn > 48) {
+                        return (
+                          <>
+                            <span style={{ fontSize: '0.74rem', fontWeight: 900, color: '#1d4ed8', fontFamily: 'var(--font-mono)' }}>
+                              {formatInchClean(rowGIn)}&quot;
+                            </span>
+                            <span style={{ fontSize: '0.54rem', fontWeight: 800, color: '#475569', whiteSpace: 'nowrap' }}>
+                              {item.slabLabel || `Above ${rowGIn >= 60 ? 60 : 48}"`}
+                            </span>
+                          </>
+                        );
+                      }
+                      return (
+                        <>
+                          <span style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--primary-700)', fontFamily: 'var(--font-mono)' }}>
+                            {formatValue(item.volume, 4)}
+                          </span>
+                          <span style={{ fontSize: '0.58rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                            {outputUnit === 'CFT' ? `${formatValue(item.cbm || 0, 3)} CBM` : `${formatValue(item.cft || 0, 3)} CFT`}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
 
                   {/* ACT button: ONLY Delete button */}
