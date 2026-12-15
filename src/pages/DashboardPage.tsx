@@ -169,7 +169,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <button
           type="button"
           className="btn btn-primary btn-lg"
-          onClick={onNewSheet}
+          onClick={() => onNewSheet()}
           style={{ boxShadow: '0 4px 14px rgba(140, 84, 43, 0.35)' }}
         >
           <Plus size={20} /> Create New Measurement Sheet
@@ -289,7 +289,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <p style={{ fontSize: '0.9rem', margin: '0 0 1.25rem', maxWidth: '380px', marginInline: 'auto' }}>
               Get started by creating your first timber measurement sheet. Calculate CFT &amp; SQFT in real time.
             </p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={onNewSheet}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet()}>
               <Plus size={16} /> Create New Sheet
             </button>
           </div>

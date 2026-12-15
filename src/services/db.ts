@@ -118,6 +118,22 @@ function normalizeLoadedItem(raw: MeasurementItem, idx: number): MeasurementItem
   };
 }
 
+/** Serializes data safely, stripping accidental DOM/React internal refs or circular links. */
+function safeJsonStringify(value: unknown): string {
+  const seen = new WeakSet<object>();
+  return JSON.stringify(value, (key, val) => {
+    if (key.startsWith('__react')) return undefined;
+    if (typeof val === 'object' && val !== null) {
+      if (typeof Node !== 'undefined' && val instanceof Node) return undefined;
+      if (typeof Event !== 'undefined' && val instanceof Event) return undefined;
+      if (typeof Window !== 'undefined' && val === window) return undefined;
+      if (seen.has(val)) return undefined;
+      seen.add(val);
+    }
+    return val;
+  });
+}
+
 // Helper to generate valid RFC 4122 v4 UUIDs (safe even in non-HTTPS contexts)
 export function generateId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -304,9 +320,9 @@ export function sanitizeAndComputeSheet(
     referenceNumber: sheet.referenceNumber?.trim() || `REF-${Date.now().toString().slice(-6)}`,
     measurementDate: sheet.measurementDate || new Date().toISOString().split('T')[0],
     notes: sheet.notes || '',
-    logType: sheet.logType || 'cut',
-    roundLogOutputUnit: sheet.roundLogOutputUnit,
-    roundLogInputUnit: sheet.roundLogInputUnit,
+    logType: sheet.logType === 'round' ? 'round' : 'cut',
+    roundLogOutputUnit: sheet.roundLogOutputUnit === 'CBM' ? 'CBM' : (sheet.roundLogOutputUnit === 'CFT' ? 'CFT' : undefined),
+    roundLogInputUnit: typeof sheet.roundLogInputUnit === 'string' ? sheet.roundLogInputUnit : undefined,
     roundLogItems: sheet.roundLogItems,
     roundLogSlabRates: sheet.roundLogSlabRates,
     items,
@@ -446,7 +462,7 @@ const localDb = {
       }
 
       try {
-        const json = JSON.stringify(sheets);
+        const json = safeJsonStringify(sheets);
         localStorage.setItem(LOCAL_SHEETS_KEY, json);
         setCachedLocalSheetsJson(json, sheets);
         return;
@@ -458,7 +474,7 @@ const localDb = {
         s.id === sheet.id ? s : { ...s, proformaExportData: undefined, attachedFiles: undefined }
       );
       try {
-        const json = JSON.stringify(compact);
+        const json = safeJsonStringify(compact);
         localStorage.setItem(LOCAL_SHEETS_KEY, json);
         setCachedLocalSheetsJson(json, compact);
         return;
@@ -475,7 +491,7 @@ const localDb = {
         others.shift();
         trimmed = [sheet, ...others];
         try {
-          const json = JSON.stringify(trimmed);
+          const json = safeJsonStringify(trimmed);
           localStorage.setItem(LOCAL_SHEETS_KEY, json);
           setCachedLocalSheetsJson(json, trimmed);
           return;
@@ -487,7 +503,7 @@ const localDb = {
       // Ultra-last resort if a single sheet's heavy payloads overflow localStorage (cloud save still proceeds)
       try {
         const minimal = [{ ...sheet, attachedFiles: undefined }];
-        const json = JSON.stringify(minimal);
+        const json = safeJsonStringify(minimal);
         localStorage.setItem(LOCAL_SHEETS_KEY, json);
         setCachedLocalSheetsJson(json, minimal);
       } catch {
@@ -660,7 +676,7 @@ export const dbService = {
             consigneeDistrict: meta?.consigneeDistrict || '',
             consigneeState: meta?.consigneeState || '',
             consigneeStateCode: meta?.consigneeStateCode || '',
-            logType: meta?.logType || localCandidate?.logType || 'cut',
+            logType: ((meta?.logType === 'round' || localCandidate?.logType === 'round') ? 'round' : 'cut') as MeasurementSheet['logType'],
             roundLogOutputUnit: meta?.roundLogOutputUnit || localCandidate?.roundLogOutputUnit,
             roundLogInputUnit: meta?.roundLogInputUnit || localCandidate?.roundLogInputUnit,
             roundLogItems: Array.isArray(meta?.roundLogItems) ? meta.roundLogItems : localCandidate?.roundLogItems,
@@ -989,7 +1005,7 @@ export const dbService = {
           rawNotes: sanitized.notes || '',
           backupItems: sanitized.items
         };
-        const encodedNotes = `__TIMBER_META__${JSON.stringify(metaPayload)}`;
+        const encodedNotes = `__TIMBER_META__${safeJsonStringify(metaPayload)}`;
 
         // 1. Upsert Sheet Record
         const { error: sheetUpsertError } = await supabase
@@ -1171,7 +1187,7 @@ export const dbService = {
   // ----------------------------------------------------
   saveDraft(sheet: Partial<MeasurementSheet>): void {
     try {
-      localStorage.setItem(ACTIVE_DRAFT_KEY, JSON.stringify(sheet));
+      localStorage.setItem(ACTIVE_DRAFT_KEY, safeJsonStringify(sheet));
     } catch (e) {
       console.warn('Failed to save draft:', e);
     }

@@ -331,7 +331,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [ratePerCft] = useState<number>(businessSettings?.ratePerCft || 1200);
 
   // Round Log Flow State
-  const [logType, setLogType] = useState<LogType>(seedSheet?.logType || defaultLogType || 'cut');
+  const [logType, setLogType] = useState<LogType>(() =>
+    seedSheet?.logType === 'round' || defaultLogType === 'round' ? 'round' : 'cut'
+  );
   const [roundLogOutputUnit, setRoundLogOutputUnit] = useState<RoundLogOutputUnit>(seedSheet?.roundLogOutputUnit || 'CFT');
   const [roundLogInputUnit, setRoundLogInputUnit] = useState<RoundLogInputUnitType>(seedSheet?.roundLogInputUnit || 'girth_in_length_ft');
   const [roundLogItems, setRoundLogItems] = useState<RoundLogItem[]>(seedSheet?.roundLogItems || []);
@@ -1537,7 +1539,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setTermsOfDelivery('TRANSPORTATION EXTRA\nAPPLICABLE GST EXTRA');
     setNotes('');
     setItems([]);
-    setLogType(nextLogType);
+    setLogType(nextLogType === 'round' ? 'round' : 'cut');
     setRoundLogOutputUnit('CFT');
     setRoundLogInputUnit('girth_in_length_ft');
     setRoundLogItems([]);
@@ -1827,21 +1829,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     }
   };
 
-  // Build clean invoice caption for WhatsApp (without sending a web URL link)
-  const buildInvoiceShareCaption = (invNo: string, clientName: string): string => {
-    const shareCompany = resolveBusinessSettings(businessSettings).companyName;
-    const totalLine =
-      finalGrandTotal > 0 ? `*Total Amount:* ₹${formatIndianCurrency(finalGrandTotal)}\n` : '';
-    return (
-      `*${shareCompany}*\n` +
-      `*Proforma Invoice:* #${invNo}\n` +
-      `*Customer:* ${clientName}\n` +
-      totalLine +
-      `Thank you for your business!`
-    );
-  };
-
-  // Generate PDF file, persist invoice snapshot, download PDF locally, and redirect straight to customer's WhatsApp number (without sending a URL link)
+  // Persist full invoice snapshot and open customer's WhatsApp chat directly with the Invoice PDF link
   const executeWhatsAppSend = async (targetDigits: string, phoneOverride?: string) => {
     setIsSendingWhatsApp(true);
     persistCurrentCustomer();
@@ -1857,6 +1845,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       }
 
       // 1. Persist complete invoice snapshot (with proformaExportData) to Supabase + local storage
+      // so the direct Invoice PDF link in the WhatsApp message works on the customer's phone immediately
       const sheetWithSnapshot: MeasurementSheet = {
         ...current,
         proformaExportData: {
@@ -1872,27 +1861,25 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         console.warn('Cloud sync warning before WhatsApp redirect:', saveErr);
       }
 
-      // 2. Generate official Proforma Invoice PDF named after customer & trigger local download
-      const { getProformaInvoicePdfBlob } = await import('../utils/exportPdf');
-      const { blob, filename } = getProformaInvoicePdfBlob(current, businessSettings, exportData);
-      const downloadUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = downloadUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 15000);
-
-      // 3. Build WhatsApp deep link targeting exact customer number (invoice summary text only, no web link)
+      // 2. Construct direct Invoice PDF URL + WhatsApp deep link targeting exact customer number
+      const { getInvoiceFilename } = await import('../utils/exportPdf');
+      const filename = getInvoiceFilename(current, exportData);
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const invoiceUrl = `${origin}/?invoice=${encodeURIComponent(current.id)}`;
       const invNo = exportData.invoiceNo || 'Invoice';
       const clientName = (customerName || consigneeName || '').trim() || 'Valued Customer';
-      const shareCaption = buildInvoiceShareCaption(invNo, clientName);
+      const shareCompany = resolveBusinessSettings(businessSettings).companyName;
+      const shareMessage =
+        `*${shareCompany}*\n` +
+        `*Proforma Invoice:* #${invNo}\n` +
+        `*Customer:* ${clientName}\n\n` +
+        `*View / Download Invoice PDF:*\n${invoiceUrl}\n\n` +
+        `Thank you for your business!`;
 
-      const waUrl = `https://wa.me/${targetDigits}?text=${encodeURIComponent(shareCaption)}`;
+      const waUrl = `https://wa.me/${targetDigits}?text=${encodeURIComponent(shareMessage)}`;
       setWhatsAppRedirectInfo({ url: waUrl, phone: targetDigits, filename });
 
-      // 4. Redirect directly to the customer's WhatsApp chat (no generic share sheet intercepting the phone number)
+      // 3. Redirect directly to the customer's WhatsApp chat (no generic share sheet intercepting the phone number)
       const isMobile = /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
       setTimeout(() => {
         if (isMobile) {
@@ -1910,6 +1897,46 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     }
   };
 
+  const renderWhatsAppRedirectBanner = () =>
+    whatsAppRedirectInfo ? (
+      <div
+        style={{
+          marginTop: '0.25rem',
+          padding: '0.6rem 0.75rem',
+          borderRadius: '8px',
+          backgroundColor: '#f0fdf4',
+          border: '1.5px solid #86efac',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.35rem'
+        }}
+      >
+        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534' }}>
+          ✓ Invoice Link Prepared for +{whatsAppRedirectInfo.phone}
+        </div>
+        <a
+          href={whatsAppRedirectInfo.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.35rem',
+            backgroundColor: '#16a34a',
+            color: '#ffffff',
+            padding: '0.45rem 0.75rem',
+            borderRadius: '6px',
+            fontSize: '0.8rem',
+            fontWeight: 800,
+            textDecoration: 'none'
+          }}
+        >
+          <WhatsAppLogo size={15} /> Open WhatsApp Chat Now &rarr;
+        </a>
+      </div>
+    ) : null;
+
   // Share Invoice PDF directly to customer's WhatsApp mobile number from Customer Details
   const handleShareWhatsApp = async () => {
     const rawPhone = (customerPhone || consigneePhone || '').trim();
@@ -1922,28 +1949,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     }
 
     await executeWhatsAppSend(digits);
-  };
-
-  // Secondary option: Attach raw PDF File via native Mobile OS Share Sheet
-  const handleNativePdfFileShare = async () => {
-    persistCurrentCustomer();
-    const { current, exportData } = getFullInvoiceExportData();
-    const { getProformaInvoicePdfBlob, exportSheetToPdf } = await import('../utils/exportPdf');
-    const { blob, filename } = getProformaInvoicePdfBlob(current, businessSettings, exportData);
-    const pdfFile = new File([blob], filename, { type: 'application/pdf' });
-
-    if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-      try {
-        await navigator.share({
-          files: [pdfFile],
-          title: `${exportData.invoiceNo || 'Invoice'} - ${customerName || 'Customer'}`
-        });
-        return;
-      } catch (err: any) {
-        if (err?.name === 'AbortError') return;
-      }
-    }
-    exportSheetToPdf(current, businessSettings, exportData);
   };
 
   return (
@@ -3473,65 +3478,39 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </strong>
             </div>
 
-            {/* Compact Instant Share, Print, Preview & New Sheet Actions (shared by Cut Size & Round Log) */}
+            {/* Compact Instant WhatsApp, Print & Preview Actions (shared by Cut Size & Round Log) */}
             <div style={{ maxWidth: '640px', margin: '0.55rem auto 0', width: '100%', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.4rem' }}>
                 <button
                   type="button"
                   onClick={handleShareWhatsApp}
                   disabled={isSendingWhatsApp}
-                  title="Downloads PDF file and redirects directly to customer's WhatsApp chat"
+                  title="Sends direct Invoice link to customer's WhatsApp number"
                   style={{
                     backgroundColor: '#25D366',
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '8px',
-                    minHeight: '46px',
-                    padding: '0.35rem 0.25rem',
-                    fontSize: '0.73rem',
+                    minHeight: '48px',
+                    padding: '0.38rem 0.2rem',
+                    fontSize: '0.72rem',
                     fontWeight: 800,
                     cursor: isSendingWhatsApp ? 'wait' : 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.15rem',
+                    gap: '0.12rem',
                     lineHeight: 1.15
                   }}
                 >
                   <WhatsAppLogo size={16} />
                   <span>{isSendingWhatsApp ? 'Opening...' : 'WhatsApp'}</span>
                   {(customerPhone || consigneePhone) && (
-                    <span style={{ fontSize: '0.58rem', fontWeight: 700, opacity: 0.92, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.56rem', fontWeight: 700, opacity: 0.92, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {(customerPhone || consigneePhone).trim()}
                     </span>
                   )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleNativePdfFileShare}
-                  title="Share official A4 Proforma Invoice as PDF"
-                  style={{
-                    backgroundColor: '#dc2626',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '8px',
-                    minHeight: '46px',
-                    padding: '0.35rem 0.25rem',
-                    fontSize: '0.73rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.18rem',
-                    lineHeight: 1.15
-                  }}
-                >
-                  <Share2 size={16} />
-                  <span>Share PDF</span>
                 </button>
 
                 <button
@@ -3543,9 +3522,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     color: '#ffffff',
                     border: 'none',
                     borderRadius: '8px',
-                    minHeight: '46px',
-                    padding: '0.35rem 0.25rem',
-                    fontSize: '0.73rem',
+                    minHeight: '48px',
+                    padding: '0.38rem 0.2rem',
+                    fontSize: '0.72rem',
                     fontWeight: 800,
                     cursor: 'pointer',
                     display: 'flex',
@@ -3559,80 +3538,35 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <Printer size={16} />
                   <span>Print</span>
                 </button>
-              </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.4rem' }}>
                 <button
                   type="button"
-                  className="btn btn-secondary"
                   onClick={() => setIsProformaModalOpen(true)}
+                  title="Preview full Proforma Invoice"
                   style={{
-                    width: '100%',
-                    justifyContent: 'center',
-                    fontWeight: 700,
-                    padding: '0.4rem 0.5rem',
-                    fontSize: '0.76rem',
-                    minHeight: '36px',
-                    borderRadius: '8px'
-                  }}
-                >
-                  <FileText size={14} /> Full Invoice Preview
-                </button>
-
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => handleNewCleanSheet()}
-                  style={{
-                    width: '100%',
-                    justifyContent: 'center',
+                    backgroundColor: '#f8fafc',
+                    color: '#0f172a',
+                    border: '1.5px solid #cbd5e1',
+                    borderRadius: '8px',
+                    minHeight: '48px',
+                    padding: '0.38rem 0.2rem',
+                    fontSize: '0.72rem',
                     fontWeight: 800,
-                    padding: '0.4rem 0.5rem',
-                    fontSize: '0.76rem',
-                    minHeight: '36px',
-                    borderRadius: '8px'
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.18rem',
+                    lineHeight: 1.15
                   }}
                 >
-                  <FilePlus size={14} /> New Sheet
+                  <FileText size={16} />
+                  <span>Preview</span>
                 </button>
               </div>
 
-              {whatsAppRedirectInfo && (
-                <div style={{
-                  marginTop: '0.25rem',
-                  padding: '0.6rem 0.75rem',
-                  borderRadius: '8px',
-                  backgroundColor: '#f0fdf4',
-                  border: '1.5px solid #86efac',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.35rem'
-                }}>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#166534' }}>
-                    ✓ PDF &ldquo;{whatsAppRedirectInfo.filename}&rdquo; downloaded — attach it inside WhatsApp (+{whatsAppRedirectInfo.phone})
-                  </div>
-                  <a
-                    href={whatsAppRedirectInfo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '0.35rem',
-                      backgroundColor: '#16a34a',
-                      color: '#ffffff',
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '6px',
-                      fontSize: '0.8rem',
-                      fontWeight: 800,
-                      textDecoration: 'none'
-                    }}
-                  >
-                    <WhatsAppLogo size={15} /> Open WhatsApp Chat Now &rarr;
-                  </a>
-                </div>
-              )}
+              {renderWhatsAppRedirectBanner()}
             </div>
           </div>
         )}
@@ -3850,30 +3784,37 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               )}
             </div>
 
-            {/* Horizontal Action Buttons: WhatsApp, PDF, Print, Preview */}
+            {/* Horizontal Action Buttons: WhatsApp (Invoice Link), PDF, Print, Preview + New Sheet */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem', marginTop: '0.15rem' }}>
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
                 disabled={isSendingWhatsApp}
+                title="Sends direct Invoice link to customer's WhatsApp number"
                 style={{
                   backgroundColor: '#25D366',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '8px',
-                  padding: '0.5rem 0.25rem',
-                  fontSize: '0.75rem',
+                  padding: '0.42rem 0.2rem',
+                  fontSize: '0.74rem',
                   fontWeight: 800,
                   cursor: isSendingWhatsApp ? 'wait' : 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.2rem'
+                  gap: '0.14rem',
+                  lineHeight: 1.15
                 }}
               >
-                <WhatsAppLogo size={18} />
-                <span>WhatsApp</span>
+                <WhatsAppLogo size={17} />
+                <span>{isSendingWhatsApp ? 'Opening...' : 'WhatsApp'}</span>
+                {(customerPhone || consigneePhone) && (
+                  <span style={{ fontSize: '0.56rem', fontWeight: 700, opacity: 0.92, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {(customerPhone || consigneePhone).trim()}
+                  </span>
+                )}
               </button>
 
               <button
@@ -3884,7 +3825,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '8px',
-                  padding: '0.5rem 0.25rem',
+                  padding: '0.45rem 0.25rem',
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -3907,7 +3848,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '8px',
-                  padding: '0.5rem 0.25rem',
+                  padding: '0.45rem 0.25rem',
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -3930,7 +3871,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   color: '#0f172a',
                   border: '1.5px solid #cbd5e1',
                   borderRadius: '8px',
-                  padding: '0.5rem 0.25rem',
+                  padding: '0.45rem 0.25rem',
                   fontSize: '0.75rem',
                   fontWeight: 800,
                   cursor: 'pointer',
@@ -3945,6 +3886,26 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <span>Preview</span>
               </button>
             </div>
+
+            {renderWhatsAppRedirectBanner()}
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => handleCompleteConfirmedDiscount()}
+              style={{
+                width: '100%',
+                justifyContent: 'center',
+                fontWeight: 800,
+                padding: '0.55rem 0.9rem',
+                fontSize: '0.88rem',
+                minHeight: '40px',
+                borderRadius: '8px',
+                marginTop: '0.15rem'
+              }}
+            >
+              <FilePlus size={16} /> New Sheet
+            </button>
           </div>
         )}
 
@@ -4156,8 +4117,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 >
                   <MessageCircle size={18} color="#25D366" />
                   <div>
-                    <strong style={{ color: '#128C7E' }}>Send PDF to WhatsApp</strong>
-                    <p>Download PDF &amp; open customer's WhatsApp chat</p>
+                    <strong style={{ color: '#128C7E' }}>Send Invoice Link to WhatsApp</strong>
+                    <p>Open customer's WhatsApp chat with direct invoice link</p>
                   </div>
                 </button>
 
@@ -4688,7 +4649,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
 
               <p style={{ margin: '0 0 0.85rem', fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                No phone number was entered in Customer Details. Enter the customer&apos;s 10-digit WhatsApp mobile number below to redirect directly to their chat with the invoice PDF:
+                No phone number was entered in Customer Details. Enter the customer&apos;s 10-digit WhatsApp mobile number below to redirect directly to their chat with the invoice link:
               </p>
 
               <form

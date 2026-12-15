@@ -122,9 +122,10 @@ const MainApp: React.FC<{
   };
 
   const handleNewSheet = (logTypeParam: 'cut' | 'round' = 'cut') => {
+    const safeLogType: 'cut' | 'round' = logTypeParam === 'round' ? 'round' : 'cut';
     dbService.clearDraft();
     clearAllCalculatorSession();
-    setDefaultLogType(logTypeParam);
+    setDefaultLogType(safeLogType);
     setActiveSheet(null);
     setCurrentView('calculator');
   };
@@ -149,7 +150,7 @@ const MainApp: React.FC<{
         <Suspense fallback={<PageLoadingFallback />}>
           {currentView === 'dashboard' && (
             <DashboardPage
-              onNewSheet={handleNewSheet}
+              onNewSheet={() => handleNewSheet('cut')}
               onOpenSheet={handleOpenSheet}
               onViewAllSheets={() => setCurrentView('history')}
               businessSettings={settings}
