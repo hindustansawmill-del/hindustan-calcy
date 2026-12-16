@@ -120,19 +120,26 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   useEffect(() => {
     let active = true;
     const uid = user?.id || 'guest';
-    dbService
-      .getSheets(uid, user?.role)
-      .then((data) => {
-        if (active) {
-          setSheets(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (active) setLoading(false);
-      });
+    const fetchSheets = (showSpinner: boolean) => {
+      if (showSpinner) setLoading(true);
+      dbService
+        .getSheets(uid, user?.role)
+        .then((data) => {
+          if (active) {
+            setSheets(data);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (active) setLoading(false);
+        });
+    };
+    fetchSheets(true);
+    const onCloudUpdate = () => fetchSheets(false);
+    window.addEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
     return () => {
       active = false;
+      window.removeEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
     };
   }, [user?.id, user?.role]);
 

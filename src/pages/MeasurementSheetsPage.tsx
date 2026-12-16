@@ -127,19 +127,24 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
 
   useEffect(() => {
     let active = true;
-    const loadSheets = async () => {
-      setLoading(true);
+    const loadSheets = async (showSpinner = true) => {
+      if (showSpinner) setLoading(true);
       try {
         const uid = user?.id || 'guest';
         const data = await dbService.getSheets(uid, user?.role);
         if (active) setSheets(data);
       } finally {
-        if (active) setLoading(false);
+        if (active && showSpinner) setLoading(false);
       }
     };
-    loadSheets();
+    loadSheets(true);
+    const onCloudUpdate = () => {
+      loadSheets(false);
+    };
+    window.addEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
     return () => {
       active = false;
+      window.removeEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
     };
   }, [user]);
 

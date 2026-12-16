@@ -1,4 +1,4 @@
-import type { MeasurementItem, MeasurementSheet, RoundLogItem } from '../types';
+import type { MeasurementItem, MeasurementSheet, RoundLogItem } from '../types/index.js';
 import {
   calculateRFT,
   calculateSheetSqft,
@@ -6,7 +6,7 @@ import {
   getCutLogItemSectionHeading,
   isTimberRftBilled,
   isTimberSqftBilled
-} from './calculator';
+} from './calculator.js';
 
 export type AnalyticsTimeframe = 'all' | 'today' | '7d' | '30d' | 'month';
 export type PaymentStatus = 'paid' | 'partial' | 'due';

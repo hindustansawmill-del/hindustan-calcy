@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import {
   Search,
   Calendar,
@@ -197,18 +197,25 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     }
   };
 
-  useEffect(() => {
-    loadSheets();
-  }, [user]);
-
-  const loadSheets = async () => {
-    setLoading(true);
+  const loadSheets = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     const uid = user?.id || 'guest';
     const role = user?.role;
     const data = await dbService.getSheets(uid, role);
     setSheets(data);
-    setLoading(false);
-  };
+    if (showSpinner) setLoading(false);
+  }, [user]);
+
+  useEffect(() => {
+    loadSheets(true);
+    const onCloudUpdate = () => {
+      loadSheets(false);
+    };
+    window.addEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
+    return () => {
+      window.removeEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
+    };
+  }, [loadSheets]);
 
   const applyConfirmedStatus = async (sheetId: string, newStatus: boolean) => {
     const uid = user?.id || 'guest';

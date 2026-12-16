@@ -15,7 +15,7 @@
  * - Grand totals are summed from raw unrounded values before display rounding.
  */
 
-import type { MeasurementItem, SheetTotals, TeakGrade } from '../types';
+import type { MeasurementItem, SheetTotals, TeakGrade } from '../types/index.js';
 
 export type SqftConvention = 'standard_1face' | 'surface_area_2face';
 

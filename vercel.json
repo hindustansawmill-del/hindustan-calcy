@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/crm/sheets/:id",
+      "destination": "/api/crm?resource=sheets&id=:id"
+    },
+    {
+      "source": "/api/crm/:resource",
+      "destination": "/api/crm?resource=:resource"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

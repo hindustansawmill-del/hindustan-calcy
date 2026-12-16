@@ -102,6 +102,38 @@ const MainApp: React.FC<{
     }
   }, []);
 
+  // Automatically flush offline pending saves and listen for live CRM/cloud sheet updates
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const notifyUpdated = (sheetId?: string) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('timberpro_cloud_sheets_updated', { detail: { sheetId } })
+        );
+      }, 350);
+    };
+
+    const handleOnlineFlush = () => {
+      dbService.syncPendingSheets().then((count) => {
+        if (count > 0) notifyUpdated();
+      }).catch(() => {});
+    };
+
+    handleOnlineFlush();
+    window.addEventListener('online', handleOnlineFlush);
+    const unsubscribeRealtime = dbService.subscribeToCloudSheetChanges((sheetId) => {
+      notifyUpdated(sheetId);
+    });
+
+    return () => {
+      window.removeEventListener('online', handleOnlineFlush);
+      unsubscribeRealtime();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
   const handleOpenSheet = (sheet: MeasurementSheet) => {
     dbService.saveDraft(sheet);
     clearAllCalculatorSession();

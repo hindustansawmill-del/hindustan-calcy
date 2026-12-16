@@ -185,6 +185,8 @@ export interface MeasurementSheet {
   pageOrder?: string[];
   createdByName?: string;
   invoiceStartedAt?: string;
+  syncOrigin?: 'calcy' | 'crm';
+  syncUpdatedAt?: string;
   totalEntries: number;
   totalPieces: number;
   totalCft: number;

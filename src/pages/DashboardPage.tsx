@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Plus,
   FileSpreadsheet,
@@ -42,19 +42,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
 
-  // Load sheets on mount
-  useEffect(() => {
-    loadUserSheets();
-  }, [user]);
-
-  const loadUserSheets = async () => {
-    setLoading(true);
+  const loadUserSheets = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     const uid = user?.id || 'guest';
     const role = user?.role;
     const data = await dbService.getSheets(uid, role);
     setSheets(data);
-    setLoading(false);
-  };
+    if (showSpinner) setLoading(false);
+  }, [user]);
+
+  // Load sheets on mount and refresh quietly on cloud/CRM updates
+  useEffect(() => {
+    loadUserSheets(true);
+    const onCloudUpdate = () => {
+      loadUserSheets(false);
+    };
+    window.addEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
+    return () => {
+      window.removeEventListener('timberpro_cloud_sheets_updated', onCloudUpdate);
+    };
+  }, [loadUserSheets]);
 
   // Compute aggregate stats across all sheets (memoized to avoid looping on search input)
   const totalSheetsCount = sheets.length;
