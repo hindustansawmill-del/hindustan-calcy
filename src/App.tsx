@@ -363,6 +363,11 @@ export function App() {
       <PinLoginScreen
         businessSettings={initialBiz}
         onLoginSuccess={(entry) => {
+          // Opening via PIN code always starts fresh on Step 1 with an empty sheet
+          // (subsequent page refreshes without re-entering PIN preserve the user's progress).
+          dbService.clearDraft();
+          clearAllCalculatorSession();
+          saveActiveView('calculator');
           const session = staffPinService.setActiveSession(entry);
           setPinSession(session);
         }}
@@ -375,9 +380,13 @@ export function App() {
   return (
     <AuthProvider>
       <MainApp
+        key={pinSession.loggedInAt}
         onNavigateToAdmin={handleNavigateToAdmin}
         activeStaffName={pinSession.name}
         onPinLogout={() => {
+          dbService.clearDraft();
+          clearAllCalculatorSession();
+          saveActiveView('calculator');
           staffPinService.clearActiveSession();
           setPinSession(null);
         }}
