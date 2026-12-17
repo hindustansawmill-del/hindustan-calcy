@@ -183,6 +183,7 @@ export interface MeasurementSheet {
   proformaExportData?: Record<string, any>;
   attachedFiles?: MeasurementSheetAttachment[];
   pageOrder?: string[];
+  isImported?: boolean;
   createdByName?: string;
   invoiceStartedAt?: string;
   syncOrigin?: 'calcy' | 'crm';

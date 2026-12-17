@@ -478,6 +478,7 @@ export function sanitizeAndComputeSheet(
     proformaExportData: sheet.proformaExportData,
     attachedFiles: sanitizeAttachedFiles(sheet.attachedFiles),
     pageOrder: sanitizePageOrder(sheet.pageOrder),
+    isImported: Boolean(sheet.isImported),
     createdByName: sheet.createdByName?.trim() || '',
     invoiceStartedAt: sheet.invoiceStartedAt?.trim() || sheet.createdAt || now,
     syncOrigin: sheet.syncOrigin === 'crm' ? 'crm' : sheet.syncOrigin === 'calcy' ? 'calcy' : undefined,
@@ -560,6 +561,7 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     proformaExportData: sheet.proformaExportData,
     attachedFiles: sheet.attachedFiles,
     pageOrder: sheet.pageOrder,
+    isImported: Boolean(sheet.isImported),
     createdByName: sheet.createdByName,
     invoiceStartedAt: sheet.invoiceStartedAt,
     logType: sheet.logType,
@@ -734,6 +736,10 @@ export function hydrateMeasurementSheetFromRow(
   const pageOrder = sanitizePageOrder(
     meta?.pageOrder ?? (mode === 'detail' ? localSheet?.pageOrder : undefined)
   );
+  const isImported =
+    meta?.isImported !== undefined
+      ? Boolean(meta.isImported)
+      : Boolean(localSheet?.isImported);
 
   const motorVehicleNo =
     meta?.motorVehicleNo ||
@@ -827,6 +833,7 @@ export function hydrateMeasurementSheetFromRow(
     proformaExportData,
     attachedFiles,
     pageOrder,
+    isImported,
     createdByName: meta ? meta.createdByName || '' : localSheet?.createdByName || '',
     invoiceStartedAt: meta?.invoiceStartedAt || localSheet?.invoiceStartedAt || row.created_at,
     syncOrigin: meta?.syncOrigin === 'crm' ? 'crm' : meta?.syncOrigin === 'calcy' ? 'calcy' : localSheet?.syncOrigin,

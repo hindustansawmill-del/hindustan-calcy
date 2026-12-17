@@ -26,6 +26,7 @@ import {
 import type { MeasurementSheet, BusinessSettings } from '../types';
 import { dbService } from '../services/db';
 import { formatCompact, formatValue, formatInvoiceTimestamp, extractWhatsAppDigits } from '../utils/calculator';
+import { getRoundLogSheetVolume, isRoundLogSheet } from '../utils/roundLogCalculator';
 import { formatIndianCurrency } from '../utils/indianNumberWords';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -50,27 +51,6 @@ interface HistoryPageProps {
   onSheetUpdated?: (sheet: MeasurementSheet) => void;
   businessSettings?: BusinessSettings;
   onUpdateSettings?: (settings: BusinessSettings) => void;
-}
-
-function isRoundLogSheet(sheet: MeasurementSheet): boolean {
-  return (
-    sheet.logType === 'round' ||
-    (Array.isArray(sheet.roundLogItems) &&
-      sheet.roundLogItems.length > 0 &&
-      (!sheet.items || sheet.items.length === 0))
-  );
-}
-
-function getRoundLogSheetVolume(sheet: MeasurementSheet): { value: number; unit: 'CFT' | 'CBM' } {
-  const unit: 'CFT' | 'CBM' = sheet.roundLogOutputUnit === 'CBM' ? 'CBM' : 'CFT';
-  if (unit === 'CBM') {
-    if (Array.isArray(sheet.roundLogItems) && sheet.roundLogItems.length > 0) {
-      const vol = sheet.roundLogItems.reduce((acc, it) => acc + (Number(it.cbm ?? it.volume) || 0), 0);
-      return { value: vol, unit };
-    }
-    return { value: (sheet.totalCft || 0) / 35.3147, unit };
-  }
-  return { value: sheet.totalCft || 0, unit };
 }
 
 interface PaymentConfirmPromptState {

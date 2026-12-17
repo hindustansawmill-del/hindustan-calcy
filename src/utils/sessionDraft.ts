@@ -59,6 +59,7 @@ const CALC_SESSION_KEY = 'timberpro_calc_session';
 const CUT_QUICK_DRAFT_KEY = 'timberpro_cut_quick_draft';
 const ROUND_QUICK_DRAFT_KEY = 'timberpro_round_quick_draft';
 const HISTORY_FILTER_KEY = 'timberpro_history_filters';
+const MEASUREMENT_LOG_TYPE_KEY = 'timberpro_measurement_log_type';
 
 const VALID_VIEWS: ReadonlySet<string> = new Set([
   'dashboard',
@@ -187,6 +188,24 @@ export function loadHistoryFilterDraft(): HistoryFilterDraft | null {
 
 export function saveHistoryFilterDraft(draft: HistoryFilterDraft): void {
   writeStorageJson(HISTORY_FILTER_KEY, draft);
+}
+
+export function loadMeasurementLogType(): 'cut' | 'round' {
+  try {
+    if (typeof localStorage === 'undefined') return 'cut';
+    return localStorage.getItem(MEASUREMENT_LOG_TYPE_KEY) === 'round' ? 'round' : 'cut';
+  } catch {
+    return 'cut';
+  }
+}
+
+export function saveMeasurementLogType(logType: 'cut' | 'round'): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(MEASUREMENT_LOG_TYPE_KEY, logType);
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 /**

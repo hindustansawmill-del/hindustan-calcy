@@ -6,7 +6,8 @@ import type {
   RoundLogInputUnitType,
   RoundLogItem,
   RoundLogTotals,
-  GirthSlabType
+  GirthSlabType,
+  MeasurementSheet
 } from '../types';
 
 export {
@@ -878,6 +879,105 @@ export function formatRoundLogLengthDisplay(
 ): string {
   const rowCfg = getRoundLogUnitConfig(inputUnit || fallbackInputUnit);
   return rowCfg.lengthUnit === 'ft' ? `${length}'` : `${length} ${rowCfg.lengthUnit}`;
+}
+
+/** Converts a round log entry's length to meters. */
+export function getRoundLogLengthMeters(
+  length: number | string,
+  inputUnit?: RoundLogInputUnitType,
+  fallbackInputUnit: RoundLogInputUnitType = 'girth_in_length_ft'
+): number {
+  const num = typeof length === 'number' ? length : parseFloat(String(length)) || 0;
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  const effectiveUnit = inputUnit || fallbackInputUnit;
+  if (effectiveUnit === 'girth_m_length_m') return num;
+  if (effectiveUnit === 'girth_cm_length_cm') return num / 100;
+  return num * 0.3048;
+}
+
+/** Converts a round log entry's girth to meters. */
+export function getRoundLogGirthMeters(
+  item: {
+    girth?: number | string;
+    girthFt?: number | string;
+    girthInPart?: number | string;
+    girthInches?: number;
+    girthFtInStr?: string;
+    inputUnit?: RoundLogInputUnitType;
+  },
+  fallbackInputUnit: RoundLogInputUnitType = 'girth_ft_length_ft'
+): number {
+  const effectiveUnit = item.inputUnit || fallbackInputUnit;
+  const gNum = typeof item.girth === 'number' ? item.girth : parseFloat(String(item.girth)) || 0;
+
+  if (effectiveUnit === 'girth_m_length_m' && gNum > 0) {
+    return gNum;
+  }
+  if (effectiveUnit === 'girth_cm_length_cm' && gNum > 0) {
+    return gNum / 100;
+  }
+
+  if (typeof item.girthInches === 'number' && Number.isFinite(item.girthInches) && item.girthInches > 0) {
+    return item.girthInches * 0.0254;
+  }
+
+  const gFtNum =
+    typeof item.girthFt === 'number'
+      ? item.girthFt
+      : item.girthFt !== undefined && item.girthFt !== ''
+        ? parseFloat(String(item.girthFt))
+        : NaN;
+  const gInPart =
+    typeof item.girthInPart === 'number'
+      ? item.girthInPart
+      : parseFloat(String(item.girthInPart)) || 0;
+
+  if (effectiveUnit === 'girth_ft_length_ft') {
+    const baseFt = Number.isFinite(gFtNum) ? gFtNum : gNum;
+    const totalIn = baseFt * 12 + gInPart;
+    if (totalIn > 0) return totalIn * 0.0254;
+  } else if (effectiveUnit === 'girth_in_length_ft' && gNum > 0) {
+    return gNum * 0.0254;
+  }
+
+  if (item.girthFtInStr) {
+    const m = item.girthFtInStr.trim().match(/^(\d+)\s*'\s*([\d.]+)\s*"$/);
+    if (m) {
+      const totalIn = (parseInt(m[1], 10) || 0) * 12 + (parseFloat(m[2]) || 0);
+      if (totalIn > 0) return totalIn * 0.0254;
+    }
+  }
+
+  return 0;
+}
+
+/** Formats a meter value cleanly as `<0.00> m` for round log measurement sheets. */
+export function formatRoundLogMetersDisplay(meters: number): string {
+  const safe = Number.isFinite(meters) && meters > 0 ? meters : 0;
+  return `${safe.toFixed(2)} m`;
+}
+
+/** Determines whether a saved sheet represents Round Logs vs Sawn Sizes. */
+export function isRoundLogSheet(sheet: MeasurementSheet): boolean {
+  return (
+    sheet.logType === 'round' ||
+    (Array.isArray(sheet.roundLogItems) &&
+      sheet.roundLogItems.length > 0 &&
+      (!sheet.items || sheet.items.length === 0))
+  );
+}
+
+/** Returns the primary display volume and unit (CFT or CBM) for a round log sheet. */
+export function getRoundLogSheetVolume(sheet: MeasurementSheet): { value: number; unit: 'CFT' | 'CBM' } {
+  const unit: 'CFT' | 'CBM' = sheet.roundLogOutputUnit === 'CBM' ? 'CBM' : 'CFT';
+  if (unit === 'CBM') {
+    if (Array.isArray(sheet.roundLogItems) && sheet.roundLogItems.length > 0) {
+      const vol = sheet.roundLogItems.reduce((acc, it) => acc + (Number(it.cbm ?? it.volume) || 0), 0);
+      return { value: vol, unit };
+    }
+    return { value: (sheet.totalCft || 0) / 35.3147, unit };
+  }
+  return { value: sheet.totalCft || 0, unit };
 }
 
 /** Formats round log girth consistently as `ft' in"` across all input/output units (including CBM / metric entries). */

@@ -15,12 +15,17 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
-  ArrowRight
+  ArrowRight,
+  Scissors,
+  CircleDot,
+  ShieldCheck
 } from 'lucide-react';
 import type { BusinessSettings, MeasurementSheet, MeasurementSheetAttachment } from '../types';
 import { dbService } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
 import { formatValue } from '../utils/calculator';
+import { getRoundLogSheetVolume, isRoundLogSheet } from '../utils/roundLogCalculator';
+import { loadMeasurementLogType, saveMeasurementLogType } from '../utils/sessionDraft';
 import type { MeasurementSheetPdfPageMeta } from '../utils/exportPdf';
 
 interface MeasurementSheetsPageProps {
@@ -76,7 +81,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   const [sheets, setSheets] = useState<MeasurementSheet[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sheetLogType, setSheetLogType] = useState<'cut' | 'round'>(() => loadMeasurementLogType());
   const [printingId, setPrintingId] = useState<string | null>(null);
+  const [togglingImportedId, setTogglingImportedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveMeasurementLogType(sheetLogType);
+  }, [sheetLogType]);
 
   const [editingSheet, setEditingSheet] = useState<MeasurementSheet | null>(null);
   const [detailForm, setDetailForm] = useState<MeasurementSheetDispatchDetails>({
@@ -172,7 +183,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
               containerNo: savedSheet.containerNo,
               proformaExportData: savedSheet.proformaExportData || s.proformaExportData,
               attachedFiles: resolvedAttachments,
-              pageOrder: savedSheet.pageOrder
+              pageOrder: savedSheet.pageOrder,
+              isImported: Boolean(savedSheet.isImported)
             }
           : s
       )
@@ -183,6 +195,69 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
         : prev
     );
     onSheetUpdated?.({ ...savedSheet, attachedFiles: resolvedAttachments });
+  };
+
+  const handleToggleImported = async (summary: MeasurementSheet) => {
+    if (togglingImportedId) return;
+    setTogglingImportedId(summary.id);
+    setAttachmentNotice(null);
+    setPreviewError(null);
+    try {
+      const uid = user?.id || summary.userId || 'guest';
+      const base = await loadAuthoritativeSheet(summary);
+      if (!base) {
+        const errText = 'Could not load measurement sheet rows from the database.';
+        if (previewSheet && previewSheet.id === summary.id) {
+          setPreviewError(errText);
+        } else {
+          setAttachmentNotice({ type: 'error', text: errText });
+        }
+        return;
+      }
+
+      const nextImported = !Boolean(base.isImported);
+      const updatedPayload: MeasurementSheet = {
+        ...base,
+        isImported: nextImported
+      };
+
+      const res = await dbService.saveSheet(updatedPayload, uid);
+      const savedSheet: MeasurementSheet = {
+        ...res.sheet,
+        isImported: nextImported
+      };
+      syncSheetState(savedSheet, savedSheet.attachedFiles);
+
+      if (res.error) {
+        if (previewSheet && previewSheet.id === savedSheet.id) {
+          setPreviewError(res.error);
+        } else {
+          setAttachmentNotice({ type: 'error', text: res.error });
+        }
+      } else {
+        setAttachmentNotice({
+          type: 'success',
+          text: nextImported
+            ? `Imported enabled for ${base.customerName || 'sheet'} — 3 Forest Dept. pages will be added.`
+            : `Imported disabled for ${base.customerName || 'sheet'} — Forest Dept. pages removed.`
+        });
+      }
+
+      if (previewSheet && previewSheet.id === savedSheet.id) {
+        setHasUnsavedOrder(false);
+        await renderPreviewForSheet(savedSheet);
+      }
+    } catch (err: any) {
+      console.error('Failed toggling imported status:', err);
+      const msg = err?.message || 'Failed to update Imported setting. Please try again.';
+      if (previewSheet && previewSheet.id === summary.id) {
+        setPreviewError(msg);
+      } else {
+        setAttachmentNotice({ type: 'error', text: msg });
+      }
+    } finally {
+      setTogglingImportedId(null);
+    }
   };
 
   const handleMeasurementSheetAction = async (
@@ -550,8 +625,12 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
     }
   };
 
+  const sawnSheets = sheets.filter((s) => !isRoundLogSheet(s));
+  const roundSheets = sheets.filter((s) => isRoundLogSheet(s));
+  const activeTypeSheets = sheetLogType === 'round' ? roundSheets : sawnSheets;
+
   const q = searchQuery.trim().toLowerCase();
-  const filteredSheets = sheets.filter((sheet) => {
+  const filteredSheets = activeTypeSheets.filter((sheet) => {
     if (!q) return true;
     const customer = (sheet.customerName || 'Direct Customer').toLowerCase();
     const phone = (sheet.customerPhone || sheet.consigneePhone || '').toLowerCase();
@@ -571,6 +650,64 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
       details.containerNo.toLowerCase().includes(q)
     );
   });
+
+  const formatPrimarySheetVolume = (sheet: MeasurementSheet): { label: string; formatted: string } => {
+    if (isRoundLogSheet(sheet)) {
+      const vol = getRoundLogSheetVolume(sheet);
+      return {
+        label: `Total ${vol.unit}`,
+        formatted: `${formatValue(vol.value, 2)} ${vol.unit}`
+      };
+    }
+    return {
+      label: 'Total CFT',
+      formatted: `${formatValue(sheet.totalCft, 3)} CFT`
+    };
+  };
+
+  const renderImportedButton = (
+    sheet: MeasurementSheet,
+    busy: boolean,
+    extraStyle?: React.CSSProperties
+  ) => {
+    const isToggling = togglingImportedId === sheet.id;
+    const isImported = Boolean(sheet.isImported);
+    return (
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={busy || isToggling}
+        aria-pressed={isImported}
+        onClick={() => handleToggleImported(sheet)}
+        title={
+          isImported
+            ? 'Imported active: 3 Forest Dept. notification pages added at the end (click to turn off)'
+            : 'Click to mark Imported and attach the 3 Forest Dept. notification pages at the end'
+        }
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '0.3rem',
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+          backgroundColor: isImported ? '#dcfce7' : '#ffffff',
+          color: isImported ? '#166534' : 'var(--text-main)',
+          border: isImported ? '1.5px solid #16a34a' : '1px solid var(--border-medium)',
+          ...extraStyle
+        }}
+      >
+        {isToggling ? (
+          <Loader2 size={13} className="animate-spin" />
+        ) : isImported ? (
+          <Check size={13} />
+        ) : (
+          <ShieldCheck size={13} />
+        )}
+        {isToggling ? 'Updating...' : 'Imported'}
+      </button>
+    );
+  };
 
   const formatCustomerMetaSummary = (sheet: MeasurementSheet): string => {
     const exp = sheet.proformaExportData || {};
@@ -628,6 +765,70 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
             <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
               Quick customer measurement overview &amp; direct sheet print
             </p>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Measurement Sheet Category"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
+              padding: '0.25rem',
+              borderRadius: '10px',
+              backgroundColor: 'var(--bg-subtle, #f1f5f9)',
+              border: '1px solid var(--border-medium, #cbd5e1)'
+            }}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheetLogType === 'cut'}
+              className="btn btn-sm"
+              onClick={() => setSheetLogType('cut')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.38rem 0.75rem',
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                borderRadius: '7px',
+                border: 'none',
+                backgroundColor: sheetLogType === 'cut' ? '#0f172a' : 'transparent',
+                color: sheetLogType === 'cut' ? '#ffffff' : '#475569',
+                boxShadow: sheetLogType === 'cut' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <Scissors size={14} />
+              <span>Sawn Sizes ({sawnSheets.length})</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={sheetLogType === 'round'}
+              className="btn btn-sm"
+              onClick={() => setSheetLogType('round')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.38rem 0.75rem',
+                fontSize: '0.8rem',
+                fontWeight: 800,
+                borderRadius: '7px',
+                border: 'none',
+                backgroundColor: sheetLogType === 'round' ? '#78350f' : 'transparent',
+                color: sheetLogType === 'round' ? '#ffffff' : '#475569',
+                boxShadow: sheetLogType === 'round' ? '0 2px 6px rgba(120, 53, 15, 0.25)' : 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <CircleDot size={14} />
+              <span>Round Logs ({roundSheets.length})</span>
+            </button>
           </div>
 
           <div style={{ position: 'relative', minWidth: '220px', flex: '0 1 320px' }}>
@@ -689,7 +890,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
             <FileText size={36} color="var(--primary-600)" style={{ marginBottom: '0.65rem' }} />
             <h4 style={{ color: 'var(--text-main)', fontSize: '1.05rem', margin: '0 0 0.35rem' }}>
-              No measurement sheets found
+              {sheetLogType === 'round' ? 'No round log measurement sheets found' : 'No sawn size measurement sheets found'}
             </h4>
             <p style={{ fontSize: '0.88rem', margin: 0 }}>
               {q ? 'Try a different customer name or invoice number.' : 'Saved sheets will appear here ready to print.'}
@@ -705,8 +906,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                     <tr>
                       <th>Customer Name</th>
                       <th>Invoice Number</th>
-                      <th style={{ textAlign: 'right' }}>Total CFT</th>
-                      <th style={{ textAlign: 'center', width: '430px' }}>Action</th>
+                      <th style={{ textAlign: 'right' }}>{sheetLogType === 'round' ? 'Volume' : 'Total CFT'}</th>
+                      <th style={{ textAlign: 'center', width: '500px' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -714,11 +915,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                       const invoiceNo = resolveSheetInvoiceNumber(sheet);
                       const isPrinting = printingId === sheet.id;
                       const isAttaching = attachingSheetId === sheet.id;
-                      const busy = isPrinting || isAttaching;
+                      const busy = isPrinting || isAttaching || togglingImportedId === sheet.id;
                       const attachedCount = sheet.attachedFiles?.length || 0;
+                      const isImported = Boolean(sheet.isImported);
                       const details = resolveSheetDispatchDetails(sheet);
                       const detailsSummary = formatDetailsSummary(details);
                       const customerMeta = formatCustomerMetaSummary(sheet);
+                      const volDisplay = formatPrimarySheetVolume(sheet);
                       return (
                         <tr key={sheet.id}>
                           <td style={{ fontWeight: 700, color: 'var(--text-main)' }}>
@@ -733,9 +936,18 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 {detailsSummary}
                               </div>
                             )}
-                            {attachedCount > 0 && (
-                              <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#1d4ed8', marginTop: '0.15rem' }}>
-                                {attachedCount} extra {attachedCount === 1 ? 'page' : 'pages'} attached
+                            {(isImported || attachedCount > 0) && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.15rem', fontSize: '0.72rem', fontWeight: 600 }}>
+                                {isImported && (
+                                  <span style={{ color: '#15803d' }}>
+                                    Imported (3 Forest Dept. pages)
+                                  </span>
+                                )}
+                                {attachedCount > 0 && (
+                                  <span style={{ color: '#1d4ed8' }}>
+                                    {attachedCount} extra {attachedCount === 1 ? 'page' : 'pages'} attached
+                                  </span>
+                                )}
                               </div>
                             )}
                           </td>
@@ -743,7 +955,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             {invoiceNo}
                           </td>
                           <td className="col-numeric col-cft" style={{ fontWeight: 800 }}>
-                            {formatValue(sheet.totalCft, 3)} CFT
+                            {volDisplay.formatted}
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
@@ -758,6 +970,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 <Pencil size={13} />
                                 {detailsSummary ? 'Edit Details' : 'Add Details'}
                               </button>
+                              {renderImportedButton(sheet, busy)}
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
@@ -816,11 +1029,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                 const invoiceNo = resolveSheetInvoiceNumber(sheet);
                 const isPrinting = printingId === sheet.id;
                 const isAttaching = attachingSheetId === sheet.id;
-                const busy = isPrinting || isAttaching;
+                const busy = isPrinting || isAttaching || togglingImportedId === sheet.id;
                 const attachedCount = sheet.attachedFiles?.length || 0;
+                const isImported = Boolean(sheet.isImported);
                 const details = resolveSheetDispatchDetails(sheet);
                 const detailsSummary = formatDetailsSummary(details);
                 const customerMeta = formatCustomerMetaSummary(sheet);
+                const volDisplay = formatPrimarySheetVolume(sheet);
                 return (
                   <div
                     key={sheet.id}
@@ -846,6 +1061,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         {customerMeta && (
                           <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginTop: '0.14rem', wordBreak: 'break-word' }}>
                             {customerMeta}
+                          </div>
+                        )}
+                        {isImported && (
+                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#15803d', marginTop: '0.18rem' }}>
+                            Imported ✓ (3 Forest Dept. pages)
                           </div>
                         )}
                       </div>
@@ -912,7 +1132,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '0.32rem',
-                          fontSize: '0.78rem',
+                          fontSize: '0.76rem',
                           fontWeight: 700,
                           whiteSpace: 'nowrap'
                         }}
@@ -931,7 +1151,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '0.32rem',
-                          fontSize: '0.78rem',
+                          fontSize: '0.76rem',
                           fontWeight: 700,
                           whiteSpace: 'nowrap'
                         }}
@@ -939,6 +1159,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         <Eye size={13} />
                         Preview PDF
                       </button>
+                      {renderImportedButton(sheet, busy, {
+                        flex: '0 1 auto',
+                        fontSize: '0.76rem',
+                        padding: '0.35rem 0.6rem'
+                      })}
                     </div>
 
                     <div
@@ -953,9 +1178,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                       }}
                     >
                       <div>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total CFT: </span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{volDisplay.label}: </span>
                         <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--primary-800)' }}>
-                          {formatValue(sheet.totalCft, 3)} CFT
+                          {volDisplay.formatted}
                         </span>
                       </div>
 
@@ -1298,6 +1523,10 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   )}
                   {savingOrder ? 'Saving...' : savedOrderSuccess ? 'Order Saved' : 'Save Order'}
                 </button>
+                {renderImportedButton(
+                  previewSheet,
+                  previewLoading || Boolean(deletingAttachmentId) || savingOrder
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"

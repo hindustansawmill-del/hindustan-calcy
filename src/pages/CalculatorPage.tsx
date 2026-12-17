@@ -1130,7 +1130,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             boeDate: existingMeta.boeDate,
             containerNo: existingMeta.containerNo,
             attachedFiles: existingMeta.attachedFiles,
-            pageOrder: existingMeta.pageOrder
+            pageOrder: existingMeta.pageOrder,
+            isImported: existingMeta.isImported
           }
         : {})
     };
