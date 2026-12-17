@@ -277,140 +277,210 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
     if (subSheet.motorVehicleNo) detailsParts.push(`Veh: ${subSheet.motorVehicleNo}`);
     if (subSheet.containerNo) detailsParts.push(`Cont: ${subSheet.containerNo}`);
 
+    const uniformActionBtnStyle: React.CSSProperties = {
+      height: '36px',
+      padding: '0 0.65rem',
+      fontSize: '0.77rem',
+      fontWeight: 700,
+      borderRadius: '8px',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: '0.32rem',
+      whiteSpace: 'nowrap',
+      width: '100%'
+    };
+
     return (
       <div
         key={slot}
         style={{
           border: `1.5px solid ${accentBorder}`,
-          borderRadius: '12px',
+          borderRadius: '14px',
           backgroundColor: '#ffffff',
           overflow: 'hidden',
-          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)'
+          boxShadow: '0 3px 10px rgba(15, 23, 42, 0.05)'
         }}
       >
+        {/* Crisp Card Header */}
         <div
           style={{
             padding: '0.7rem 0.85rem',
             backgroundColor: accentBg,
             borderBottom: `1px solid ${accentBorder}`,
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.4rem'
+            flexDirection: 'column',
+            gap: '0.38rem'
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 800, color: accentColor }}>
-              {title}
-            </span>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.5rem'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', minWidth: 0 }}>
+              <span style={{ fontSize: '0.9rem', fontWeight: 800, color: accentColor }}>
+                {title}
+              </span>
+            </div>
             <span
               style={{
                 fontSize: '0.72rem',
                 fontWeight: 800,
                 fontFamily: 'var(--font-mono)',
-                padding: '2px 7px',
-                borderRadius: '6px',
+                padding: '2px 8px',
+                borderRadius: '999px',
                 backgroundColor: '#ffffff',
                 color: '#0f172a',
-                border: '1px solid #cbd5e1'
+                border: '1px solid #cbd5e1',
+                flexShrink: 0
               }}
             >
               #{invNo}
             </span>
           </div>
-          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f172a' }}>
-            {rowsList.length} {isRound ? (rowsList.length === 1 ? 'log' : 'logs') : 'rows'} &bull;{' '}
-            {volText}
-          </span>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.5rem',
+              flexWrap: 'wrap'
+            }}
+          >
+            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+              {rowsList.length} {isRound ? (rowsList.length === 1 ? 'log' : 'logs') : 'rows'} &bull; {volText}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedLogsSlot((prev) => (prev === slot ? null : slot))
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.22rem',
+                fontSize: '0.72rem',
+                fontWeight: 800,
+                padding: '3px 9px',
+                borderRadius: '999px',
+                border: '1px solid rgba(15, 23, 42, 0.16)',
+                backgroundColor: isLogsExpanded ? '#0f172a' : 'rgba(255, 255, 255, 0.9)',
+                color: isLogsExpanded ? '#ffffff' : '#0f172a',
+                cursor: 'pointer'
+              }}
+            >
+              <span>{isLogsExpanded ? 'Hide Logs' : `View Logs (${rowsList.length})`}</span>
+              {isLogsExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
+          </div>
         </div>
 
-        <div style={{ padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+        <div style={{ padding: '0.75rem 0.85rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
           {detailsParts.length > 0 && (
-            <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#475569' }}>
+            <div
+              style={{
+                fontSize: '0.73rem',
+                fontWeight: 600,
+                color: '#334155',
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '8px',
+                padding: '0.38rem 0.6rem',
+                lineHeight: 1.4
+              }}
+            >
               {detailsParts.join(' • ')}
             </div>
           )}
 
-          {/* Action Buttons for this Sub-Invoice */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={saving}
-              onClick={() => openSlotMetaEditor(slot, subSheet)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem', fontWeight: 700 }}
-            >
-              <Pencil size={12} />
-              {detailsParts.length > 0 ? 'Edit Details' : 'Details'}
-            </button>
+          {/* Balanced 2-Row Action Grid (Zero jagged wrap on mobile or desktop) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={saving}
+                onClick={() => openSlotMetaEditor(slot, subSheet)}
+                style={uniformActionBtnStyle}
+              >
+                <Pencil size={13} />
+                {detailsParts.length > 0 ? 'Edit Details' : 'Details'}
+              </button>
 
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={saving}
-              aria-pressed={isImp}
-              onClick={() => void handleToggleSubImported(slot)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.28rem',
-                fontWeight: 700,
-                backgroundColor: isImp ? '#dcfce7' : '#ffffff',
-                color: isImp ? '#166534' : 'var(--text-main)',
-                border: isImp ? '1.5px solid #16a34a' : '1px solid var(--border-medium)'
-              }}
-            >
-              {isImp ? <Check size={12} /> : <ShieldCheck size={12} />}
-              Imported
-            </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={saving}
+                aria-pressed={isImp}
+                onClick={() => void handleToggleSubImported(slot)}
+                style={{
+                  ...uniformActionBtnStyle,
+                  backgroundColor: isImp ? '#dcfce7' : '#ffffff',
+                  color: isImp ? '#166534' : 'var(--text-main)',
+                  border: isImp ? '1.5px solid #16a34a' : '1px solid var(--border-medium)'
+                }}
+              >
+                {isImp ? <Check size={13} /> : <ShieldCheck size={13} />}
+                {isImp ? 'Imported ✓' : 'Imported'}
+              </button>
+            </div>
 
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() =>
-                setExpandedLogsSlot((prev) => (prev === slot ? null : slot))
-              }
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontWeight: 700 }}
-            >
-              <span>Logs ({rowsList.length})</span>
-              {isLogsExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 40px', gap: '0.45rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onPreviewSubSheet(subSheet, slot)}
+                style={uniformActionBtnStyle}
+              >
+                <Eye size={13} /> Preview PDF
+              </button>
 
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => onPreviewSubSheet(subSheet, slot)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem', fontWeight: 700 }}
-            >
-              <Eye size={13} /> Preview PDF
-            </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={busyAction !== null}
+                onClick={() => void handlePrintOrDownloadSub(subSheet, slot, 'print')}
+                style={{
+                  ...uniformActionBtnStyle,
+                  backgroundColor: '#0f172a',
+                  borderColor: '#0f172a',
+                  color: '#ffffff',
+                  fontWeight: 800
+                }}
+              >
+                {busyAction === `${slot}_print` ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Printer size={13} />
+                )}
+                Print Sheet
+              </button>
 
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={busyAction !== null}
-              onClick={() => void handlePrintOrDownloadSub(subSheet, slot, 'print')}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 800 }}
-            >
-              {busyAction === `${slot}_print` ? (
-                <Loader2 size={13} className="animate-spin" />
-              ) : (
-                <Printer size={13} />
-              )}
-              Print
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              title="Download Sub Invoice PDF"
-              disabled={busyAction !== null}
-              onClick={() => void handlePrintOrDownloadSub(subSheet, slot, 'download')}
-              style={{ padding: '0.35rem 0.5rem' }}
-            >
-              <FileDown size={13} />
-            </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                title="Download Sub Invoice PDF"
+                aria-label="Download Sub Invoice PDF"
+                disabled={busyAction !== null}
+                onClick={() => void handlePrintOrDownloadSub(subSheet, slot, 'download')}
+                style={{
+                  height: '36px',
+                  width: '40px',
+                  padding: 0,
+                  borderRadius: '8px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <FileDown size={14} />
+              </button>
+            </div>
           </div>
 
           {/* Inline Details Editor */}
@@ -537,19 +607,17 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
             </div>
           )}
 
-          {/* Expandable Logs List */}
+          {/* Expandable Logs List (Clean 2-line left + volume badge right, never collides) */}
           {isLogsExpanded && (
             <div
               style={{
-                maxHeight: '180px',
-                overflowY: 'auto',
                 border: '1px solid #e2e8f0',
-                borderRadius: '8px',
+                borderRadius: '10px',
                 backgroundColor: '#f8fafc',
-                padding: '0.4rem 0.55rem',
+                padding: '0.45rem',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.28rem'
+                gap: '0.32rem'
               }}
             >
               {rowsList.map((row) => (
@@ -559,19 +627,53 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    gap: '0.4rem',
-                    fontSize: '0.74rem',
-                    padding: '0.22rem 0.3rem',
+                    gap: '0.5rem',
+                    padding: '0.42rem 0.55rem',
                     backgroundColor: '#ffffff',
-                    borderRadius: '5px',
+                    borderRadius: '7px',
                     border: '1px solid #e2e8f0'
                   }}
                 >
-                  <span style={{ fontWeight: 700, color: '#0f172a' }}>
-                    {row.primaryTitle} &bull; {row.woodSpecies}
-                  </span>
-                  <span style={{ color: '#475569', fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }}>
-                    {row.dimensionsText} &bull; <strong>{row.volumeText}</strong>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        fontSize: '0.77rem',
+                        fontWeight: 800,
+                        color: '#0f172a',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {row.primaryTitle} &bull;{' '}
+                      <span style={{ color: '#475569' }}>{row.woodSpecies}</span>
+                    </div>
+                    <div
+                      style={{
+                        color: '#64748b',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.71rem',
+                        marginTop: '0.1rem'
+                      }}
+                    >
+                      {row.dimensionsText}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.74rem',
+                      fontWeight: 800,
+                      fontFamily: 'var(--font-mono)',
+                      color: '#0f172a',
+                      backgroundColor: '#f1f5f9',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: '6px',
+                      padding: '2px 7px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0
+                    }}
+                  >
+                    {row.volumeText}
                   </span>
                 </div>
               ))}
@@ -587,13 +689,13 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 1100,
-        backgroundColor: 'rgba(15, 23, 42, 0.6)',
+        zIndex: 1200,
+        backgroundColor: 'rgba(15, 23, 42, 0.65)',
+        backdropFilter: 'blur(3px)',
         display: 'flex',
-        alignItems: 'flex-start',
+        alignItems: 'center',
         justifyContent: 'center',
-        padding: '0.75rem',
-        overflowY: 'auto'
+        padding: '0.65rem'
       }}
       onClick={() => {
         if (!saving) onClose();
@@ -603,37 +705,40 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
         className="card"
         style={{
           width: 'min(740px, 96vw)',
-          marginTop: '0.5rem',
-          marginBottom: '1.5rem',
-          padding: '1rem',
+          maxHeight: '92dvh',
+          backgroundColor: '#ffffff',
+          borderRadius: '16px',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.35)',
+          padding: 0,
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.8rem',
-          maxHeight: 'calc(100vh - 2rem)',
           overflow: 'hidden'
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
+        {/* Fixed Modal Header */}
         <div
           style={{
+            flexShrink: 0,
+            padding: '0.85rem 1rem',
+            backgroundColor: '#ffffff',
+            borderBottom: '1px solid #e2e8f0',
             display: 'flex',
             justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: '0.6rem',
-            paddingBottom: '0.65rem',
-            borderBottom: '1px solid var(--border-light)'
+            alignItems: 'center',
+            gap: '0.6rem'
           }}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <Layers size={18} color="#78350f" />
-              <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-main)' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
                 Sub Invoice
               </h3>
               <span
                 style={{
-                  fontSize: '0.68rem',
+                  fontSize: '0.67rem',
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: '999px',
@@ -642,28 +747,87 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                   border: '1px solid #fcd34d'
                 }}
               >
-                {step === 'select' ? 'Step 1: Select Logs' : '2 Invoices inside Card'}
+                {step === 'select' ? 'Step 1: Select Logs' : '2 In-Card Invoices'}
               </span>
             </div>
-            <p style={{ margin: '0.22rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+            <p
+              style={{
+                margin: '0.2rem 0 0',
+                fontSize: '0.78rem',
+                color: '#64748b',
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis'
+              }}
+            >
               {sheet.customerName || 'Direct Customer'}
-              {baseInvNo ? ` • Inv #${baseInvNo}` : ''} &bull; Total: {selectableRows.length}{' '}
+              {baseInvNo ? ` • #${baseInvNo}` : ''} &bull; {selectableRows.length}{' '}
               {isRound ? 'logs' : 'rows'}
             </p>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={saving}
-            onClick={onClose}
-            aria-label="Close Sub Invoice"
-            style={{ padding: '0.3rem 0.45rem' }}
-          >
-            <X size={16} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+            {step === 'invoices' && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={saving}
+                  onClick={() => {
+                    setErrorMsg(null);
+                    setStep('select');
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontWeight: 700, fontSize: '0.74rem' }}
+                >
+                  <Pencil size={12} /> Select Logs
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  title="Reset Sub Invoice Split"
+                  disabled={saving}
+                  onClick={() => void handleResetSplit()}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.22rem',
+                    fontWeight: 700,
+                    fontSize: '0.74rem',
+                    color: '#dc2626',
+                    padding: '0.3rem 0.45rem'
+                  }}
+                >
+                  <RotateCcw size={13} />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={saving}
+              onClick={onClose}
+              aria-label="Close Sub Invoice"
+              style={{ padding: '0.32rem 0.48rem', borderRadius: '8px' }}
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
+        {/* Single Smooth Scrollable Body */}
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            padding: '0.85rem 1rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.75rem',
+            backgroundColor: '#f8fafc'
+          }}
+        >
         {errorMsg && (
           <div
             style={{
@@ -683,95 +847,96 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
         {step === 'select' ? (
           <>
             {/* Search & Quick Selection Toolbar */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
-              <div style={{ position: 'relative', flex: '1 1 200px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <div style={{ position: 'relative', width: '100%' }}>
                 <Search
                   size={14}
                   color="var(--text-subtle)"
-                  style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }}
+                  style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)' }}
                 />
                 <input
                   type="text"
-                  placeholder="Search log #, wood, or dimension..."
+                  placeholder="Search log #, wood species, or size..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  style={{ paddingLeft: '2.05rem', width: '100%' }}
+                  style={{ paddingLeft: '2.15rem', width: '100%', backgroundColor: '#ffffff' }}
                 />
               </div>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleSelectAllFiltered}
-                style={{ fontWeight: 700 }}
-              >
-                Select All ({filteredRows.length})
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={handleClearSelection}
-                disabled={selectedIds.length === 0}
-                style={{ fontWeight: 700 }}
-              >
-                Clear
-              </button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.45rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleSelectAllFiltered}
+                  style={{ fontWeight: 700, backgroundColor: '#ffffff', justifyContent: 'center' }}
+                >
+                  Select All ({filteredRows.length})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleClearSelection}
+                  disabled={selectedIds.length === 0}
+                  style={{ fontWeight: 700, backgroundColor: '#ffffff', paddingInline: '0.85rem' }}
+                >
+                  Clear
+                </button>
+              </div>
             </div>
 
-            {/* Live Split Counters */}
+            {/* Live Split Preview Strip */}
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                gap: '0.5rem',
-                padding: '0.55rem 0.65rem',
-                borderRadius: '8px',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #cbd5e1',
-                fontSize: '0.78rem'
+                gap: '0.5rem'
               }}
             >
-              <div>
-                <div style={{ fontWeight: 700, color: '#1d4ed8' }}>
-                  Sub Invoice 1 (Selected)
+              <div
+                style={{
+                  padding: '0.5rem 0.65rem',
+                  borderRadius: '10px',
+                  backgroundColor: '#eff6ff',
+                  border: '1px solid #bfdbfe'
+                }}
+              >
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
+                  Invoice 1 • Selected
                 </div>
-                <div style={{ fontWeight: 800, color: '#0f172a', marginTop: '0.1rem' }}>
-                  {selectedRowsList.length} {isRound ? 'logs' : 'rows'} &bull;{' '}
-                  {formatValue(selectedVolSum, isRound ? 2 : 3)} {isRound ? unitLabel : 'CFT'}
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginTop: '0.12rem', fontFamily: 'var(--font-mono)' }}>
+                  {selectedRowsList.length} {isRound ? 'logs' : 'rows'} • {formatValue(selectedVolSum, isRound ? 2 : 3)} {isRound ? unitLabel : 'CFT'}
                 </div>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontWeight: 700, color: '#b45309' }}>
-                  Sub Invoice 2 (Remaining)
+              <div
+                style={{
+                  padding: '0.5rem 0.65rem',
+                  borderRadius: '10px',
+                  backgroundColor: '#fffbeb',
+                  border: '1px solid #fde68a'
+                }}
+              >
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                  Invoice 2 • Remaining
                 </div>
-                <div style={{ fontWeight: 800, color: '#0f172a', marginTop: '0.1rem' }}>
-                  {remainingRowsList.length} {isRound ? 'logs' : 'rows'} &bull;{' '}
-                  {formatValue(remainingVolSum, isRound ? 2 : 3)} {isRound ? unitLabel : 'CFT'}
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginTop: '0.12rem', fontFamily: 'var(--font-mono)' }}>
+                  {remainingRowsList.length} {isRound ? 'logs' : 'rows'} • {formatValue(remainingVolSum, isRound ? 2 : 3)} {isRound ? unitLabel : 'CFT'}
                 </div>
               </div>
             </div>
 
-            {/* Scrollable Checkbox List */}
+            {/* Selectable Checkbox List */}
             <div
               style={{
-                flex: 1,
-                minHeight: '160px',
-                maxHeight: '360px',
-                overflowY: 'auto',
-                border: '1px solid #e2e8f0',
-                borderRadius: '10px',
-                padding: '0.45rem',
-                backgroundColor: '#f8fafc',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.35rem'
+                gap: '0.4rem'
               }}
             >
               {selectableRows.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                   No logs or measurement rows found on this sheet.
                 </div>
               ) : filteredRows.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '1.5rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem' }}>
+                <div style={{ textAlign: 'center', padding: '1.5rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                   No logs match your search.
                 </div>
               ) : (
@@ -785,30 +950,40 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '0.6rem',
-                        padding: '0.5rem 0.65rem',
-                        borderRadius: '8px',
+                        padding: '0.55rem 0.7rem',
+                        borderRadius: '10px',
                         cursor: 'pointer',
                         backgroundColor: checked ? '#eff6ff' : '#ffffff',
                         border: checked ? '1.5px solid #2563eb' : '1px solid #e2e8f0',
+                        boxShadow: checked ? '0 2px 6px rgba(37, 99, 235, 0.1)' : 'none',
                         userSelect: 'none'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flex: 1 }}>
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleLogSelection(row.id)}
-                          style={{ width: '17px', height: '17px', accentColor: '#2563eb', flexShrink: 0 }}
+                          style={{ width: '18px', height: '18px', accentColor: '#2563eb', flexShrink: 0 }}
                         />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div
+                            style={{
+                              fontSize: '0.82rem',
+                              fontWeight: 800,
+                              color: '#0f172a',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis'
+                            }}
+                          >
                             {row.primaryTitle} &bull;{' '}
                             <span style={{ color: '#475569' }}>{row.woodSpecies}</span>
                           </div>
                           <div
                             style={{
-                              fontSize: '0.73rem',
-                              color: '#475569',
+                              fontSize: '0.72rem',
+                              color: '#64748b',
                               fontFamily: 'var(--font-mono)',
                               marginTop: '0.08rem'
                             }}
@@ -819,9 +994,13 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                       </div>
                       <span
                         style={{
-                          fontSize: '0.78rem',
+                          fontSize: '0.75rem',
                           fontWeight: 800,
                           color: checked ? '#1d4ed8' : '#0f172a',
+                          backgroundColor: checked ? '#dbeafe' : '#f1f5f9',
+                          border: checked ? '1px solid #93c5fd' : '1px solid #cbd5e1',
+                          borderRadius: '6px',
+                          padding: '3px 8px',
                           fontFamily: 'var(--font-mono)',
                           whiteSpace: 'nowrap',
                           flexShrink: 0
@@ -834,130 +1013,80 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 })
               )}
             </div>
-
-            {/* Footer with Create Invoice Button */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.6rem',
-                paddingTop: '0.55rem',
-                borderTop: '1px solid var(--border-light)'
-              }}
-            >
-              {hasValidExistingSplit && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={saving}
-                  onClick={() => setStep('invoices')}
-                >
-                  Back to Sub Invoices
-                </button>
-              )}
-              <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={saving}
-                  onClick={onClose}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  disabled={
-                    saving ||
-                    selectableRows.length < 2 ||
-                    selectedRowsList.length === 0 ||
-                    remainingRowsList.length === 0
-                  }
-                  onClick={() => void handleCreateSplit()}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800 }}
-                >
-                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />}
-                  Create Invoice ({selectedRowsList.length} / {remainingRowsList.length})
-                </button>
-              </div>
-            </div>
           </>
         ) : (
-          <>
-            {/* Both Generated Sub-Invoices Inside This Popup Only */}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}
-            >
-              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#475569' }}>
-                Both sub-invoices belong to this card only (no extra sheets added).
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={saving}
-                  onClick={() => {
-                    setErrorMsg(null);
-                    setStep('select');
-                  }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem', fontWeight: 700 }}
-                >
-                  <Pencil size={12} /> Select Logs
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  disabled={saving}
-                  onClick={() => void handleResetSplit()}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.28rem',
-                    fontWeight: 700,
-                    color: '#dc2626'
-                  }}
-                >
-                  <RotateCcw size={12} /> Reset
-                </button>
-              </div>
-            </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+            {renderSubInvoiceCard(
+              'selected',
+              'Sub Invoice 1 — Selected Logs',
+              '#1d4ed8',
+              '#eff6ff',
+              '#93c5fd',
+              selectedRowsList
+            )}
+            {renderSubInvoiceCard(
+              'remaining',
+              'Sub Invoice 2 — Remaining Logs',
+              '#92400e',
+              '#fffbeb',
+              '#fcd34d',
+              remainingRowsList
+            )}
+          </div>
+        )}
+        </div>
 
-            <div
-              style={{
-                flex: 1,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.75rem',
-                paddingRight: '0.15rem'
-              }}
-            >
-              {renderSubInvoiceCard(
-                'selected',
-                'Sub Invoice 1 — Selected Logs',
-                '#1d4ed8',
-                '#eff6ff',
-                '#bfdbfe',
-                selectedRowsList
-              )}
-              {renderSubInvoiceCard(
-                'remaining',
-                'Sub Invoice 2 — Remaining Logs',
-                '#92400e',
-                '#fffbeb',
-                '#fde68a',
-                remainingRowsList
-              )}
+        {/* Sticky Modal Footer for Step 1 */}
+        {step === 'select' && (
+          <div
+            style={{
+              flexShrink: 0,
+              padding: '0.7rem 1rem',
+              backgroundColor: '#ffffff',
+              borderTop: '1px solid #e2e8f0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '0.5rem'
+            }}
+          >
+            {hasValidExistingSplit && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={saving}
+                onClick={() => setStep('invoices')}
+              >
+                View Sub Invoices
+              </button>
+            )}
+            <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.45rem', flex: hasValidExistingSplit ? '0 1 auto' : 1, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={saving}
+                onClick={onClose}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={
+                  saving ||
+                  selectableRows.length < 2 ||
+                  selectedRowsList.length === 0 ||
+                  remainingRowsList.length === 0
+                }
+                onClick={() => void handleCreateSplit()}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem', fontWeight: 800, flex: hasValidExistingSplit ? undefined : 1 }}
+              >
+                {saving ? <Loader2 size={14} className="animate-spin" /> : <Layers size={14} />}
+                Create Invoice ({selectedRowsList.length} / {remainingRowsList.length})
+              </button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>

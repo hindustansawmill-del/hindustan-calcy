@@ -1318,14 +1318,14 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                       </button>
                     </div>
 
-                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
                         disabled={busy}
                         onClick={() => triggerAddFiles(sheet)}
                         style={{
-                          flex: '1 1 0',
+                          width: '100%',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -1344,7 +1344,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         disabled={busy}
                         onClick={() => handleOpenPreview(sheet)}
                         style={{
-                          flex: '1 1 0',
+                          width: '100%',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -1358,7 +1358,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         Preview PDF
                       </button>
                       {renderImportedButton(sheet, busy, {
-                        flex: '1 1 0',
+                        width: '100%',
                         fontSize: '0.76rem',
                         padding: '0.35rem 0.6rem'
                       })}
@@ -1368,7 +1368,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         disabled={busy}
                         onClick={() => handleOpenSubInvoice(sheet)}
                         style={{
-                          flex: '1 1 0',
+                          width: '100%',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
