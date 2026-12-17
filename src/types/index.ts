@@ -125,6 +125,23 @@ export interface MeasurementSheetAttachment {
   height: number;
 }
 
+export interface SubInvoiceMeta {
+  invoiceNo?: string;
+  gstNumber?: string;
+  billOfEntryNo?: string;
+  boeDate?: string;
+  motorVehicleNo?: string;
+  containerNo?: string;
+  isImported?: boolean;
+}
+
+export interface MeasurementSheetSubSplit {
+  selectedItemIds: string[];
+  createdAt: string;
+  selectedMeta?: SubInvoiceMeta;
+  remainingMeta?: SubInvoiceMeta;
+}
+
 export interface SheetDiscount {
   type: 'rupees' | 'percentage';
   value: number;
@@ -185,6 +202,7 @@ export interface MeasurementSheet {
   attachedFiles?: MeasurementSheetAttachment[];
   pageOrder?: string[];
   isImported?: boolean;
+  subInvoiceSplit?: MeasurementSheetSubSplit;
   createdByName?: string;
   invoiceStartedAt?: string;
   syncOrigin?: 'calcy' | 'crm';

@@ -1,7 +1,9 @@
 import type {
   MeasurementItem,
   MeasurementSheet,
-  MeasurementSheetAttachment
+  MeasurementSheetAttachment,
+  MeasurementSheetSubSplit,
+  SubInvoiceMeta
 } from '../types/index.js';
 import {
   calculateRFT,
@@ -114,6 +116,55 @@ export function sanitizePageOrder(raw: unknown): string[] | undefined {
     cleaned.push(token);
   }
   return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function sanitizeSubInvoiceMeta(raw: unknown): SubInvoiceMeta | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const meta: SubInvoiceMeta = {
+    invoiceNo: str(rec.invoiceNo),
+    gstNumber: str(rec.gstNumber),
+    billOfEntryNo: str(rec.billOfEntryNo),
+    boeDate: str(rec.boeDate),
+    motorVehicleNo: str(rec.motorVehicleNo),
+    containerNo: str(rec.containerNo),
+    isImported: typeof rec.isImported === 'boolean' ? rec.isImported : undefined
+  };
+  const hasAny =
+    meta.invoiceNo !== undefined ||
+    meta.gstNumber !== undefined ||
+    meta.billOfEntryNo !== undefined ||
+    meta.boeDate !== undefined ||
+    meta.motorVehicleNo !== undefined ||
+    meta.containerNo !== undefined ||
+    meta.isImported !== undefined;
+  return hasAny ? meta : undefined;
+}
+
+export function sanitizeSubInvoiceSplit(raw: unknown): MeasurementSheetSubSplit | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as Record<string, unknown>;
+  if (!Array.isArray(rec.selectedItemIds)) return undefined;
+  const seen = new Set<string>();
+  const selectedItemIds: string[] = [];
+  for (const entry of rec.selectedItemIds) {
+    if (typeof entry !== 'string') continue;
+    const clean = entry.trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    selectedItemIds.push(clean);
+  }
+  if (selectedItemIds.length === 0) return undefined;
+  return {
+    selectedItemIds,
+    createdAt:
+      typeof rec.createdAt === 'string' && rec.createdAt.trim()
+        ? rec.createdAt.trim()
+        : new Date().toISOString(),
+    selectedMeta: sanitizeSubInvoiceMeta(rec.selectedMeta),
+    remainingMeta: sanitizeSubInvoiceMeta(rec.remainingMeta)
+  };
 }
 
 export function normalizeDefaultSheetName(name?: string): string {
@@ -494,6 +545,7 @@ export function sanitizeAndComputeSheet(
     attachedFiles: sanitizeAttachedFiles(sheet.attachedFiles),
     pageOrder: sanitizePageOrder(sheet.pageOrder),
     isImported: Boolean(sheet.isImported),
+    subInvoiceSplit: sanitizeSubInvoiceSplit(sheet.subInvoiceSplit),
     createdByName: sheet.createdByName?.trim() || '',
     invoiceStartedAt: sheet.invoiceStartedAt?.trim() || sheet.createdAt || now,
     syncOrigin: sheet.syncOrigin === 'crm' ? 'crm' : sheet.syncOrigin === 'calcy' ? 'calcy' : undefined,
@@ -578,6 +630,7 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     attachedFiles: sheet.attachedFiles,
     pageOrder: sheet.pageOrder,
     isImported: Boolean(sheet.isImported),
+    subInvoiceSplit: sheet.subInvoiceSplit,
     createdByName: sheet.createdByName,
     invoiceStartedAt: sheet.invoiceStartedAt,
     logType: sheet.logType,
@@ -756,6 +809,9 @@ export function hydrateMeasurementSheetFromRow(
     meta?.isImported !== undefined
       ? Boolean(meta.isImported)
       : Boolean(localSheet?.isImported);
+  const subInvoiceSplit = sanitizeSubInvoiceSplit(
+    meta && 'subInvoiceSplit' in meta ? meta.subInvoiceSplit : localSheet?.subInvoiceSplit
+  );
 
   const motorVehicleNo =
     meta?.motorVehicleNo ||
@@ -858,6 +914,7 @@ export function hydrateMeasurementSheetFromRow(
     attachedFiles,
     pageOrder,
     isImported,
+    subInvoiceSplit,
     createdByName: meta ? meta.createdByName || '' : localSheet?.createdByName || '',
     invoiceStartedAt: meta?.invoiceStartedAt || localSheet?.invoiceStartedAt || row.created_at,
     syncOrigin: meta?.syncOrigin === 'crm' ? 'crm' : meta?.syncOrigin === 'calcy' ? 'calcy' : localSheet?.syncOrigin,

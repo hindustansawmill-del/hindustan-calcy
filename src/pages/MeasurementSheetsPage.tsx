@@ -18,9 +18,15 @@ import {
   ArrowRight,
   Scissors,
   CircleDot,
-  ShieldCheck
+  ShieldCheck,
+  Layers
 } from 'lucide-react';
-import type { BusinessSettings, MeasurementSheet, MeasurementSheetAttachment } from '../types';
+import type {
+  BusinessSettings,
+  MeasurementSheet,
+  MeasurementSheetAttachment,
+  MeasurementSheetSubSplit
+} from '../types';
 import { dbService } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
 import { formatValue } from '../utils/calculator';
@@ -28,6 +34,7 @@ import { getRoundLogSheetVolume, isRoundLogSheet } from '../utils/roundLogCalcul
 import { loadMeasurementLogType, saveMeasurementLogType } from '../utils/sessionDraft';
 import type { MeasurementSheetPdfPageMeta } from '../utils/exportPdf';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { SubInvoiceModal } from '../components/SubInvoiceModal';
 
 interface MeasurementSheetsPageProps {
   businessSettings?: BusinessSettings;
@@ -91,6 +98,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   const [togglingImportedId, setTogglingImportedId] = useState<string | null>(null);
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
   const [deletingSheetId, setDeletingSheetId] = useState<string | null>(null);
+  const [subInvoiceSheet, setSubInvoiceSheet] = useState<MeasurementSheet | null>(null);
+  const [loadingSubInvoiceId, setLoadingSubInvoiceId] = useState<string | null>(null);
+  const [savingSubSplit, setSavingSubSplit] = useState(false);
+  const [subInvoicePreviewContext, setSubInvoicePreviewContext] = useState<{
+    parentSheetId: string;
+    slot: 'selected' | 'remaining';
+  } | null>(null);
 
   useEffect(() => {
     saveMeasurementLogType(sheetLogType);
@@ -191,17 +205,64 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
               proformaExportData: savedSheet.proformaExportData || s.proformaExportData,
               attachedFiles: resolvedAttachments,
               pageOrder: savedSheet.pageOrder,
-              isImported: Boolean(savedSheet.isImported)
+              isImported: Boolean(savedSheet.isImported),
+              subInvoiceSplit: savedSheet.subInvoiceSplit
             }
           : s
       )
     );
     setPreviewSheet((prev) =>
+      prev && prev.id === savedSheet.id && !subInvoicePreviewContext
+        ? { ...savedSheet, attachedFiles: resolvedAttachments }
+        : prev
+    );
+    setSubInvoiceSheet((prev) =>
       prev && prev.id === savedSheet.id
         ? { ...savedSheet, attachedFiles: resolvedAttachments }
         : prev
     );
     onSheetUpdated?.({ ...savedSheet, attachedFiles: resolvedAttachments });
+  };
+
+  const handleOpenSubInvoice = async (summary: MeasurementSheet) => {
+    if (loadingSubInvoiceId) return;
+    setLoadingSubInvoiceId(summary.id);
+    setAttachmentNotice(null);
+    try {
+      const full = await loadAuthoritativeSheet(summary);
+      if (!full) {
+        setAttachmentNotice({
+          type: 'error',
+          text: 'Could not load measurement sheet rows from the database.'
+        });
+        return;
+      }
+      setSubInvoiceSheet(full);
+    } finally {
+      setLoadingSubInvoiceId(null);
+    }
+  };
+
+  const handleSaveSubSplit = async (nextSplit: MeasurementSheetSubSplit | undefined) => {
+    if (!subInvoiceSheet || savingSubSplit) return;
+    setSavingSubSplit(true);
+    try {
+      const uid = user?.id || subInvoiceSheet.userId || 'guest';
+      const base = (await loadAuthoritativeSheet(subInvoiceSheet)) || subInvoiceSheet;
+      const updatedPayload: MeasurementSheet = {
+        ...base,
+        subInvoiceSplit: nextSplit
+      };
+      const res = await dbService.saveSheet(updatedPayload, uid);
+      const savedSheet: MeasurementSheet = {
+        ...res.sheet,
+        subInvoiceSplit: nextSplit
+      };
+      syncSheetState(savedSheet, savedSheet.attachedFiles);
+      setSubInvoiceSheet(savedSheet);
+    } finally {
+      setSavingSubSplit(false);
+    }
   };
 
   const handleConfirmDeleteSheet = async () => {
@@ -296,6 +357,24 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
       }
     } finally {
       setTogglingImportedId(null);
+    }
+  };
+
+  const handleDirectSheetPdfAction = async (
+    targetSheet: MeasurementSheet,
+    action: 'print' | 'download'
+  ) => {
+    setPrintingId(targetSheet.id);
+    try {
+      if (action === 'download') {
+        const { exportMeasurementSheetToPdf } = await import('../utils/exportPdf');
+        exportMeasurementSheetToPdf(targetSheet, businessSettings, targetSheet.proformaExportData);
+      } else {
+        const { printMeasurementSheetPdf } = await import('../utils/exportPdf');
+        printMeasurementSheetPdf(targetSheet, businessSettings, targetSheet.proformaExportData);
+      }
+    } finally {
+      setPrintingId(null);
     }
   };
 
@@ -454,6 +533,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
     setHasUnsavedOrder(false);
     setSavingOrder(false);
     setSavedOrderSuccess(false);
+    setSubInvoicePreviewContext(null);
   };
 
   const handleMovePreviewPage = (unitKey: string, direction: -1 | 1) => {
@@ -978,9 +1058,16 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                       const isPrinting = printingId === sheet.id;
                       const isAttaching = attachingSheetId === sheet.id;
                       const isDeletingThisSheet = deletingSheetId === sheet.id;
-                      const busy = isPrinting || isAttaching || togglingImportedId === sheet.id || isDeletingThisSheet;
+                      const isOpeningSub = loadingSubInvoiceId === sheet.id;
+                      const busy =
+                        isPrinting ||
+                        isAttaching ||
+                        togglingImportedId === sheet.id ||
+                        isDeletingThisSheet ||
+                        isOpeningSub;
                       const attachedCount = sheet.attachedFiles?.length || 0;
                       const isImported = Boolean(sheet.isImported);
+                      const hasSubSplit = Boolean(sheet.subInvoiceSplit?.selectedItemIds?.length);
                       const details = resolveSheetDispatchDetails(sheet);
                       const detailsSummary = formatDetailsSummary(details);
                       const customerMeta = formatCustomerMetaSummary(sheet);
@@ -999,7 +1086,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 {detailsSummary}
                               </div>
                             )}
-                            {(isImported || attachedCount > 0) && (
+                            {(isImported || attachedCount > 0 || hasSubSplit) && (
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.15rem', fontSize: '0.72rem', fontWeight: 600 }}>
                                 {isImported && (
                                   <span style={{ color: '#15803d' }}>
@@ -1009,6 +1096,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 {attachedCount > 0 && (
                                   <span style={{ color: '#1d4ed8' }}>
                                     {attachedCount} extra {attachedCount === 1 ? 'page' : 'pages'} attached
+                                  </span>
+                                )}
+                                {hasSubSplit && (
+                                  <span style={{ color: '#92400e' }}>
+                                    2 Sub Invoices Ready
                                   </span>
                                 )}
                               </div>
@@ -1058,6 +1150,25 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                               </button>
                               <button
                                 type="button"
+                                className="btn btn-secondary btn-sm"
+                                disabled={busy}
+                                onClick={() => handleOpenSubInvoice(sheet)}
+                                title="Split logs inside this card into two sub-invoices"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.3rem',
+                                  fontWeight: 700,
+                                  color: hasSubSplit ? '#92400e' : 'var(--text-main)',
+                                  backgroundColor: hasSubSplit ? '#fffbeb' : undefined,
+                                  borderColor: hasSubSplit ? '#fcd34d' : undefined
+                                }}
+                              >
+                                {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
+                                Sub Invoice
+                              </button>
+                              <button
+                                type="button"
                                 className="btn btn-primary btn-sm"
                                 disabled={busy}
                                 onClick={() => handleMeasurementSheetAction(sheet, 'print')}
@@ -1104,9 +1215,16 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                 const invoiceNo = resolveSheetInvoiceNumber(sheet);
                 const isPrinting = printingId === sheet.id;
                 const isAttaching = attachingSheetId === sheet.id;
-                const busy = isPrinting || isAttaching || togglingImportedId === sheet.id || deletingSheetId === sheet.id;
+                const isOpeningSub = loadingSubInvoiceId === sheet.id;
+                const busy =
+                  isPrinting ||
+                  isAttaching ||
+                  togglingImportedId === sheet.id ||
+                  deletingSheetId === sheet.id ||
+                  isOpeningSub;
                 const attachedCount = sheet.attachedFiles?.length || 0;
                 const isImported = Boolean(sheet.isImported);
+                const hasSubSplit = Boolean(sheet.subInvoiceSplit?.selectedItemIds?.length);
                 const details = resolveSheetDispatchDetails(sheet);
                 const detailsSummary = formatDetailsSummary(details);
                 const customerMeta = formatCustomerMetaSummary(sheet);
@@ -1141,6 +1259,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         {isImported && (
                           <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#15803d', marginTop: '0.18rem' }}>
                             Imported ✓ (3 Forest Dept. pages)
+                          </div>
+                        )}
+                        {hasSubSplit && (
+                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#92400e', marginTop: '0.12rem' }}>
+                            Sub Invoices Ready (2 Invoices in Card)
                           </div>
                         )}
                       </div>
@@ -1235,10 +1358,32 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         Preview PDF
                       </button>
                       {renderImportedButton(sheet, busy, {
-                        flex: '0 1 auto',
+                        flex: '1 1 0',
                         fontSize: '0.76rem',
                         padding: '0.35rem 0.6rem'
                       })}
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        disabled={busy}
+                        onClick={() => handleOpenSubInvoice(sheet)}
+                        style={{
+                          flex: '1 1 0',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '0.32rem',
+                          fontSize: '0.76rem',
+                          fontWeight: 700,
+                          whiteSpace: 'nowrap',
+                          color: hasSubSplit ? '#92400e' : 'var(--text-main)',
+                          backgroundColor: hasSubSplit ? '#fffbeb' : undefined,
+                          borderColor: hasSubSplit ? '#fcd34d' : undefined
+                        }}
+                      >
+                        {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
+                        Sub Invoice
+                      </button>
                     </div>
 
                     <div
@@ -1582,6 +1727,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                     </button>
                   </div>
                 )}
+                {!subInvoicePreviewContext && (
+                  <>
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -1635,17 +1782,23 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   )}
                   Add Files
                 </button>
+                  </>
+                )}
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
                   disabled={previewLoading || printingId === previewSheet.id}
-                  onClick={() =>
-                    handleMeasurementSheetAction(
-                      previewSheet,
-                      'print',
-                      hasUnsavedOrder ? extractUnitOrderFromPages(previewPages) : undefined
-                    )
-                  }
+                  onClick={() => {
+                    if (subInvoicePreviewContext) {
+                      void handleDirectSheetPdfAction(previewSheet, 'print');
+                    } else {
+                      void handleMeasurementSheetAction(
+                        previewSheet,
+                        'print',
+                        hasUnsavedOrder ? extractUnitOrderFromPages(previewPages) : undefined
+                      );
+                    }
+                  }}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700 }}
                 >
                   <Printer size={14} />
@@ -1655,13 +1808,17 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   type="button"
                   className="btn btn-secondary btn-sm"
                   disabled={previewLoading || printingId === previewSheet.id}
-                  onClick={() =>
-                    handleMeasurementSheetAction(
-                      previewSheet,
-                      'download',
-                      hasUnsavedOrder ? extractUnitOrderFromPages(previewPages) : undefined
-                    )
-                  }
+                  onClick={() => {
+                    if (subInvoicePreviewContext) {
+                      void handleDirectSheetPdfAction(previewSheet, 'download');
+                    } else {
+                      void handleMeasurementSheetAction(
+                        previewSheet,
+                        'download',
+                        hasUnsavedOrder ? extractUnitOrderFromPages(previewPages) : undefined
+                      );
+                    }
+                  }}
                   title="Download PDF"
                   style={{ padding: '0.35rem 0.5rem' }}
                 >
@@ -1938,6 +2095,28 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           if (!deletingSheetId) setSheetToDelete(null);
         }}
       />
+
+      {subInvoiceSheet && !previewSheet && (
+        <SubInvoiceModal
+          sheet={subInvoiceSheet}
+          businessSettings={businessSettings}
+          saving={savingSubSplit}
+          onClose={() => {
+            if (!savingSubSplit) setSubInvoiceSheet(null);
+          }}
+          onSaveSplit={handleSaveSubSplit}
+          onPreviewSubSheet={(subSheet, slot) => {
+            setSubInvoicePreviewContext({
+              parentSheetId: subInvoiceSheet.id,
+              slot
+            });
+            setPreviewPages([]);
+            setHasUnsavedOrder(false);
+            setSavedOrderSuccess(false);
+            void renderPreviewForSheet(subSheet);
+          }}
+        />
+      )}
     </div>
   );
 };
