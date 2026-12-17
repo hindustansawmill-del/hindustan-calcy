@@ -2585,9 +2585,16 @@ export function getProformaInvoicePdfBlob(
 export async function shareInvoicePdfFile(
   sheet: MeasurementSheet,
   settings?: BusinessSettings,
-  invoiceData?: ProformaInvoiceExportData
+  invoiceData?: ProformaInvoiceExportData,
+  documentMode: 'proforma' | 'measurement' = 'proforma'
 ): Promise<{ status: 'shared' | 'downloaded' | 'cancelled'; filename: string }> {
-  const { blob, filename } = getProformaInvoicePdfBlob(sheet, settings, invoiceData);
+  const isMeasurementOnly = documentMode === 'measurement' || sheet.sheetMode === 'measurement';
+  const { blob, filename } = isMeasurementOnly
+    ? {
+        blob: createMeasurementSheetDoc(sheet, settings, invoiceData).output('blob'),
+        filename: getMeasurementSheetFilename(sheet, invoiceData)
+      }
+    : getProformaInvoicePdfBlob(sheet, settings, invoiceData);
 
   if (typeof navigator !== 'undefined' && typeof File !== 'undefined') {
     const pdfFile = new File([blob], filename, { type: 'application/pdf' });
@@ -2606,7 +2613,7 @@ export async function shareInvoicePdfFile(
         await navigator.share({
           files: [pdfFile],
           title: filename.replace(/\.pdf$/i, ''),
-          text: `Invoice PDF - ${customerLabel}`
+          text: `${isMeasurementOnly ? 'Measurement Sheet PDF' : 'Invoice PDF'} - ${customerLabel}`
         });
         return { status: 'shared', filename };
       } catch (err: any) {

@@ -199,6 +199,7 @@ export function normalizeLoadedItem(raw: MeasurementItem, idx: number): Measurem
 }
 
 export function computeSheetSummaryGrandTotal(source: {
+  sheetMode?: string;
   finalGrandTotal?: number;
   proformaExportData?: Record<string, any>;
   backupItems?: MeasurementItem[];
@@ -210,6 +211,9 @@ export function computeSheetSummaryGrandTotal(source: {
   customGstTaxableAmount?: number;
   discount?: any;
 }): number | undefined {
+  if (source.sheetMode === 'measurement') {
+    return undefined;
+  }
   if (typeof source.finalGrandTotal === 'number' && source.finalGrandTotal > 0) {
     return source.finalGrandTotal;
   }
@@ -270,6 +274,7 @@ export function sanitizeAndComputeSheet(
   sheet: Partial<MeasurementSheet>,
   userId: string
 ): MeasurementSheet {
+  const isMeasurementOnly = sheet.sheetMode === 'measurement';
   const items: MeasurementItem[] = (sheet.items || []).map((item, index) => {
     const itDesc = (item.remarks || '').toUpperCase();
     const itWood = (item.woodType || '').toUpperCase();
@@ -284,8 +289,9 @@ export function sanitizeAndComputeSheet(
     if (isSheet) {
       const p =
         typeof item.pieces === 'number' ? item.pieces : parseFloat(String(item.pieces)) || 0;
-      const r =
-        typeof item.rate === 'number'
+      const r = isMeasurementOnly
+        ? 0
+        : typeof item.rate === 'number'
           ? item.rate
           : typeof item.rate === 'string' && item.rate !== ''
             ? parseFloat(item.rate)
@@ -357,10 +363,15 @@ export function sanitizeAndComputeSheet(
           ? parseFloat(item.rate)
           : '';
     const defaultRowRate = isRftBilled ? 0 : isSqftBilled ? 120 : 1200;
-    const rateNum = typeof r === 'number' && !isNaN(r) && r > 0 ? r : defaultRowRate;
+    const rateNum = isMeasurementOnly
+      ? 0
+      : typeof r === 'number' && !isNaN(r) && r > 0
+        ? r
+        : defaultRowRate;
     const multiplier = isRftBilled ? rft : isSqftBilled ? calc.sqft : calc.cft;
-    const amount =
-      typeof item.amount === 'number' && item.amount > 0
+    const amount = isMeasurementOnly
+      ? 0
+      : typeof item.amount === 'number' && item.amount > 0
         ? item.amount
         : Math.round(multiplier * rateNum * 100) / 100;
 
@@ -395,13 +406,17 @@ export function sanitizeAndComputeSheet(
     };
   });
 
-  const totals = calculateTotals(items);
+  const totals = calculateTotals(items, undefined, isMeasurementOnly ? 0 : 1200, isMeasurementOnly);
   const now = new Date().toISOString();
+  const sanitizedRoundLogItems = isMeasurementOnly && Array.isArray(sheet.roundLogItems)
+    ? sheet.roundLogItems.map((it) => ({ ...it, rate: 0, amount: 0 }))
+    : sheet.roundLogItems;
 
   return {
     id: sheet.id || generateId(),
     userId,
     sheetName: normalizeDefaultSheetName(sheet.sheetName) || 'Untitled Measurement Sheet',
+    sheetMode: isMeasurementOnly ? 'measurement' : undefined,
     voucherType: sheet.voucherType || 'sales',
     customerType: sheet.customerType || 'b2c',
     customerName: sheet.customerName?.trim() || '',
@@ -439,16 +454,16 @@ export function sanitizeAndComputeSheet(
           ? 'CFT'
           : undefined,
     roundLogInputUnit: typeof sheet.roundLogInputUnit === 'string' ? sheet.roundLogInputUnit : undefined,
-    roundLogItems: sheet.roundLogItems,
-    roundLogSlabRates: sheet.roundLogSlabRates,
+    roundLogItems: sanitizedRoundLogItems,
+    roundLogSlabRates: isMeasurementOnly ? undefined : sheet.roundLogSlabRates,
     items,
-    additionalCharges: sheet.additionalCharges,
-    discount: sheet.discount,
-    customGstTaxableAmount: sheet.customGstTaxableAmount,
-    gstPercent: sheet.gstPercent,
-    isConfirmed: Boolean(sheet.isConfirmed),
-    finalGrandTotal: sheet.finalGrandTotal,
-    advanceAmount: (() => {
+    additionalCharges: isMeasurementOnly ? undefined : sheet.additionalCharges,
+    discount: isMeasurementOnly ? undefined : sheet.discount,
+    customGstTaxableAmount: isMeasurementOnly ? 0 : sheet.customGstTaxableAmount,
+    gstPercent: isMeasurementOnly ? 0 : sheet.gstPercent,
+    isConfirmed: isMeasurementOnly ? false : Boolean(sheet.isConfirmed),
+    finalGrandTotal: isMeasurementOnly ? undefined : sheet.finalGrandTotal,
+    advanceAmount: isMeasurementOnly ? undefined : (() => {
       const parsedAdv =
         typeof sheet.advanceAmount === 'number'
           ? sheet.advanceAmount
@@ -457,7 +472,7 @@ export function sanitizeAndComputeSheet(
             : 0;
       return !isNaN(parsedAdv) && parsedAdv > 0 ? Math.round(parsedAdv * 100) / 100 : undefined;
     })(),
-    paidAmount: (() => {
+    paidAmount: isMeasurementOnly ? undefined : (() => {
       if (
         sheet.paidAmount === undefined ||
         sheet.paidAmount === null ||
@@ -524,6 +539,7 @@ export function parseSheetNotesMeta(rawNotes?: string | null): {
 
 export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, any> {
   return {
+    sheetMode: sheet.sheetMode === 'measurement' ? 'measurement' : undefined,
     voucherType: sheet.voucherType || 'sales',
     customerType: sheet.customerType,
     customerPhone: sheet.customerPhone,
@@ -762,11 +778,18 @@ export function hydrateMeasurementSheetFromRow(
     proformaExportData?.containerNo ||
     (mode === 'detail' ? localSheet?.containerNo || '' : '');
 
-  const finalItems = hydrateItemsFromMetaOrRows(meta, options?.itemsData, localSheet, mode);
+  const isMeasurementOnly =
+    meta?.sheetMode === 'measurement' || localSheet?.sheetMode === 'measurement';
+  const rawFinalItems = hydrateItemsFromMetaOrRows(meta, options?.itemsData, localSheet, mode);
+  const finalItems = isMeasurementOnly
+    ? rawFinalItems.map((it) => ({ ...it, rate: 0, amount: 0 }))
+    : rawFinalItems;
 
-  const computedGrandTotal = meta
-    ? computeSheetSummaryGrandTotal(meta)
-    : localSheet?.finalGrandTotal;
+  const computedGrandTotal = isMeasurementOnly
+    ? undefined
+    : meta
+      ? computeSheetSummaryGrandTotal(meta)
+      : localSheet?.finalGrandTotal;
 
   const resolvedTotalEntries =
     mode === 'detail'
@@ -777,6 +800,7 @@ export function hydrateMeasurementSheetFromRow(
     id: row.id,
     userId: row.user_id,
     sheetName: normalizeDefaultSheetName(row.sheet_name) || row.sheet_name,
+    sheetMode: isMeasurementOnly ? 'measurement' : undefined,
     voucherType: meta?.voucherType || localSheet?.voucherType || 'sales',
     customerType: meta?.customerType || localSheet?.customerType || 'b2c',
     customerName: row.customer_name || (mode === 'detail' ? localSheet?.customerName || '' : ''),

@@ -21,7 +21,9 @@ import {
   MessageCircle,
   X,
   CircleDot,
-  Scissors
+  Scissors,
+  Eye,
+  Printer
 } from 'lucide-react';
 import type { MeasurementSheet, BusinessSettings } from '../types';
 import { dbService } from '../services/db';
@@ -46,8 +48,9 @@ import {
 } from '../utils/businessSettings';
 
 interface HistoryPageProps {
-  onOpenSheet: (sheet: MeasurementSheet) => void;
+  onOpenSheet: (sheet: MeasurementSheet, initialStep?: 6 | 8) => void;
   onNewSheet: (logType?: 'cut' | 'round') => void;
+  onNewMeasurementSheet?: (logType?: 'cut' | 'round') => void;
   onSheetUpdated?: (sheet: MeasurementSheet) => void;
   businessSettings?: BusinessSettings;
   onUpdateSettings?: (settings: BusinessSettings) => void;
@@ -70,6 +73,7 @@ interface PaymentConfirmPromptState {
 export const HistoryPage: React.FC<HistoryPageProps> = ({
   onOpenSheet,
   onNewSheet,
+  onNewMeasurementSheet,
   onSheetUpdated,
   businessSettings,
   onUpdateSettings
@@ -136,7 +140,12 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       const full = await loadFullSheet(sheet);
       if (!full) return;
       const { shareInvoicePdfFile } = await import('../utils/exportPdf');
-      const res = await shareInvoicePdfFile(full, businessSettings, full.proformaExportData);
+      const res = await shareInvoicePdfFile(
+        full,
+        businessSettings,
+        full.proformaExportData,
+        full.sheetMode === 'measurement' ? 'measurement' : 'proforma'
+      );
       if (res.status === 'downloaded') {
         setShareNotice(`PDF "${res.filename}" downloaded — you can attach and send it directly.`);
         setTimeout(() => setShareNotice(null), 5000);
@@ -640,6 +649,17 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               </button>
             </div>
 
+            {onNewMeasurementSheet && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onNewMeasurementSheet(sheetLogType)}
+                style={{ fontWeight: 800 }}
+              >
+                <Plus size={16} /> New Measurement Sheet
+              </button>
+            )}
+
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -818,9 +838,16 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     ? 'Create your first round log tally sheet in the calculator.'
                     : 'Create your first measurement sheet in the calculator.')}
             </p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet(sheetLogType)}>
-              <Plus size={16} /> {sheetLogType === 'round' ? 'Create Round Log Sheet' : 'Create Sheet'}
-            </button>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {onNewMeasurementSheet && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNewMeasurementSheet(sheetLogType)}>
+                  <Plus size={16} /> New Measurement Sheet
+                </button>
+              )}
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet(sheetLogType)}>
+                <Plus size={16} /> {sheetLogType === 'round' ? 'Create Round Log Sheet' : 'Create Sheet'}
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -912,7 +939,22 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         Round Log &bull; {getRoundLogSheetVolume(sheet).unit}
                       </span>
                     )}
-                    {sheet.isConfirmed && (
+                    {sheet.sheetMode === 'measurement' && (
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          color: '#1d4ed8',
+                          backgroundColor: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          padding: '1px 5px',
+                          borderRadius: '3px'
+                        }}
+                      >
+                        Measurement Only
+                      </span>
+                    )}
+                    {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
                               <span
                                 style={{
                                   fontSize: '0.65rem',
@@ -1012,7 +1054,23 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     </td>
 
                     <td className="col-numeric" style={{ fontWeight: 800, color: '#0f766e', whiteSpace: 'nowrap' }}>
-                      ₹{formatIndianCurrency(sheet.finalGrandTotal ?? sheet.proformaExportData?.finalGrandTotal ?? 0)}
+                      {sheet.sheetMode === 'measurement' ? (
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            color: '#475569',
+                            backgroundColor: '#f1f5f9',
+                            border: '1px solid #cbd5e1',
+                            padding: '2px 8px',
+                            borderRadius: '999px'
+                          }}
+                        >
+                          No Price
+                        </span>
+                      ) : (
+                        <>₹{formatIndianCurrency(sheet.finalGrandTotal ?? sheet.proformaExportData?.finalGrandTotal ?? 0)}</>
+                      )}
                     </td>
 
                     <td style={{ textAlign: 'center' }}>
@@ -1030,29 +1088,49 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                           <ExternalLink size={13} /> Open
                         </button>
 
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          title="View & Print Proforma Invoice (Tally Format)"
-                          style={{ ...uniformTableIconBtnStyle, color: '#10b981' }}
-                          onClick={async () => {
-                            const full = await loadFullSheet(sheet);
-                            if (full) setProformaSheet(full);
-                          }}
-                        >
-                          <FileText size={14} />
-                        </button>
+                        {sheet.sheetMode === 'measurement' ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            title="Preview Measurement Sheet (Without Price)"
+                            style={{ ...uniformTableIconBtnStyle, color: '#1d4ed8' }}
+                            onClick={async () => {
+                              const full = await loadFullSheet(sheet);
+                              if (full) onOpenSheet(full, 8);
+                            }}
+                          >
+                            <Eye size={14} />
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            title="View & Print Proforma Invoice (Tally Format)"
+                            style={{ ...uniformTableIconBtnStyle, color: '#10b981' }}
+                            onClick={async () => {
+                              const full = await loadFullSheet(sheet);
+                              if (full) setProformaSheet(full);
+                            }}
+                          >
+                            <FileText size={14} />
+                          </button>
+                        )}
 
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          title="Export PDF report"
+                          title={sheet.sheetMode === 'measurement' ? 'Export Measurement Sheet PDF' : 'Export PDF report'}
                           style={uniformTableIconBtnStyle}
                           onClick={async () => {
                             const full = await loadFullSheet(sheet);
                             if (full) {
-                              const { exportSheetToPdf } = await import('../utils/exportPdf');
-                              exportSheetToPdf(full, businessSettings);
+                              if (full.sheetMode === 'measurement') {
+                                const { exportMeasurementSheetToPdf } = await import('../utils/exportPdf');
+                                exportMeasurementSheetToPdf(full, businessSettings, full.proformaExportData);
+                              } else {
+                                const { exportSheetToPdf } = await import('../utils/exportPdf');
+                                exportSheetToPdf(full, businessSettings);
+                              }
                             }
                           }}
                         >
@@ -1070,29 +1148,61 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                           <Share2 size={14} />
                         </button>
 
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
-                          style={{
-                            height: '32px',
-                            padding: '0 0.65rem',
-                            fontSize: '0.78rem',
-                            fontWeight: 800,
-                            borderRadius: '6px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            color: sheet.isConfirmed ? '#ffffff' : '#334155',
-                            backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f1f5f9',
-                            border: sheet.isConfirmed ? '1px solid #15803d' : '1px solid #cbd5e1',
-                            whiteSpace: 'nowrap'
-                          }}
-                          onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
-                        >
-                          {sheet.isConfirmed ? <CheckSquare size={14} /> : <Square size={14} />}
-                          {sheet.isConfirmed ? 'Confirmed' : 'Confirm'}
-                        </button>
+                        {sheet.sheetMode === 'measurement' ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            title="Print Measurement Sheet"
+                            style={{
+                              height: '32px',
+                              padding: '0 0.65rem',
+                              fontSize: '0.78rem',
+                              fontWeight: 800,
+                              borderRadius: '6px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              color: '#ffffff',
+                              backgroundColor: '#0f172a',
+                              border: '1px solid #0f172a',
+                              whiteSpace: 'nowrap'
+                            }}
+                            onClick={async () => {
+                              const full = await loadFullSheet(sheet);
+                              if (full) {
+                                const { printMeasurementSheetPdf } = await import('../utils/exportPdf');
+                                printMeasurementSheetPdf(full, businessSettings, full.proformaExportData);
+                              }
+                            }}
+                          >
+                            <Printer size={14} />
+                            Print
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
+                            style={{
+                              height: '32px',
+                              padding: '0 0.65rem',
+                              fontSize: '0.78rem',
+                              fontWeight: 800,
+                              borderRadius: '6px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              color: sheet.isConfirmed ? '#ffffff' : '#334155',
+                              backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f1f5f9',
+                              border: sheet.isConfirmed ? '1px solid #15803d' : '1px solid #cbd5e1',
+                              whiteSpace: 'nowrap'
+                            }}
+                            onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
+                          >
+                            {sheet.isConfirmed ? <CheckSquare size={14} /> : <Square size={14} />}
+                            {sheet.isConfirmed ? 'Confirmed' : 'Confirm'}
+                          </button>
+                        )}
 
                         <button
                           type="button"
@@ -1170,7 +1280,22 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         Round Log &bull; {getRoundLogSheetVolume(sheet).unit}
                       </span>
                     )}
-                    {sheet.isConfirmed && (
+                    {sheet.sheetMode === 'measurement' && (
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          color: '#1d4ed8',
+                          backgroundColor: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          padding: '1px 5px',
+                          borderRadius: '3px'
+                        }}
+                      >
+                        No Price
+                      </span>
+                    )}
+                    {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
                       <span
                         style={{
                           fontSize: '0.65rem',
@@ -1245,12 +1370,35 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   paddingTop: '0.3rem',
                   borderTop: '1px dashed var(--border-light, #e2e8f0)'
                 }}>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                    Total Price
-                  </span>
-                  <span style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f766e' }}>
-                    ₹{formatIndianCurrency(sheet.finalGrandTotal ?? sheet.proformaExportData?.finalGrandTotal ?? 0)}
-                  </span>
+                  {sheet.sheetMode === 'measurement' ? (
+                    <>
+                      <span style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 700 }}>
+                        Measurement Sheet
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          fontWeight: 800,
+                          color: '#1d4ed8',
+                          backgroundColor: '#eff6ff',
+                          border: '1px solid #bfdbfe',
+                          padding: '1px 8px',
+                          borderRadius: '999px'
+                        }}
+                      >
+                        Without Price
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>
+                        Total Price
+                      </span>
+                      <span style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f766e' }}>
+                        ₹{formatIndianCurrency(sheet.finalGrandTotal ?? sheet.proformaExportData?.finalGrandTotal ?? 0)}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -1276,18 +1424,33 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   <ExternalLink size={13} /> Open
                 </button>
 
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  title="Proforma Invoice"
-                  style={{ ...uniformCardBtnStyle, color: '#059669' }}
-                  onClick={async () => {
-                    const full = await loadFullSheet(sheet);
-                    if (full) setProformaSheet(full);
-                  }}
-                >
-                  <FileText size={13} /> Invoice
-                </button>
+                {sheet.sheetMode === 'measurement' ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    title="Measurement Preview"
+                    style={{ ...uniformCardBtnStyle, color: '#1d4ed8' }}
+                    onClick={async () => {
+                      const full = await loadFullSheet(sheet);
+                      if (full) onOpenSheet(full, 8);
+                    }}
+                  >
+                    <Eye size={13} /> Preview
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    title="Proforma Invoice"
+                    style={{ ...uniformCardBtnStyle, color: '#059669' }}
+                    onClick={async () => {
+                      const full = await loadFullSheet(sheet);
+                      if (full) setProformaSheet(full);
+                    }}
+                  >
+                    <FileText size={13} /> Invoice
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -1297,8 +1460,13 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   onClick={async () => {
                     const full = await loadFullSheet(sheet);
                     if (full) {
-                      const { exportSheetToPdf } = await import('../utils/exportPdf');
-                      exportSheetToPdf(full, businessSettings);
+                      if (full.sheetMode === 'measurement') {
+                        const { exportMeasurementSheetToPdf } = await import('../utils/exportPdf');
+                        exportMeasurementSheetToPdf(full, businessSettings, full.proformaExportData);
+                      } else {
+                        const { exportSheetToPdf } = await import('../utils/exportPdf');
+                        exportSheetToPdf(full, businessSettings);
+                      }
                     }
                   }}
                 >
@@ -1317,24 +1485,50 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 </button>
 
                 <div style={{ gridColumn: '2 / 4', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
-                    style={{
-                      ...uniformCardBtnStyle,
-                      width: 'auto',
-                      flex: 1,
-                      color: sheet.isConfirmed ? '#ffffff' : '#1e293b',
-                      backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f1f5f9',
-                      border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #cbd5e1',
-                      boxShadow: sheet.isConfirmed ? '0 2px 6px rgba(22, 163, 74, 0.25)' : 'none'
-                    }}
-                    onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
-                  >
-                    {sheet.isConfirmed ? <CheckSquare size={13} /> : <Square size={13} />}
-                    <span>{sheet.isConfirmed ? 'Confirmed' : 'Confirm'}</span>
-                  </button>
+                  {sheet.sheetMode === 'measurement' ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      title="Print Measurement Sheet"
+                      style={{
+                        ...uniformCardBtnStyle,
+                        width: 'auto',
+                        flex: 1,
+                        color: '#ffffff',
+                        backgroundColor: '#0f172a',
+                        border: '1.5px solid #0f172a'
+                      }}
+                      onClick={async () => {
+                        const full = await loadFullSheet(sheet);
+                        if (full) {
+                          const { printMeasurementSheetPdf } = await import('../utils/exportPdf');
+                          printMeasurementSheetPdf(full, businessSettings, full.proformaExportData);
+                        }
+                      }}
+                    >
+                      <Printer size={13} />
+                      <span>Print Sheet</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
+                      style={{
+                        ...uniformCardBtnStyle,
+                        width: 'auto',
+                        flex: 1,
+                        color: sheet.isConfirmed ? '#ffffff' : '#1e293b',
+                        backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f1f5f9',
+                        border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #cbd5e1',
+                        boxShadow: sheet.isConfirmed ? '0 2px 6px rgba(22, 163, 74, 0.25)' : 'none'
+                      }}
+                      onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
+                    >
+                      {sheet.isConfirmed ? <CheckSquare size={13} /> : <Square size={13} />}
+                      <span>{sheet.isConfirmed ? 'Confirmed' : 'Confirm'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"

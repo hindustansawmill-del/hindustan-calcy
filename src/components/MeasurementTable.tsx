@@ -33,6 +33,7 @@ interface MeasurementTableProps {
   onChange: (items: MeasurementItem[]) => void;
   sqftConvention?: 'standard_1face' | 'surface_area_2face';
   defaultRate?: number;
+  hidePricing?: boolean;
 }
 
 export const MeasurementTable: React.FC<MeasurementTableProps> = ({
@@ -40,7 +41,8 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
   items,
   onChange,
   sqftConvention = 'standard_1face',
-  defaultRate = 1200
+  defaultRate = 1200,
+  hidePricing = false
 }) => {
   const [initialQuickDraft] = useState(() => loadCutQuickDraft(sheetId));
 
@@ -201,7 +203,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
       ? (parseFloat(quickRateRft) || parseFloat(quickRate))
       : (isQuickSqft ? (parseFloat(quickRateSqft) || parseFloat(quickRate)) : (parseFloat(quickRateCft) || parseFloat(quickRate)));
   const currentRateVal = !isNaN(rawEnteredRate) && rawEnteredRate > 0 ? rawEnteredRate : 0;
-  const liveAmount = currentRateVal > 0
+  const liveAmount = !hidePricing && currentRateVal > 0
     ? (isSheetCategory
         ? (quickSheetRateUnit === 'PCS' ? pVal * currentRateVal : liveSqft * currentRateVal)
         : isQuickRft
@@ -210,10 +212,14 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
     : 0;
 
   // Real-time table totals (memoized so typing in quick entry does not recompute all rows)
-  const totals = useMemo(() => calculateTotals(items, sqftConvention, defaultRate), [items, sqftConvention, defaultRate]);
+  const totals = useMemo(
+    () => calculateTotals(items, sqftConvention, hidePricing ? 0 : defaultRate, hidePricing),
+    [items, sqftConvention, defaultRate, hidePricing]
+  );
 
   // Open price editing modal for any row
   const handleOpenPriceModal = (index: number) => {
+    if (hidePricing) return;
     const item = items[index];
     if (!item) return;
 
@@ -544,9 +550,14 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
         const isSqft = isTimberSqftBilled(target);
         const rftVal = calculateRFT(target.lengthFeet, target.pieces);
         target.rft = rftVal;
-        const rowRate = typeof target.rate === 'number' && target.rate > 0 ? target.rate : (isRft ? 0 : (isSqft ? 120 : defaultRate));
-        const mult = isRft ? rftVal : (isSqft ? target.sqft : target.cft);
-        target.amount = Math.round(mult * rowRate * 100) / 100;
+        if (hidePricing) {
+          target.rate = 0;
+          target.amount = 0;
+        } else {
+          const rowRate = typeof target.rate === 'number' && target.rate > 0 ? target.rate : (isRft ? 0 : (isSqft ? 120 : defaultRate));
+          const mult = isRft ? rftVal : (isSqft ? target.sqft : target.cft);
+          target.amount = Math.round(mult * rowRate * 100) / 100;
+        }
       }
     } else if (field === 'rateUnit') {
       const isCftRft = isCftRftOnlyWood(target.woodType);
@@ -580,7 +591,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
 
       const wNum = typeof target.widthInches === 'number' ? target.widthInches : 0;
       const keepRft = isTimberRftBilled(target);
-      if (field === 'widthInches' && !keepRft && !isCftRft) {
+      if (!hidePricing && field === 'widthInches' && !keepRft && !isCftRft) {
         if (wNum >= 7) {
           target.rateUnit = 'SQFT';
           if (!target.rate || target.rate === defaultRate) {
@@ -594,12 +605,17 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
         }
       }
 
-      const isRft = isTimberRftBilled(target);
-      const isSqft = isTimberSqftBilled(target);
-      const defaultRowRate = isRft ? 0 : (isSqft ? 120 : defaultRate);
-      const rowRate = typeof target.rate === 'number' && target.rate > 0 ? target.rate : defaultRowRate;
-      const multiplier = isRft ? rftVal : (isSqft ? calc.sqft : calc.cft);
-      target.amount = Math.round(multiplier * rowRate * 100) / 100;
+      if (hidePricing) {
+        target.rate = 0;
+        target.amount = 0;
+      } else {
+        const isRft = isTimberRftBilled(target);
+        const isSqft = isTimberSqftBilled(target);
+        const defaultRowRate = isRft ? 0 : (isSqft ? 120 : defaultRate);
+        const rowRate = typeof target.rate === 'number' && target.rate > 0 ? target.rate : defaultRowRate;
+        const multiplier = isRft ? rftVal : (isSqft ? calc.sqft : calc.cft);
+        target.amount = Math.round(multiplier * rowRate * 100) / 100;
+      }
     }
 
     updated[index] = target;
@@ -635,6 +651,10 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
   const advanceFrom = (source: 'length' | 'width' | 'thick' | 'pieces' | 'rate') => {
     if (isSheetCategory) {
       if (source === 'pieces') {
+        if (hidePricing) {
+          handleQuickAdd();
+          return;
+        }
         rateFocusedAtRef.current = Date.now();
         rateInputRef.current?.focus();
         return;
@@ -667,6 +687,10 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
     } else if (source === 'thick') {
       piecesInputRef.current?.focus();
     } else if (source === 'pieces') {
+      if (hidePricing) {
+        handleQuickAdd();
+        return;
+      }
       rateFocusedAtRef.current = Date.now();
       rateInputRef.current?.focus();
     }
@@ -737,13 +761,13 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
 
     // Handle Plywood
     if (isPlywood) {
-      const parsedRate = !isNaN(domRateVal) && domRateVal > 0 ? domRateVal : parseFloat(quickRate);
-      if (!parsedRate || isNaN(parsedRate) || parsedRate <= 0) {
+      const parsedRate = hidePricing ? 0 : (!isNaN(domRateVal) && domRateVal > 0 ? domRateVal : parseFloat(quickRate));
+      if (!hidePricing && (!parsedRate || isNaN(parsedRate) || parsedRate <= 0)) {
         setQuickError(`Please enter rate / price per ${quickSheetRateUnit === 'PCS' ? 'piece' : 'SQFT'} for ${selectedWoodOption}`);
         rateInputRef.current?.focus();
         return;
       }
-      const sheetCalc = calculateSheetAmount(true, p, parsedRate, quickSheetRateUnit);
+      const sheetCalc = calculateSheetAmount(true, p, hidePricing ? 0 : parsedRate, quickSheetRateUnit);
 
       const newItem: MeasurementItem = {
         id: generateId(),
@@ -757,9 +781,9 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
         pieces: p,
         cft: 0,
         sqft: sheetCalc.sqft,
-        rate: parsedRate,
+        rate: hidePricing ? 0 : parsedRate,
         rateUnit: sheetCalc.rateUnit,
-        amount: sheetCalc.amount
+        amount: hidePricing ? 0 : sheetCalc.amount
       };
 
       const updated = [...items, newItem];
@@ -782,14 +806,14 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
 
     // Handle Ready Board
     if (isReadyBoard) {
-      const parsedRate = !isNaN(domRateVal) && domRateVal > 0 ? domRateVal : parseFloat(quickRate);
-      if (!parsedRate || isNaN(parsedRate) || parsedRate <= 0) {
+      const parsedRate = hidePricing ? 0 : (!isNaN(domRateVal) && domRateVal > 0 ? domRateVal : parseFloat(quickRate));
+      if (!hidePricing && (!parsedRate || isNaN(parsedRate) || parsedRate <= 0)) {
         setQuickError(`Please enter rate / price per ${quickSheetRateUnit === 'PCS' ? 'piece' : 'SQFT'} for ${selectedWoodOption}`);
         rateInputRef.current?.focus();
         return;
       }
       const rbW = parseInt(selectedReadyBoardSize.split('×')[1]?.trim() || '12', 10);
-      const sheetCalc = calculateSheetAmount(false, p, parsedRate, quickSheetRateUnit, rbW, selectedReadyBoardSize);
+      const sheetCalc = calculateSheetAmount(false, p, hidePricing ? 0 : parsedRate, quickSheetRateUnit, rbW, selectedReadyBoardSize);
 
       const newItem: MeasurementItem = {
         id: generateId(),
@@ -804,9 +828,9 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
         pieces: p,
         cft: 0,
         sqft: sheetCalc.sqft,
-        rate: parsedRate,
+        rate: hidePricing ? 0 : parsedRate,
         rateUnit: sheetCalc.rateUnit,
-        amount: sheetCalc.amount
+        amount: hidePricing ? 0 : sheetCalc.amount
       };
 
       const updated = [...items, newItem];
@@ -868,17 +892,17 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
       if (!isNaN(parsed) && parsed > 0) enteredRate = parsed;
     }
 
-    if (!enteredRate || isNaN(enteredRate) || enteredRate <= 0) {
+    if (!hidePricing && (!enteredRate || isNaN(enteredRate) || enteredRate <= 0)) {
       setQuickError('Please enter price / rate before adding row');
       rateInputRef.current?.focus();
       return;
     }
 
-    const itemRate = enteredRate;
+    const itemRate = hidePricing ? 0 : (enteredRate || 0);
     const calc = calculateRow(l, w, t, p, sqftConvention);
     const rftVal = calculateRFT(l, p);
     const multiplier = finalRateUnit === 'RFT' ? rftVal : (finalRateUnit === 'SQFT' ? calc.sqft : calc.cft);
-    const itemAmount = Math.round(multiplier * itemRate * 100) / 100;
+    const itemAmount = hidePricing ? 0 : Math.round(multiplier * itemRate * 100) / 100;
     const finalWood = selectedWoodOption.startsWith('Other')
       ? (customWoodType.trim() || 'Custom Wood')
       : selectedWoodOption;
@@ -1110,16 +1134,21 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.keyCode === 13) {
                       e.preventDefault();
+                      if (hidePricing) {
+                        handleQuickAdd();
+                        return;
+                      }
                       rateFocusedAtRef.current = Date.now();
                       rateInputRef.current?.focus();
                     }
                   }}
-                  enterKeyHint="next"
+                  enterKeyHint={hidePricing ? 'go' : 'next'}
                   tabIndex={1}
                   style={{ textAlign: 'center', fontWeight: 800, fontSize: '0.95rem' }}
                 />
               </div>
 
+              {!hidePricing && (
               <div className="quick-dim-col">
                 <label className="quick-dim-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', flexWrap: 'wrap' }}>
                   <span className="dim-label-desktop">
@@ -1177,6 +1206,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                   style={{ textAlign: 'center', fontWeight: 800, fontSize: '0.95rem', color: 'var(--primary-800)' }}
                 />
               </div>
+              )}
             </div>
           ) : (
             <div className="quick-add-dims">
@@ -1274,11 +1304,12 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                   value={quickPieces}
                   onChange={(e) => setQuickPieces(e.target.value)}
                   onKeyDown={(e) => handleKeyNav(e, 'pieces')}
-                  enterKeyHint="next"
+                  enterKeyHint={hidePricing ? 'go' : 'next'}
                   tabIndex={4}
                 />
               </div>
 
+              {!hidePricing && (
               <div className="quick-dim-col quick-dim-col-rate">
                 <label className="quick-dim-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px' }}>
                   <span className="dim-label-desktop">
@@ -1352,6 +1383,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                   style={{ fontWeight: 700, color: 'var(--primary-800)', textAlign: 'center' }}
                 />
               </div>
+              )}
             </div>
           )}
 
@@ -1451,7 +1483,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                   ? `${formatValue(liveRft, 2)} RFT${liveCft > 0 ? ` (${formatValue(liveCft, 3)} CFT)` : ''}`
                   : (isQuickSqft ? `${formatValue(liveSqft, 2)} SQFT` : `${formatValue(liveCft, 3)} CFT`)}
             </strong>
-            {liveAmount > 0 && (
+            {!hidePricing && liveAmount > 0 && (
               <>
                 <span style={{ color: 'var(--text-subtle)' }}>&bull;</span>
                 <strong style={{ color: 'var(--primary-700)', fontFamily: 'var(--font-mono)' }}>
@@ -1485,7 +1517,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
           const pNum = typeof it.pieces === 'number' ? it.pieces : 0;
           return acc + calculateRFT(lNum, pNum);
         }, 0);
-        const totalDesktopCols = 9 + (showCalcySqftCol ? 1 : 0) + (showCalcyRftCol ? 1 : 0);
+        const totalDesktopCols = (hidePricing ? 7 : 9) + (showCalcySqftCol ? 1 : 0) + (showCalcyRftCol ? 1 : 0);
 
         return (
           <>
@@ -1514,17 +1546,19 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                 <span className="mobile-hide">Pcs</span>
                 <span className="mobile-show">P</span>
               </th>
+              {!hidePricing && (
               <th style={{ textAlign: 'center', width: '44px', padding: '0.35rem 0.05rem' }}>
                 <span className="mobile-hide">Rate (₹)</span>
                 <span className="mobile-show">Rate</span>
               </th>
+              )}
               <th style={{ textAlign: 'right', padding: '0.35rem 0.15rem' }}>
                 <span className="mobile-hide">Total CFT</span>
-                <span className="mobile-show">CFT / Amount</span>
+                <span className="mobile-show">{hidePricing ? 'CFT' : 'CFT / Amount'}</span>
               </th>
               {showCalcySqftCol && <th className="col-hide-mobile" style={{ textAlign: 'right' }}>Total SQFT</th>}
               {showCalcyRftCol && <th className="col-hide-mobile" style={{ textAlign: 'right' }}>Total RFT</th>}
-              <th className="col-hide-mobile" style={{ textAlign: 'right' }}>Amount (₹)</th>
+              {!hidePricing && <th className="col-hide-mobile" style={{ textAlign: 'right' }}>Amount (₹)</th>}
               <th style={{ width: '24px', textAlign: 'center', padding: '0.35rem 0.05rem' }}>
                 <span className="mobile-hide">Action</span>
               </th>
@@ -1698,6 +1732,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                     </td>
 
                     {/* Price Box Column (Editable Rate input on both Mobile & Desktop) */}
+                    {!hidePricing && (
                     <td style={{ textAlign: 'center', padding: '0.25rem 0.05rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2px' }}>
                         <input
@@ -1762,6 +1797,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                         )}
                       </div>
                     </td>
+                    )}
 
                     {/* Volume & Amount stacked on Mobile (Separate CFT on Desktop) */}
                     <td className="col-numeric col-cft" style={{ textAlign: 'right', padding: '0.25rem 0.15rem', whiteSpace: 'nowrap' }}>
@@ -1770,11 +1806,13 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                       </span>
                       <div className="mobile-show" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.15 }}>
                         <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--primary-700)' }}>
-                          {isSheet ? (isSheetPcs ? `${p} PCS` : `${formatValue(rowSqft, 2)} SQFT`) : (isRowRft ? `${formatValue(rowRft, 2)} RFT` : (isSqft ? `${formatValue(rowSqft, 2)} SQFT` : `${formatValue(item.cft, 3)} CFT`))}
+                          {isSheet ? (isSheetPcs && !hidePricing ? `${p} PCS` : `${formatValue(rowSqft, 2)} SQFT`) : (isRowRft ? `${formatValue(rowRft, 2)} RFT` : (isSqft ? `${formatValue(rowSqft, 2)} SQFT` : `${formatValue(item.cft, 3)} CFT`))}
                         </span>
+                        {!hidePricing && (
                         <strong style={{ fontSize: '0.76rem', fontWeight: 900, color: 'var(--primary-800)', fontFamily: 'var(--font-mono)' }}>
                           ₹ {formatIndianCurrency(rowAmount)}
                         </strong>
+                        )}
                       </div>
                     </td>
 
@@ -1793,9 +1831,11 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                     )}
 
                     {/* Amount (Desktop only) */}
+                    {!hidePricing && (
                     <td className="col-numeric col-hide-mobile" style={{ fontWeight: 800, color: 'var(--primary-800)', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: '0.86rem', padding: '0.25rem 0.15rem' }}>
                       ₹ {formatIndianCurrency(rowAmount)}
                     </td>
+                    )}
 
                     {/* Action (Delete) */}
                     <td style={{ textAlign: 'center', padding: '0.2rem 0.05rem', width: '24px' }}>
@@ -1847,16 +1887,18 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                 <td style={{ textAlign: 'center', padding: '0.35rem 0.05rem', fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '0.78rem' }}>
                   {totals.totalPieces}<span className="mobile-hide"> pcs</span>
                 </td>
-                <td></td>
+                {!hidePricing && <td></td>}
                 <td className="col-numeric col-cft" style={{ textAlign: 'right', padding: '0.35rem 0.15rem', whiteSpace: 'nowrap' }}>
                   <span className="mobile-hide" style={{ fontWeight: 800, fontSize: '0.88rem' }}>{formatValue(totals.totalCft, 3)}</span>
                   <div className="mobile-show" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.15 }}>
                     <span style={{ fontSize: '0.68rem', fontWeight: 800, color: 'var(--primary-700)' }}>
                       {formatValue(totals.totalCft, 3)} CFT
                     </span>
+                    {!hidePricing && (
                     <strong style={{ fontSize: '0.76rem', fontWeight: 900, color: 'var(--primary-800)', fontFamily: 'var(--font-mono)' }}>
                       ₹ {formatIndianCurrency(totals.totalAmount || 0)}
                     </strong>
+                    )}
                   </div>
                 </td>
                 {showCalcySqftCol && (
@@ -1869,9 +1911,11 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                     {formatValue(totalRft, 2)}
                   </td>
                 )}
+                {!hidePricing && (
                 <td className="col-numeric col-hide-mobile" style={{ padding: '0.4rem 0.2rem', color: 'var(--primary-800)', fontSize: '0.92rem', fontWeight: 900, whiteSpace: 'nowrap' }}>
                   ₹ {formatIndianCurrency(totals.totalAmount || 0)}
                 </td>
+                )}
                 <td></td>
               </tr>
             </tfoot>
@@ -2056,13 +2100,15 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
 
                   {/* Volume with SQFT / CFT / RFT mention */}
                   <div
-                    onClick={() => handleOpenPriceModal(index)}
-                    title={isSheet ? `${formatValue(item.sqft, 2)} SQFT` : (isRowRft ? `${formatValue(rowRft, 2)} RFT - Click to edit rate/unit` : (isSqft ? `${formatValue(item.sqft, 2)} SQFT - Click to edit rate/unit` : `${formatValue(item.cft, 3)} CFT - Click to edit rate/unit`))}
+                    onClick={() => {
+                      if (!hidePricing) handleOpenPriceModal(index);
+                    }}
+                    title={hidePricing ? `${formatValue(item.cft, 3)} CFT` : (isSheet ? `${formatValue(item.sqft, 2)} SQFT` : (isRowRft ? `${formatValue(rowRft, 2)} RFT - Click to edit rate/unit` : (isSqft ? `${formatValue(item.sqft, 2)} SQFT - Click to edit rate/unit` : `${formatValue(item.cft, 3)} CFT - Click to edit rate/unit`)))}
                     style={{
                       width: '56px',
                       minWidth: '56px',
                       textAlign: 'right',
-                      cursor: 'pointer',
+                      cursor: hidePricing ? 'default' : 'pointer',
                       lineHeight: 1.15,
                       paddingRight: '0.15rem'
                     }}
@@ -2074,7 +2120,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                       fontFamily: 'var(--font-mono, monospace)',
                       whiteSpace: 'nowrap'
                     }}>
-                      {!isRowValid ? '-' : (isSheetPcs ? p : (isRowRft ? formatValue(rowRft, 1) : (isSheet || isSqft ? formatValue(rowSqft, 1) : formatValue(item.cft, 2))))}
+                      {!isRowValid ? '-' : (isSheet ? (isSheetPcs && !hidePricing ? p : formatValue(rowSqft, 1)) : (isRowRft ? formatValue(rowRft, 1) : (isSqft ? formatValue(rowSqft, 1) : formatValue(item.cft, 2))))}
                     </span>
                     <span style={{
                       fontSize: '0.58rem',
@@ -2083,11 +2129,12 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                       marginLeft: '2px',
                       textTransform: 'uppercase'
                     }}>
-                      {isSheetPcs ? 'PCS' : (isRowRft ? 'RFT' : (isSheet || isSqft ? 'SQFT' : 'CFT'))}
+                      {isSheet ? (isSheetPcs && !hidePricing ? 'PCS' : 'SQFT') : (isRowRft ? 'RFT' : (isSqft ? 'SQFT' : 'CFT'))}
                     </span>
                   </div>
 
                   {/* Individual Price (Rate) Edit Option */}
+                  {!hidePricing && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '2px', width: (isSheet || isRowRftEligible || (!isRowCftRftOnly && w >= 7)) ? '64px' : '44px', minWidth: (isSheet || isRowRftEligible || (!isRowCftRftOnly && w >= 7)) ? '64px' : '44px', justifyContent: 'center' }}>
                     <input
                       type="number"
@@ -2153,6 +2200,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                       </button>
                     )}
                   </div>
+                  )}
 
                   {/* Delete button */}
                   <div style={{ width: '20px', minWidth: '20px', display: 'flex', justifyContent: 'center' }}>
@@ -2198,7 +2246,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
               <span>Total: {totals.totalPieces} Pcs</span>
               <span style={{ color: 'var(--primary-700)' }}>{formatValue(totals.totalCft, 3)} CFT</span>
               <span style={{ color: 'var(--primary-900)', fontFamily: 'var(--font-mono)', fontSize: '0.84rem' }}>
-                ₹ {formatIndianCurrency(totals.totalAmount || 0)}
+                {hidePricing ? `${formatValue(totals.totalSqft, 2)} SQFT` : `₹ ${formatIndianCurrency(totals.totalAmount || 0)}`}
               </span>
             </div>
           </>
@@ -2230,13 +2278,13 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
           <span>Total: {totals.totalPieces} Pcs</span>
           <span>{formatValue(totals.totalCft, 3)} CFT</span>
           <span style={{ color: 'var(--primary-800)', fontFamily: 'var(--font-mono)' }}>
-            ₹ {formatIndianCurrency(totals.totalAmount || 0)}
+            {hidePricing ? `${formatValue(totals.totalSqft, 2)} SQFT` : `₹ ${formatIndianCurrency(totals.totalAmount || 0)}`}
           </span>
         </div>
       )}
 
       {/* Comprehensive Edit Price & Rate Dialog Modal (Rendered at top of viewport via portal) */}
-      {editPriceRowIndex !== null && items[editPriceRowIndex] && typeof document !== 'undefined' && createPortal(
+      {!hidePricing && editPriceRowIndex !== null && items[editPriceRowIndex] && typeof document !== 'undefined' && createPortal(
         (() => {
           const item = items[editPriceRowIndex];
           const isSheetModal = (item.itemCategory === 'plywood' || item.itemCategory === 'ready_board' || item.woodType?.toLowerCase().includes('plywood') || item.woodType?.toLowerCase().includes('ready')) && item.itemCategory !== 'timber';

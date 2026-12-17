@@ -28,11 +28,13 @@ import {
   Sparkles,
   ShoppingBag,
   TrendingUp,
-  CircleDot
+  CircleDot,
+  Eye
 } from 'lucide-react';
 import type {
   MeasurementItem,
   MeasurementSheet,
+  MeasurementSheetAttachment,
   BusinessSettings,
   LogType,
   RoundLogOutputUnit,
@@ -43,6 +45,7 @@ import { MeasurementTable } from '../components/MeasurementTable';
 import { RoundLogTable } from '../components/RoundLogTable';
 import { RoundLogGirthSorting } from '../components/RoundLogGirthSorting';
 import { RoundLogSlabPricing } from '../components/RoundLogSlabPricing';
+import { MeasurementSheetPreviewPanel } from '../components/MeasurementSheetPreviewPanel';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { calculateRFT, calculateTotals, calculateSheetAmount, extractWhatsAppDigits, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit, resolveSheetWidth, formatValue, sortTimberEntries, getCutLogItemDescription, getCutLogItemSectionHeading, normalizeTeakGrade } from '../utils/calculator';
 import {
@@ -79,8 +82,11 @@ import {
 interface CalculatorPageProps {
   sheetToEdit?: MeasurementSheet | null;
   defaultLogType?: 'cut' | 'round';
+  defaultSheetMode?: 'invoice' | 'measurement';
+  initialStep?: CalcWorkflowStep;
   onSaved?: (sheet: MeasurementSheet) => void;
   onNewSheet?: () => void;
+  onNewMeasurementSheet?: () => void;
   businessSettings?: BusinessSettings;
   activeStaffName?: string;
 }
@@ -205,14 +211,17 @@ const WhatsAppLogo: React.FC<{ size?: number }> = ({ size = 24 }) => (
   </svg>
 );
 
-type CalcWorkflowStep = 1 | 3 | 4 | 5 | 6 | 7 | 12;
+type CalcWorkflowStep = 1 | 3 | 4 | 5 | 6 | 7 | 8 | 12;
 const CALC_STEP_ORDER: CalcWorkflowStep[] = [1, 3, 4, 5, 6, 7];
 
 export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   sheetToEdit,
   defaultLogType = 'cut',
+  defaultSheetMode = 'invoice',
+  initialStep,
   onSaved,
   onNewSheet,
+  onNewMeasurementSheet,
   businessSettings,
   activeStaffName
 }) => {
@@ -248,9 +257,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const seedSheet = initialSeed.sheet;
   const seedSession = initialSeed.session;
 
+  const [sheetMode, setSheetMode] = useState<'invoice' | 'measurement'>(() => {
+    if (seedSheet?.sheetMode === 'measurement') return 'measurement';
+    if (seedSession?.sheetMode === 'measurement') return 'measurement';
+    if (!seedSheet && defaultSheetMode === 'measurement') return 'measurement';
+    return 'invoice';
+  });
+  const isMeasurementMode = sheetMode === 'measurement';
+
   // Linear Workflow State (opening an existing saved sheet lands in Step 6 unless restored from active refresh session)
   const [currentStep, setCurrentStep] = useState<CalcWorkflowStep>(() => {
-    if (seedSession?.currentStep) return seedSession.currentStep === 15 ? 7 : seedSession.currentStep;
+    if (initialStep && (sheetToEdit?.sheetMode === 'measurement' || defaultSheetMode === 'measurement')) {
+      return initialStep;
+    }
+    if (seedSession?.currentStep) return seedSession.currentStep === 15 ? 7 : (seedSession.currentStep as CalcWorkflowStep);
     return sheetToEdit ? 6 : 1;
   });
 
@@ -407,6 +427,27 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [motorVehicleNo, setMotorVehicleNo] = useState<string>(
     seedSheet?.motorVehicleNo || seedSheet?.proformaExportData?.motorVehicleNo || ''
   );
+  const [gstNumber, setGstNumber] = useState<string>(
+    seedSheet?.gstNumber || seedSheet?.proformaExportData?.gstNumber || ''
+  );
+  const [billOfEntryNo, setBillOfEntryNo] = useState<string>(
+    seedSheet?.billOfEntryNo || seedSheet?.proformaExportData?.billOfEntryNo || ''
+  );
+  const [boeDate, setBoeDate] = useState<string>(
+    seedSheet?.boeDate || seedSheet?.proformaExportData?.boeDate || ''
+  );
+  const [containerNo, setContainerNo] = useState<string>(
+    seedSheet?.containerNo || seedSheet?.proformaExportData?.containerNo || ''
+  );
+  const [isImportedSheet, setIsImportedSheet] = useState<boolean>(
+    Boolean(seedSheet?.isImported)
+  );
+  const [attachedFiles, setAttachedFiles] = useState<MeasurementSheetAttachment[] | undefined>(
+    seedSheet?.attachedFiles
+  );
+  const [pageOrder, setPageOrder] = useState<string[] | undefined>(
+    seedSheet?.pageOrder
+  );
   const [termsOfDelivery, setTermsOfDelivery] = useState<string>(
     seedSheet?.termsOfDelivery || seedSheet?.proformaExportData?.termsOfDelivery || 'TRANSPORTATION EXTRA\nAPPLICABLE GST EXTRA'
   );
@@ -521,6 +562,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       hasProceededPastStep1Ref.current = true;
       setSheetId(sheetToEdit.id);
       setSheetName(normalizeDefaultSheetName(sheetToEdit.sheetName) || 'K Timber Tally Sheet');
+      const nextMode: 'invoice' | 'measurement' =
+        sheetToEdit.sheetMode === 'measurement' ? 'measurement' : 'invoice';
+      setSheetMode(nextMode);
       isConfirmedRef.current = Boolean(sheetToEdit.isConfirmed);
       setVoucherType(sheetToEdit.voucherType || 'sales');
       setCustomerType(sheetToEdit.customerGstin?.trim() ? 'b2b' : (sheetToEdit.customerType || 'b2c'));
@@ -573,6 +617,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       setBuyerOrderNo(sheetToEdit.buyerOrderNo || sheetToEdit.proformaExportData?.buyerOrderNo || '');
       setBuyerOrderDate(sheetToEdit.buyerOrderDate || sheetToEdit.proformaExportData?.buyerOrderDate || '');
       setMotorVehicleNo(sheetToEdit.motorVehicleNo || sheetToEdit.proformaExportData?.motorVehicleNo || '');
+      setGstNumber(sheetToEdit.gstNumber || sheetToEdit.proformaExportData?.gstNumber || '');
+      setBillOfEntryNo(sheetToEdit.billOfEntryNo || sheetToEdit.proformaExportData?.billOfEntryNo || '');
+      setBoeDate(sheetToEdit.boeDate || sheetToEdit.proformaExportData?.boeDate || '');
+      setContainerNo(sheetToEdit.containerNo || sheetToEdit.proformaExportData?.containerNo || '');
+      setIsImportedSheet(Boolean(sheetToEdit.isImported));
+      setAttachedFiles(sheetToEdit.attachedFiles);
+      setPageOrder(sheetToEdit.pageOrder);
       setTermsOfDelivery(
         sheetToEdit.termsOfDelivery ||
         sheetToEdit.proformaExportData?.termsOfDelivery ||
@@ -593,12 +644,15 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       setRoundLogItems(sheetToEdit.roundLogItems || []);
       setRoundLogSlabRates(sheetToEdit.roundLogSlabRates || {});
       setRoundLogStage('entry');
-      setCurrentStep(6);
+      const targetStep: CalcWorkflowStep =
+        initialStep === 8 && nextMode === 'measurement' ? 8 : 6;
+      setCurrentStep(targetStep);
       setSaveStatus('saved');
       dbService.saveDraft(sheetToEdit);
       saveCalcSession({
         sheetId: sheetToEdit.id,
-        currentStep: 6,
+        sheetMode: nextMode,
+        currentStep: targetStep,
         roundLogStage: 'entry',
         hasProceededPastStep1: true,
         isSheetPersisted: true,
@@ -894,8 +948,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   // Real-time unrounded totals calculation for cut logs
   const totals = useMemo(() => {
-    return calculateTotals(items, businessSettings?.sqftFormulaType, ratePerCft);
-  }, [items, businessSettings?.sqftFormulaType, ratePerCft]);
+    return calculateTotals(
+      items,
+      businessSettings?.sqftFormulaType,
+      isMeasurementMode ? 0 : ratePerCft,
+      isMeasurementMode
+    );
+  }, [items, businessSettings?.sqftFormulaType, ratePerCft, isMeasurementMode]);
 
   // Real-time totals calculation for round logs
   const roundLogTotals = useMemo(() => {
@@ -905,8 +964,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   // Financial calculations with additional charges, discounts, and GST
   // Delegates cleanly to totals.totalAmount so Cut Logs, Plywood, and Readywood are all included consistently
   const timberSubtotal = useMemo(() => {
+    if (isMeasurementMode) return 0;
     return Math.round((totals.totalAmount || 0) * 100) / 100;
-  }, [totals.totalAmount]);
+  }, [totals.totalAmount, isMeasurementMode]);
 
 
 
@@ -928,13 +988,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   // Active timber subtotal, volume, unit, and pieces depending on selected LogType (Cut Logs vs Round Logs)
   const activeTimberSubtotal = useMemo(() => {
+    if (isMeasurementMode) return 0;
     if (logType === 'round') {
       return roundLogSpeciesSlabData.overallTotals.totalAmount > 0
         ? roundLogSpeciesSlabData.overallTotals.totalAmount
         : roundLogTotals.totalAmount;
     }
     return timberSubtotal;
-  }, [logType, roundLogSpeciesSlabData.overallTotals.totalAmount, roundLogTotals.totalAmount, timberSubtotal]);
+  }, [isMeasurementMode, logType, roundLogSpeciesSlabData.overallTotals.totalAmount, roundLogTotals.totalAmount, timberSubtotal]);
 
   const activeTotalVolume = useMemo(() => {
     if (logType === 'round') {
@@ -1047,6 +1108,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           eWayBillNo,
           invoiceDate: liveInvoiceDate,
           motorVehicleNo: motorVehicleNo || existingMeta.proformaExportData.motorVehicleNo || existingMeta.motorVehicleNo || '',
+          gstNumber: gstNumber || existingMeta.proformaExportData.gstNumber || existingMeta.gstNumber || '',
+          billOfEntryNo: billOfEntryNo || existingMeta.proformaExportData.billOfEntryNo || existingMeta.billOfEntryNo || '',
+          boeDate: boeDate || existingMeta.proformaExportData.boeDate || existingMeta.boeDate || '',
+          containerNo: containerNo || existingMeta.proformaExportData.containerNo || existingMeta.containerNo || '',
           termsOfDelivery: termsOfDelivery || existingMeta.proformaExportData.termsOfDelivery,
           paymentTerms: paymentTerms || existingMeta.proformaExportData.paymentTerms,
           buyerOrderNo: buyerOrderNo || existingMeta.proformaExportData.buyerOrderNo || '',
@@ -1055,18 +1120,24 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
           roundLogOutputUnit,
           roundLogInputUnit,
           roundLogItems,
-          roundLogSlabRates,
+          roundLogSlabRates: isMeasurementMode ? {} : roundLogSlabRates,
+          finalGrandTotal: isMeasurementMode ? 0 : existingMeta.proformaExportData.finalGrandTotal,
           items: undefined
         }
       : {
           eWayBillNo,
           invoiceNo: liveInvoiceNo,
-          invoiceDate: liveInvoiceDate
+          invoiceDate: liveInvoiceDate,
+          gstNumber: gstNumber || '',
+          billOfEntryNo: billOfEntryNo || '',
+          boeDate: boeDate || '',
+          containerNo: containerNo || ''
         };
 
     return {
       id: sheetId,
       sheetName,
+      sheetMode: isMeasurementMode ? 'measurement' : undefined,
       voucherType,
       customerType,
       createdByName: createdByName || activeStaffName || '',
@@ -1086,6 +1157,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       consigneeState: resolvedConsigneeState,
       consigneeStateCode,
       motorVehicleNo: motorVehicleNo || existingMeta?.motorVehicleNo || '',
+      gstNumber: gstNumber || existingMeta?.gstNumber || '',
+      billOfEntryNo: billOfEntryNo || existingMeta?.billOfEntryNo || '',
+      boeDate: boeDate || existingMeta?.boeDate || '',
+      containerNo: containerNo || existingMeta?.containerNo || '',
       paymentTerms: paymentTerms || existingMeta?.paymentTerms || 'IMMEDIATE PAYMENT',
       buyerOrderNo: buyerOrderNo || existingMeta?.buyerOrderNo || '',
       buyerOrderDate: buyerOrderDate || existingMeta?.buyerOrderDate || '',
@@ -1099,39 +1174,41 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       roundLogOutputUnit,
       roundLogInputUnit,
       roundLogItems,
-      roundLogSlabRates,
-      additionalCharges: {
-        carpentry: carpentryCharges,
-        transportation: transportationCharges,
-        planing: planingCharges,
-        planingRatePerCft,
-        sawing: sawingCharges,
-        other: otherCharges,
-        otherLabel: otherChargesLabel
-      },
-      discount: {
-        type: discountMode === 'percentage' ? 'percentage' : 'rupees',
-        value: discountMode === 'percentage' ? discountValue : discountAmount,
-        amount: discountAmount
-      },
-      customGstTaxableAmount: customGstTaxableAmount > 0 ? customGstTaxableAmount : 0,
-      gstPercent: customGstTaxableAmount > 0 ? gstPercent : 0,
-      finalGrandTotal: (finalGrandTotal && finalGrandTotal > 0) ? finalGrandTotal : totalBeforeDiscount,
-      advanceAmount: advanceAmount > 0 ? advanceAmount : undefined,
-      isConfirmed: isConfirmedRef.current,
+      roundLogSlabRates: isMeasurementMode ? undefined : roundLogSlabRates,
+      additionalCharges: isMeasurementMode
+        ? undefined
+        : {
+            carpentry: carpentryCharges,
+            transportation: transportationCharges,
+            planing: planingCharges,
+            planingRatePerCft,
+            sawing: sawingCharges,
+            other: otherCharges,
+            otherLabel: otherChargesLabel
+          },
+      discount: isMeasurementMode
+        ? undefined
+        : {
+            type: discountMode === 'percentage' ? 'percentage' : 'rupees',
+            value: discountMode === 'percentage' ? discountValue : discountAmount,
+            amount: discountAmount
+          },
+      customGstTaxableAmount: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? customGstTaxableAmount : 0),
+      gstPercent: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? gstPercent : 0),
+      finalGrandTotal: isMeasurementMode
+        ? undefined
+        : ((finalGrandTotal && finalGrandTotal > 0) ? finalGrandTotal : totalBeforeDiscount),
+      advanceAmount: isMeasurementMode ? undefined : (advanceAmount > 0 ? advanceAmount : undefined),
+      isConfirmed: isMeasurementMode ? false : isConfirmedRef.current,
+      attachedFiles,
+      pageOrder,
+      isImported: isImportedSheet,
       proformaExportData: syncedExportData,
       ...(existingMeta
         ? {
-            paidAmount: existingMeta.paidAmount,
-            paymentUpdatedAt: existingMeta.paymentUpdatedAt,
-            paymentNote: existingMeta.paymentNote,
-            gstNumber: existingMeta.gstNumber,
-            billOfEntryNo: existingMeta.billOfEntryNo,
-            boeDate: existingMeta.boeDate,
-            containerNo: existingMeta.containerNo,
-            attachedFiles: existingMeta.attachedFiles,
-            pageOrder: existingMeta.pageOrder,
-            isImported: existingMeta.isImported
+            paidAmount: isMeasurementMode ? undefined : existingMeta.paidAmount,
+            paymentUpdatedAt: isMeasurementMode ? undefined : existingMeta.paymentUpdatedAt,
+            paymentNote: isMeasurementMode ? undefined : existingMeta.paymentNote
           }
         : {})
     };
@@ -1273,6 +1350,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     buyerOrderNo,
     buyerOrderDate,
     motorVehicleNo,
+    gstNumber,
+    billOfEntryNo,
+    boeDate,
+    containerNo,
+    isImportedSheet,
+    attachedFiles,
+    pageOrder,
+    sheetMode,
     termsOfDelivery,
     sheetId,
     user?.id
@@ -1282,6 +1367,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const persistCurrentCalcSession = (includeScroll = false) => {
     saveCalcSession({
       sheetId,
+      sheetMode,
       currentStep,
       roundLogStage,
       invoiceNo,
@@ -1300,6 +1386,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   useEffect(() => {
     saveCalcSession({
       sheetId,
+      sheetMode,
       currentStep,
       roundLogStage,
       invoiceNo,
@@ -1313,6 +1400,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     });
   }, [
     sheetId,
+    sheetMode,
     currentStep,
     roundLogStage,
     invoiceNo,
@@ -1484,7 +1572,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   };
 
   // Create new clean sheet
-  const handleNewCleanSheet = (nextLogType: LogType = 'cut') => {
+  const handleNewCleanSheet = (
+    nextLogType: LogType = 'cut',
+    nextSheetMode: 'invoice' | 'measurement' = sheetMode
+  ) => {
     pendingDraftFlushRef.current = null;
     const pending = pendingSavePayloadRef.current;
     pendingSavePayloadRef.current = null;
@@ -1503,6 +1594,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     loadedSheetIdRef.current = newId;
     activeSheetIdRef.current = newId;
     setSheetId(newId);
+    setSheetMode(nextSheetMode);
     setSheetName('K Timber Tally Sheet');
     isConfirmedRef.current = false;
     setCustomerType('b2c');
@@ -1537,6 +1629,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setBuyerOrderNo('');
     setBuyerOrderDate('');
     setMotorVehicleNo('');
+    setGstNumber('');
+    setBillOfEntryNo('');
+    setBoeDate('');
+    setContainerNo('');
+    setIsImportedSheet(false);
+    setAttachedFiles(undefined);
+    setPageOrder(undefined);
     setTermsOfDelivery('TRANSPORTATION EXTRA\nAPPLICABLE GST EXTRA');
     setNotes('');
     setItems([]);
@@ -1570,7 +1669,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     dbService.clearDraft();
     clearAllCalculatorSession();
     setIsActionsModalOpen(false);
-    onNewSheet?.();
+    if (nextSheetMode === 'measurement') {
+      onNewMeasurementSheet?.();
+    } else {
+      onNewSheet?.();
+    }
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -1644,11 +1747,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         const isCftRftOnly = isCftRftOnlyWood(it.woodType);
         const isRftBilled = isTimberRftBilled(it);
         const isSqftBilled = isTimberSqftBilled(it);
-        const defaultRowRate = isRftBilled ? 0 : (isSqftBilled ? 120 : ratePerCft);
-        const rowRate = typeof it.rate === 'number' && it.rate > 0 ? it.rate : defaultRowRate;
+        const defaultRowRate = (isMeasurementMode || isRftBilled) ? 0 : (isSqftBilled ? 120 : ratePerCft);
+        const rowRate = isMeasurementMode ? 0 : (typeof it.rate === 'number' && it.rate > 0 ? it.rate : defaultRowRate);
         const rftVal = calculateRFT(it.lengthFeet, it.pieces);
         const mult = isRftBilled ? rftVal : (isSqftBilled ? (typeof it.sqft === 'number' ? it.sqft : 0) : it.cft);
-        const rowAmount = typeof it.amount === 'number' && it.amount > 0 ? it.amount : Math.round(mult * rowRate * 100) / 100;
+        const rowAmount = isMeasurementMode ? 0 : (typeof it.amount === 'number' && it.amount > 0 ? it.amount : Math.round(mult * rowRate * 100) / 100);
         const woodKey = getCutLogItemSectionHeading(it);
         return {
           id: it.id,
@@ -1681,10 +1784,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       widthInches: typeof it.girthInches === 'number' ? it.girthInches : (typeof it.girth === 'number' ? it.girth : 0),
       rateUnit: (roundLogOutputUnit === 'CBM' ? 'CBM' : 'CFT') as any,
       pieces: 1,
-      rate: typeof it.rate === 'number' ? it.rate : 0,
+      rate: isMeasurementMode ? 0 : (typeof it.rate === 'number' ? it.rate : 0),
       per: roundLogOutputUnit,
       discPercent: '',
-      amount: it.amount || 0
+      amount: isMeasurementMode ? 0 : (it.amount || 0)
     }));
 
     const invoiceItems = logType === 'round' ? roundInvoiceItems : cutInvoiceItems;
@@ -1696,7 +1799,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       roundLogOutputUnit,
       roundLogInputUnit,
       roundLogItems,
-      roundLogSlabRates,
+      roundLogSlabRates: isMeasurementMode ? {} : roundLogSlabRates,
       invoiceNo,
       eWayBillNo,
       invoiceDate,
@@ -1705,6 +1808,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       buyerOrderDate,
       destination: consigneeDistrict?.toUpperCase() || consigneeState?.toUpperCase() || destination?.toUpperCase() || 'KARNATAKA',
       motorVehicleNo,
+      gstNumber,
+      billOfEntryNo,
+      boeDate,
+      containerNo,
       termsOfDelivery,
       consigneeName: consigneeName || customerName || '',
       consigneePhone: consigneePhone || customerPhone || '',
@@ -1718,22 +1825,24 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       buyerGstin: customerGstin || consigneeGstin || '',
       buyerState: customerState || destination || consigneeState || 'Karnataka',
       buyerStateCode: customerStateCode || consigneeStateCode || '29',
-      additionalCharges: {
-        carpentry: carpentryCharges,
-        transportation: transportationCharges,
-        planing: planingCharges,
-        planingRatePerCft,
-        sawing: sawingCharges,
-        other: otherCharges,
-        otherLabel: otherChargesLabel
-      },
-      discountAmount,
-      discountDesc: discountMode === 'percentage' ? `${discountValue}%` : undefined,
-      gstPercent: customGstTaxableAmount > 0 ? gstPercent : 0,
-      gstTaxableBase: customGstTaxableAmount > 0 ? gstTaxableBase : 0,
-      finalGrandTotal,
-      advanceAmount: advanceAmount > 0 ? advanceAmount : undefined,
-      gstAmount,
+      additionalCharges: isMeasurementMode
+        ? undefined
+        : {
+            carpentry: carpentryCharges,
+            transportation: transportationCharges,
+            planing: planingCharges,
+            planingRatePerCft,
+            sawing: sawingCharges,
+            other: otherCharges,
+            otherLabel: otherChargesLabel
+          },
+      discountAmount: isMeasurementMode ? 0 : discountAmount,
+      discountDesc: isMeasurementMode ? undefined : (discountMode === 'percentage' ? `${discountValue}%` : undefined),
+      gstPercent: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? gstPercent : 0),
+      gstTaxableBase: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? gstTaxableBase : 0),
+      finalGrandTotal: isMeasurementMode ? 0 : finalGrandTotal,
+      advanceAmount: isMeasurementMode ? undefined : (advanceAmount > 0 ? advanceAmount : undefined),
+      gstAmount: isMeasurementMode ? 0 : gstAmount,
       bankHolder: businessSettings?.bankAccountHolder,
       bankName: businessSettings?.bankName,
       bankAccountNo: businessSettings?.bankAccountNo,
@@ -1747,9 +1856,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     return { current, exportData };
   };
 
-  // Preload PDF/print chunk when entering Step 7 or Step 12 so click-handlers remain instant
+  // Preload PDF/print chunk when entering Step 7, Step 8 (Measurement Preview), or Step 12 so click-handlers remain instant
   useEffect(() => {
-    if (currentStep === 7 || currentStep === 12) {
+    if (currentStep === 7 || currentStep === 8 || currentStep === 12) {
       void import('../utils/exportPdf');
     }
   }, [currentStep]);
@@ -1758,6 +1867,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     persistCurrentCustomer();
     const { current, exportData } = getFullInvoiceExportData();
     setIsActionsModalOpen(false);
+    if (isMeasurementMode) {
+      const { exportMeasurementSheetToPdf } = await import('../utils/exportPdf');
+      exportMeasurementSheetToPdf(current, businessSettings, exportData);
+      return;
+    }
     const { exportSheetToPdf } = await import('../utils/exportPdf');
     exportSheetToPdf(current, businessSettings, exportData);
   };
@@ -1766,6 +1880,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     persistCurrentCustomer();
     setIsActionsModalOpen(false);
     const { current, exportData } = getFullInvoiceExportData();
+    if (isMeasurementMode) {
+      const { printMeasurementSheetPdf } = await import('../utils/exportPdf');
+      printMeasurementSheetPdf(current, businessSettings, exportData);
+      return;
+    }
     const { printProformaInvoicePdf } = await import('../utils/exportPdf');
     printProformaInvoicePdf(current, businessSettings, exportData);
   };
@@ -1972,7 +2091,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
             />
 
             {/* Auto-Save Status Badge */}
-            <div className="calc-toolbar-status">
+            <div className="calc-toolbar-status" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+              {isMeasurementMode && (
+                <span
+                  className="badge"
+                  style={{
+                    backgroundColor: '#eff6ff',
+                    color: '#1d4ed8',
+                    border: '1px solid #bfdbfe',
+                    fontWeight: 800
+                  }}
+                >
+                  Measurement Sheet • No Price
+                </span>
+              )}
               {saveStatus === 'saved' && (
                 <span className="badge badge-connected" title="All changes automatically saved">
                   <CheckCircle size={11} /> Auto-Saved
@@ -2970,7 +3102,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 customerName={customerName}
                 onNewSheet={() => {
                   if (roundLogItems.length > 0 && !window.confirm('Start a new clean sheet?')) return;
-                  handleNewCleanSheet('round');
+                  handleNewCleanSheet('round', sheetMode);
                 }}
               />
             ) : roundLogStage === 'sorting' ? (
@@ -2981,10 +3113,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 customerName={customerName}
                 onNewSheet={() => {
                   if (roundLogItems.length > 0 && !window.confirm('Start a new clean sheet?')) return;
-                  handleNewCleanSheet('round');
+                  handleNewCleanSheet('round', sheetMode);
                 }}
               />
-            ) : (
+            ) : !isMeasurementMode ? (
               <RoundLogSlabPricing
                 items={roundLogItems}
                 outputUnit={roundLogOutputUnit}
@@ -3010,10 +3142,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 customerName={customerName}
                 onNewSheet={() => {
                   if (roundLogItems.length > 0 && !window.confirm('Start a new clean sheet?')) return;
-                  handleNewCleanSheet('round');
+                  handleNewCleanSheet('round', sheetMode);
                 }}
               />
-            )
+            ) : null
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div className="card calc-table-card" style={{ padding: '0.85rem' }}>
@@ -3030,7 +3162,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <div className="calc-step2-actions-block" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', width: '100%', justifyContent: 'space-between' }}>
                     <span className="badge calc-step2-total-badge" style={{ backgroundColor: 'var(--primary-100)', color: 'var(--primary-800)', border: '1px solid var(--primary-200)', fontSize: '0.74rem', padding: '0.22rem 0.5rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
                       <span className="mobile-hide">{customerName ? `${customerName} • ` : ''}</span>
-                      Total: {formatValue(totals.totalCft, 3)} CFT &bull; ₹ {formatIndianCurrency(totals.totalAmount || 0)}
+                      {isMeasurementMode
+                        ? `Total: ${formatValue(totals.totalCft, 3)} CFT • ${totals.totalPieces} Pcs`
+                        : `Total: ${formatValue(totals.totalCft, 3)} CFT • ₹ ${formatIndianCurrency(totals.totalAmount || 0)}`}
                     </span>
 
                     <button
@@ -3038,12 +3172,12 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       className="btn btn-secondary btn-sm"
                       onClick={() => {
                         if (items.length > 0 && !window.confirm('Start a new clean sheet?')) return;
-                        handleNewCleanSheet();
+                        handleNewCleanSheet('cut', sheetMode);
                       }}
                       style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.74rem', fontWeight: 700, padding: '0.22rem 0.55rem', whiteSpace: 'nowrap' }}
                     >
                       <FilePlus size={13} color="var(--primary-600)" />
-                      <span className="mobile-hide">New Sheet</span>
+                      <span className="mobile-hide">{isMeasurementMode ? 'New Measurement Sheet' : 'New Sheet'}</span>
                       <span className="mobile-show">New</span>
                     </button>
                   </div>
@@ -3056,7 +3190,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   items={items}
                   onChange={(newItems) => setItems(newItems)}
                   sqftConvention={businessSettings?.sqftFormulaType}
-                  defaultRate={ratePerCft}
+                  defaultRate={isMeasurementMode ? 0 : ratePerCft}
+                  hidePricing={isMeasurementMode}
                 />
               </div>
             </div>
@@ -3573,6 +3708,36 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         )}
 
         {/* =========================================================================
+            STEP 8: MEASUREMENT SHEET PREVIEW (Measurement-Only Mode, No Price)
+            ========================================================================= */}
+        {currentStep === 8 && (
+          <MeasurementSheetPreviewPanel
+            sheet={getCurrentSheetObject()}
+            businessSettings={businessSettings}
+            onUpdateSheetMeta={(updates) => {
+              if (updates.gstNumber !== undefined) setGstNumber(updates.gstNumber);
+              if (updates.billOfEntryNo !== undefined) setBillOfEntryNo(updates.billOfEntryNo);
+              if (updates.boeDate !== undefined) setBoeDate(updates.boeDate);
+              if (updates.motorVehicleNo !== undefined) setMotorVehicleNo(updates.motorVehicleNo);
+              if (updates.containerNo !== undefined) setContainerNo(updates.containerNo);
+              if (updates.isImported !== undefined) setIsImportedSheet(updates.isImported);
+              if ('attachedFiles' in updates) setAttachedFiles(updates.attachedFiles);
+              if ('pageOrder' in updates) setPageOrder(updates.pageOrder);
+              isSheetPersistedRef.current = true;
+              hasProceededPastStep1Ref.current = true;
+            }}
+            onEditMeasurements={() => {
+              setCurrentStep(6);
+              if (logType === 'round') {
+                setRoundLogStage('entry');
+              }
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onNewMeasurementSheet={() => handleNewCleanSheet(logType, 'measurement')}
+          />
+        )}
+
+        {/* =========================================================================
             STEP 12: DISCOUNT & ADVANCE
             ========================================================================= */}
         {currentStep === 12 && (
@@ -3918,6 +4083,16 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 type="button"
                 className="btn btn-secondary calc-dock-btn calc-dock-prev"
                 onClick={() => {
+                  if (currentStep === 8) {
+                    if (logType === 'round') {
+                      setCurrentStep(6);
+                      setRoundLogStage('sorting');
+                    } else {
+                      setCurrentStep(6);
+                    }
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
+                  }
                   if (currentStep === 12) {
                     setCurrentStep(7);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3988,7 +4163,33 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </button>
             )}
 
-            {currentStep !== 7 ? (
+            {currentStep === 8 ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary calc-dock-btn"
+                  onClick={() => void handlePrint()}
+                  style={{ flex: 1, padding: '0.45rem 0.75rem', fontSize: '0.82rem' }}
+                >
+                  <Printer size={14} /> Print Sheet
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary calc-dock-btn"
+                  onClick={() => handleNewCleanSheet(logType, 'measurement')}
+                  style={{
+                    flex: 1,
+                    padding: '0.45rem 0.75rem',
+                    fontSize: '0.82rem',
+                    backgroundColor: '#0f172a',
+                    color: '#ffffff',
+                    borderColor: '#0f172a'
+                  }}
+                >
+                  <FilePlus size={14} /> New Measurement Sheet
+                </button>
+              </>
+            ) : currentStep !== 7 ? (
               <button
                 type="button"
                 className="btn btn-primary calc-dock-btn calc-dock-next"
@@ -4024,15 +4225,25 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       return;
                     }
                     if (roundLogStage === 'sorting') {
-                      setRoundLogStage('pricing');
+                      if (isMeasurementMode) {
+                        setCurrentStep(8);
+                      } else {
+                        setRoundLogStage('pricing');
+                      }
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                       return;
                     }
                     if (roundLogStage === 'pricing') {
-                      setCurrentStep(7);
+                      setCurrentStep(isMeasurementMode ? 8 : 7);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                       return;
                     }
+                  }
+
+                  if (currentStep === 6 && isMeasurementMode) {
+                    setCurrentStep(8);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    return;
                   }
 
                   const idx = CALC_STEP_ORDER.indexOf(currentStep);
@@ -4042,7 +4253,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
               >
-                <span>Next →</span>
+                <span>{currentStep === 6 && isMeasurementMode && (logType !== 'round' || roundLogStage === 'sorting') ? 'Preview Measurement →' : 'Next →'}</span>
               </button>
             ) : (
               <>
@@ -4107,21 +4318,39 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
 
               <div className="actions-menu-list">
-                <button
-                  type="button"
-                  className="action-menu-item primary"
-                  onClick={() => {
-                    setIsActionsModalOpen(false);
-                    handleShareWhatsApp();
-                  }}
-                  style={{ backgroundColor: 'rgba(37, 211, 102, 0.1)', borderColor: '#25D366' }}
-                >
-                  <MessageCircle size={18} color="#25D366" />
-                  <div>
-                    <strong style={{ color: '#128C7E' }}>Send Invoice Link to WhatsApp</strong>
-                    <p>Open customer's WhatsApp chat with direct invoice link</p>
-                  </div>
-                </button>
+                {isMeasurementMode ? (
+                  <button
+                    type="button"
+                    className="action-menu-item primary"
+                    onClick={() => {
+                      setIsActionsModalOpen(false);
+                      setCurrentStep(8);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    <Eye size={18} color="var(--primary-700)" />
+                    <div>
+                      <strong>Measurement Sheet Preview</strong>
+                      <p>View preview, Imported pages &amp; attachments (no price)</p>
+                    </div>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="action-menu-item primary"
+                    onClick={() => {
+                      setIsActionsModalOpen(false);
+                      handleShareWhatsApp();
+                    }}
+                    style={{ backgroundColor: 'rgba(37, 211, 102, 0.1)', borderColor: '#25D366' }}
+                  >
+                    <MessageCircle size={18} color="#25D366" />
+                    <div>
+                      <strong style={{ color: '#128C7E' }}>Send Invoice Link to WhatsApp</strong>
+                      <p>Open customer's WhatsApp chat with direct invoice link</p>
+                    </div>
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -4130,8 +4359,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 >
                   <FileDown size={18} color="#dc2626" />
                   <div>
-                    <strong>Download PDF Invoice</strong>
-                    <p>Official A4 proforma invoice matching sawmill layout</p>
+                    <strong>{isMeasurementMode ? 'Download Measurement PDF' : 'Download PDF Invoice'}</strong>
+                    <p>{isMeasurementMode ? 'Price-free measurement sheet PDF' : 'Official A4 proforma invoice matching sawmill layout'}</p>
                   </div>
                 </button>
 
@@ -4143,7 +4372,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <Printer size={18} />
                   <div>
                     <strong>Print Sheet</strong>
-                    <p>Print official proforma invoice</p>
+                    <p>{isMeasurementMode ? 'Print price-free measurement sheet' : 'Print official proforma invoice'}</p>
                   </div>
                 </button>
 
@@ -4175,12 +4404,12 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <button
                   type="button"
                   className="action-menu-item"
-                  onClick={() => handleNewCleanSheet()}
+                  onClick={() => handleNewCleanSheet(logType, sheetMode)}
                 >
                   <FilePlus size={18} />
                   <div>
-                    <strong>New Clean Sheet</strong>
-                    <p>Start a new blank tally</p>
+                    <strong>{isMeasurementMode ? 'New Measurement Sheet' : 'New Clean Sheet'}</strong>
+                    <p>{isMeasurementMode ? 'Start a blank price-free measurement sheet' : 'Start a new blank tally'}</p>
                   </div>
                 </button>
 
@@ -4722,7 +4951,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       </div>
 
       {/* Printable Official Proforma Invoice (Mounted only on final Charges/Discount steps so earlier steps stay fast) */}
-      {(currentStep === 7 || currentStep === 12) && (
+      {!isMeasurementMode && (currentStep === 7 || currentStep === 12) && (
         <div className="sheet-print-container">
           <Suspense fallback={null}>
             <PrintableProformaInvoice

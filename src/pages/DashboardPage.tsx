@@ -24,6 +24,7 @@ import { resolveBusinessSettings } from '../utils/businessSettings';
 
 interface DashboardPageProps {
   onNewSheet: () => void;
+  onNewMeasurementSheet?: () => void;
   onOpenSheet: (sheet: MeasurementSheet) => void;
   onViewAllSheets: () => void;
   businessSettings?: BusinessSettings;
@@ -31,6 +32,7 @@ interface DashboardPageProps {
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNewSheet,
+  onNewMeasurementSheet,
   onOpenSheet,
   onViewAllSheets,
   businessSettings
@@ -172,15 +174,32 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
         </div>
 
-        {/* Primary Action Button */}
-        <button
-          type="button"
-          className="btn btn-primary btn-lg"
-          onClick={() => onNewSheet()}
-          style={{ boxShadow: '0 4px 14px rgba(140, 84, 43, 0.35)' }}
-        >
-          <Plus size={20} /> Create New Measurement Sheet
-        </button>
+        {/* Primary Action Buttons */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+          {onNewMeasurementSheet && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-lg"
+              onClick={() => onNewMeasurementSheet()}
+              style={{
+                borderColor: '#0f172a',
+                color: '#0f172a',
+                backgroundColor: '#ffffff',
+                fontWeight: 800
+              }}
+            >
+              <Plus size={20} /> New Measurement Sheet
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            onClick={() => onNewSheet()}
+            style={{ boxShadow: '0 4px 14px rgba(140, 84, 43, 0.35)' }}
+          >
+            <Plus size={20} /> Create New Sheet
+          </button>
+        </div>
       </div>
 
       {/* Aggregate Metric Cards across All User Sheets */}
@@ -296,9 +315,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <p style={{ fontSize: '0.9rem', margin: '0 0 1.25rem', maxWidth: '380px', marginInline: 'auto' }}>
               Get started by creating your first timber measurement sheet. Calculate CFT &amp; SQFT in real time.
             </p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet()}>
-              <Plus size={16} /> Create New Sheet
-            </button>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {onNewMeasurementSheet && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNewMeasurementSheet()}>
+                  <Plus size={16} /> New Measurement Sheet
+                </button>
+              )}
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet()}>
+                <Plus size={16} /> Create New Sheet
+              </button>
+            </div>
           </div>
         ) : (
           <div className="table-responsive">
@@ -341,7 +367,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                         >
                           {sheet.sheetName}
                         </span>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.2rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.2rem' }}>
+                          {sheet.sheetMode === 'measurement' && (
+                            <span
+                              style={{
+                                fontSize: '0.65rem',
+                                fontWeight: 800,
+                                color: '#1d4ed8',
+                                backgroundColor: '#eff6ff',
+                                border: '1px solid #bfdbfe',
+                                padding: '1px 5px',
+                                borderRadius: '3px'
+                              }}
+                            >
+                              No Price
+                            </span>
+                          )}
                           <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-subtle)' }}>
                             {sheet.referenceNumber || 'NO-REF'}
                           </span>

@@ -222,7 +222,8 @@ export function calculateSheetAmount(
 export function calculateTotals(
   items: MeasurementItem[],
   _convention?: SqftConvention,
-  defaultRate: number = 1200
+  defaultRate: number = 1200,
+  ignoreRates: boolean = false
 ): SheetTotals {
   let totalPieces = 0;
   let totalCft = 0;
@@ -237,12 +238,14 @@ export function calculateTotals(
         validEntries++;
         totalPieces += p;
         const isPly = Boolean(item.itemCategory === 'plywood' || (item.woodType && item.woodType.toUpperCase().includes('PLYWOOD')));
-        const r = typeof item.rate === 'number' && item.rate > 0 ? item.rate : 0;
+        const r = ignoreRates ? 0 : (typeof item.rate === 'number' && item.rate > 0 ? item.rate : 0);
         const sheetCalc = calculateSheetAmount(isPly, p, r, item.rateUnit, item.widthInches, item.boardSize);
         totalSqft += sheetCalc.sqft;
         // Do NOT compute or add CFT for Plywood or Ready Board (cft = 0)
-        const amt = sheetCalc.amount > 0 ? sheetCalc.amount : (typeof item.amount === 'number' ? item.amount : 0);
-        totalAmount += amt;
+        if (!ignoreRates) {
+          const amt = sheetCalc.amount > 0 ? sheetCalc.amount : (typeof item.amount === 'number' ? item.amount : 0);
+          totalAmount += amt;
+        }
       }
       continue;
     }
@@ -261,14 +264,16 @@ export function calculateTotals(
       totalCft += rowCft;
       totalSqft += rowSqft;
 
-      const isRftBilled = isTimberRftBilled(item);
-      const isSqftBilled = isTimberSqftBilled(item);
-      const rowRft = calculateRFT(l, p);
-      const multiplier = isRftBilled ? rowRft : (isSqftBilled ? (item.sqft || rowSqft) : rowCft);
-      const defaultRowRate = isRftBilled ? 0 : (isSqftBilled ? 120 : defaultRate);
-      const rateNum = typeof item.rate === 'number' && item.rate > 0 ? item.rate : defaultRowRate;
-      const amt = typeof item.amount === 'number' && item.amount > 0 ? item.amount : Math.round(multiplier * rateNum * 100) / 100;
-      totalAmount += amt;
+      if (!ignoreRates) {
+        const isRftBilled = isTimberRftBilled(item);
+        const isSqftBilled = isTimberSqftBilled(item);
+        const rowRft = calculateRFT(l, p);
+        const multiplier = isRftBilled ? rowRft : (isSqftBilled ? (item.sqft || rowSqft) : rowCft);
+        const defaultRowRate = isRftBilled ? 0 : (isSqftBilled ? 120 : defaultRate);
+        const rateNum = typeof item.rate === 'number' && item.rate > 0 ? item.rate : defaultRowRate;
+        const amt = typeof item.amount === 'number' && item.amount > 0 ? item.amount : Math.round(multiplier * rateNum * 100) / 100;
+        totalAmount += amt;
+      }
     }
   }
 

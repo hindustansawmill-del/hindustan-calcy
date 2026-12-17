@@ -30,6 +30,7 @@ import type { MeasurementSheetPdfPageMeta } from '../utils/exportPdf';
 
 interface MeasurementSheetsPageProps {
   businessSettings?: BusinessSettings;
+  onNewMeasurementSheet?: (logType?: 'cut' | 'round') => void;
   onSheetUpdated?: (sheet: MeasurementSheet) => void;
 }
 
@@ -75,6 +76,7 @@ function formatTodayShort(): string {
 
 export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   businessSettings,
+  onNewMeasurementSheet,
   onSheetUpdated
 }) => {
   const { user } = useAuth();
@@ -831,19 +833,32 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
             </button>
           </div>
 
-          <div style={{ position: 'relative', minWidth: '220px', flex: '0 1 320px' }}>
-            <Search
-              size={15}
-              color="var(--text-subtle)"
-              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }}
-            />
-            <input
-              type="text"
-              placeholder="Search customer or invoice no..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              style={{ paddingLeft: '2.15rem', width: '100%' }}
-            />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
+            <div style={{ position: 'relative', minWidth: '200px', flex: '1 1 220px' }}>
+              <Search
+                size={15}
+                color="var(--text-subtle)"
+                style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }}
+              />
+              <input
+                type="text"
+                placeholder="Search customer or invoice no..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ paddingLeft: '2.15rem', width: '100%' }}
+              />
+            </div>
+
+            {onNewMeasurementSheet && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onNewMeasurementSheet(sheetLogType)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800, whiteSpace: 'nowrap' }}
+              >
+                <Plus size={15} /> New Measurement Sheet
+              </button>
+            )}
           </div>
         </div>
 
@@ -892,9 +907,19 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
             <h4 style={{ color: 'var(--text-main)', fontSize: '1.05rem', margin: '0 0 0.35rem' }}>
               {sheetLogType === 'round' ? 'No round log measurement sheets found' : 'No sawn size measurement sheets found'}
             </h4>
-            <p style={{ fontSize: '0.88rem', margin: 0 }}>
+            <p style={{ fontSize: '0.88rem', margin: onNewMeasurementSheet ? '0 0 1rem' : 0 }}>
               {q ? 'Try a different customer name or invoice number.' : 'Saved sheets will appear here ready to print.'}
             </p>
+            {onNewMeasurementSheet && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onNewMeasurementSheet(sheetLogType)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 800 }}
+              >
+                <Plus size={15} /> New Measurement Sheet
+              </button>
+            )}
           </div>
         ) : (
           <>

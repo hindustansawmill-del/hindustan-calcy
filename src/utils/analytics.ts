@@ -360,6 +360,7 @@ export function resolveSheetChargesTotal(sheet: MeasurementSheet): number {
 }
 
 export function resolveSheetMaterialSubtotal(sheet: MeasurementSheet): number {
+  if (sheet.sheetMode === 'measurement') return 0;
   if (sheet.logType === 'round' && sheet.roundLogItems && sheet.roundLogItems.length > 0) {
     let sum = 0;
     for (const rItem of sheet.roundLogItems) {
@@ -400,6 +401,7 @@ function resolveSheetGstAmount(sheet: MeasurementSheet, fallbackBase: number): n
 }
 
 export function resolveSheetGrandTotal(sheet: MeasurementSheet): number {
+  if (sheet.sheetMode === 'measurement') return 0;
   const explicit = toNum(sheet.finalGrandTotal);
   if (explicit > 0) return round2(explicit);
 
@@ -751,6 +753,7 @@ export function computeAnalyticsSummary(
   const monthBuckets = new Map<string, TimelineBucket>();
 
   for (const sheet of sheets) {
+    if (sheet.sheetMode === 'measurement') continue;
     const isConfirmed = Boolean(sheet.isConfirmed);
     const dateKey = resolveSheetDateKey(sheet);
     const monthKey = dateKey.slice(0, 7);
@@ -1121,7 +1124,7 @@ export function computeAnalyticsSummary(
     unconfirmedAmount: round2(b.unconfirmedAmount)
   }));
 
-  const totalSheets = sheets.length;
+  const totalSheets = confirmedCount + unconfirmedCount;
   const confirmationRatePercent =
     totalSheets > 0 ? Math.round((confirmedCount / totalSheets) * 1000) / 10 : 0;
   const collectionRatePercent =

@@ -135,6 +135,7 @@ export interface MeasurementSheet {
   id: string;
   userId: string;
   sheetName: string;
+  sheetMode?: 'invoice' | 'measurement';
   voucherType?: 'sales' | 'purchase';
   customerType?: 'b2b' | 'b2c';
   customerName: string;

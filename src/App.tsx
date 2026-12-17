@@ -76,6 +76,9 @@ const MainApp: React.FC<{
   const [currentView, setCurrentView] = useState<AppNavView>(() => loadActiveView() || 'calculator');
   const [activeSheet, setActiveSheet] = useState<MeasurementSheet | null>(null);
   const [defaultLogType, setDefaultLogType] = useState<'cut' | 'round'>('cut');
+  const [defaultSheetMode, setDefaultSheetMode] = useState<'invoice' | 'measurement'>('invoice');
+  const [initialCalcStep, setInitialCalcStep] = useState<6 | 8 | undefined>(undefined);
+  const [calcInstanceKey, setCalcInstanceKey] = useState<number>(0);
 
   useEffect(() => {
     saveActiveView(currentView);
@@ -134,18 +137,25 @@ const MainApp: React.FC<{
     };
   }, []);
 
-  const handleOpenSheet = (sheet: MeasurementSheet) => {
+  const handleOpenSheet = (sheet: MeasurementSheet, step: 6 | 8 = 6) => {
+    const mode: 'invoice' | 'measurement' =
+      sheet.sheetMode === 'measurement' ? 'measurement' : 'invoice';
+    const resolvedStep: 6 | 8 = step === 8 && mode === 'measurement' ? 8 : 6;
     dbService.saveDraft(sheet);
     clearAllCalculatorSession();
     saveCalcSession({
       sheetId: sheet.id,
-      currentStep: 6,
+      sheetMode: mode,
+      currentStep: resolvedStep,
       roundLogStage: 'entry',
       hasProceededPastStep1: true,
       isSheetPersisted: true,
       scrollY: 0
     });
     setDefaultLogType(sheet.logType || 'cut');
+    setDefaultSheetMode(mode);
+    setInitialCalcStep(resolvedStep);
+    setCalcInstanceKey((k) => k + 1);
     setActiveSheet(sheet);
     setCurrentView('calculator');
     if (typeof window !== 'undefined') {
@@ -158,8 +168,29 @@ const MainApp: React.FC<{
     dbService.clearDraft();
     clearAllCalculatorSession();
     setDefaultLogType(safeLogType);
+    setDefaultSheetMode('invoice');
+    setInitialCalcStep(undefined);
+    setCalcInstanceKey((k) => k + 1);
     setActiveSheet(null);
     setCurrentView('calculator');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleNewMeasurementSheet = (logTypeParam: 'cut' | 'round' = 'cut') => {
+    const safeLogType: 'cut' | 'round' = logTypeParam === 'round' ? 'round' : 'cut';
+    dbService.clearDraft();
+    clearAllCalculatorSession();
+    setDefaultLogType(safeLogType);
+    setDefaultSheetMode('measurement');
+    setInitialCalcStep(undefined);
+    setCalcInstanceKey((k) => k + 1);
+    setActiveSheet(null);
+    setCurrentView('calculator');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   return (
@@ -183,6 +214,7 @@ const MainApp: React.FC<{
           {currentView === 'dashboard' && (
             <DashboardPage
               onNewSheet={() => handleNewSheet('cut')}
+              onNewMeasurementSheet={() => handleNewMeasurementSheet('cut')}
               onOpenSheet={handleOpenSheet}
               onViewAllSheets={() => setCurrentView('history')}
               businessSettings={settings}
@@ -191,13 +223,24 @@ const MainApp: React.FC<{
 
           {currentView === 'calculator' && (
             <CalculatorPage
+              key={calcInstanceKey}
               sheetToEdit={activeSheet}
               defaultLogType={defaultLogType}
+              defaultSheetMode={defaultSheetMode}
+              initialStep={initialCalcStep}
               onSaved={(savedSheet) => {
                 setActiveSheet(savedSheet);
               }}
               onNewSheet={() => {
                 setDefaultLogType('cut');
+                setDefaultSheetMode('invoice');
+                setInitialCalcStep(undefined);
+                setActiveSheet(null);
+              }}
+              onNewMeasurementSheet={() => {
+                setDefaultLogType('cut');
+                setDefaultSheetMode('measurement');
+                setInitialCalcStep(undefined);
                 setActiveSheet(null);
               }}
               businessSettings={settings}
@@ -209,6 +252,7 @@ const MainApp: React.FC<{
             <HistoryPage
               onOpenSheet={handleOpenSheet}
               onNewSheet={(logType) => handleNewSheet(logType || 'cut')}
+              onNewMeasurementSheet={(logType) => handleNewMeasurementSheet(logType || 'cut')}
               onSheetUpdated={(updatedSheet) => {
                 setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));
               }}
@@ -220,6 +264,7 @@ const MainApp: React.FC<{
           {currentView === 'measurement_sheets' && (
             <MeasurementSheetsPage
               businessSettings={settings}
+              onNewMeasurementSheet={(logType) => handleNewMeasurementSheet(logType || 'cut')}
               onSheetUpdated={(updatedSheet) => {
                 setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));
               }}
