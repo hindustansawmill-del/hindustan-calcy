@@ -27,11 +27,13 @@ import { formatValue } from '../utils/calculator';
 import { getRoundLogSheetVolume, isRoundLogSheet } from '../utils/roundLogCalculator';
 import { loadMeasurementLogType, saveMeasurementLogType } from '../utils/sessionDraft';
 import type { MeasurementSheetPdfPageMeta } from '../utils/exportPdf';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 interface MeasurementSheetsPageProps {
   businessSettings?: BusinessSettings;
   onNewMeasurementSheet?: (logType?: 'cut' | 'round') => void;
   onSheetUpdated?: (sheet: MeasurementSheet) => void;
+  onSheetDeleted?: (sheetId: string) => void;
 }
 
 export interface MeasurementSheetDispatchDetails {
@@ -77,7 +79,8 @@ function formatTodayShort(): string {
 export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   businessSettings,
   onNewMeasurementSheet,
-  onSheetUpdated
+  onSheetUpdated,
+  onSheetDeleted
 }) => {
   const { user } = useAuth();
   const [sheets, setSheets] = useState<MeasurementSheet[]>([]);
@@ -86,6 +89,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   const [sheetLogType, setSheetLogType] = useState<'cut' | 'round'>(() => loadMeasurementLogType());
   const [printingId, setPrintingId] = useState<string | null>(null);
   const [togglingImportedId, setTogglingImportedId] = useState<string | null>(null);
+  const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
+  const [deletingSheetId, setDeletingSheetId] = useState<string | null>(null);
 
   useEffect(() => {
     saveMeasurementLogType(sheetLogType);
@@ -197,6 +202,38 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
         : prev
     );
     onSheetUpdated?.({ ...savedSheet, attachedFiles: resolvedAttachments });
+  };
+
+  const handleConfirmDeleteSheet = async () => {
+    if (!sheetToDelete || deletingSheetId) return;
+    const target = sheetToDelete;
+    const uid = user?.id || target.userId || 'guest';
+    setDeletingSheetId(target.id);
+    setAttachmentNotice(null);
+    try {
+      const deleted = await dbService.deleteSheet(target.id, uid);
+      if (deleted) {
+        if (dbService.loadDraft()?.id === target.id) {
+          dbService.clearDraft();
+        }
+        setSheets((prev) => prev.filter((s) => s.id !== target.id));
+        if (previewSheet?.id === target.id) closePreviewModal();
+        if (editingSheet?.id === target.id) setEditingSheet(null);
+        onSheetDeleted?.(target.id);
+        setAttachmentNotice({
+          type: 'success',
+          text: `Deleted measurement sheet "${target.customerName || target.sheetName}".`
+        });
+      } else {
+        setAttachmentNotice({
+          type: 'error',
+          text: 'Could not delete measurement sheet. Please try again.'
+        });
+      }
+    } finally {
+      setDeletingSheetId(null);
+      setSheetToDelete(null);
+    }
   };
 
   const handleToggleImported = async (summary: MeasurementSheet) => {
@@ -940,7 +977,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                       const invoiceNo = resolveSheetInvoiceNumber(sheet);
                       const isPrinting = printingId === sheet.id;
                       const isAttaching = attachingSheetId === sheet.id;
-                      const busy = isPrinting || isAttaching || togglingImportedId === sheet.id;
+                      const isDeletingThisSheet = deletingSheetId === sheet.id;
+                      const busy = isPrinting || isAttaching || togglingImportedId === sheet.id || isDeletingThisSheet;
                       const attachedCount = sheet.attachedFiles?.length || 0;
                       const isImported = Boolean(sheet.isImported);
                       const details = resolveSheetDispatchDetails(sheet);
@@ -1038,6 +1076,18 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                               >
                                 <FileDown size={14} />
                               </button>
+                              {sheet.sheetMode === 'measurement' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  title="Delete measurement-only sheet"
+                                  disabled={busy}
+                                  onClick={() => setSheetToDelete(sheet)}
+                                  style={{ padding: '0.35rem 0.5rem', color: '#dc2626' }}
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1054,7 +1104,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                 const invoiceNo = resolveSheetInvoiceNumber(sheet);
                 const isPrinting = printingId === sheet.id;
                 const isAttaching = attachingSheetId === sheet.id;
-                const busy = isPrinting || isAttaching || togglingImportedId === sheet.id;
+                const busy = isPrinting || isAttaching || togglingImportedId === sheet.id || deletingSheetId === sheet.id;
                 const attachedCount = sheet.attachedFiles?.length || 0;
                 const isImported = Boolean(sheet.isImported);
                 const details = resolveSheetDispatchDetails(sheet);
@@ -1196,7 +1246,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        gap: '0.75rem',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
                         backgroundColor: 'var(--bg-subtle, #f8fafc)',
                         borderRadius: '8px',
                         padding: '0.5rem 0.65rem'
@@ -1230,6 +1281,24 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         >
                           <FileDown size={14} />
                         </button>
+                        {sheet.sheetMode === 'measurement' && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            title="Delete measurement sheet"
+                            aria-label="Delete measurement sheet"
+                            disabled={busy}
+                            onClick={() => setSheetToDelete(sheet)}
+                            style={{
+                              padding: '0.35rem 0.45rem',
+                              color: '#dc2626',
+                              border: '1px solid #fecaca',
+                              backgroundColor: '#fef2f2'
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1858,6 +1927,17 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           </div>
         </div>
       )}
+      <ConfirmModal
+        isOpen={Boolean(sheetToDelete)}
+        title="Delete Measurement Sheet?"
+        message={`Are you sure you want to delete "${sheetToDelete?.customerName || sheetToDelete?.sheetName || 'this sheet'}"? This action cannot be undone.`}
+        confirmLabel={deletingSheetId ? 'Deleting...' : 'Delete'}
+        isDestructive={true}
+        onConfirm={handleConfirmDeleteSheet}
+        onCancel={() => {
+          if (!deletingSheetId) setSheetToDelete(null);
+        }}
+      />
     </div>
   );
 };

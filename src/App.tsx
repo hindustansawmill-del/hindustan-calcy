@@ -14,6 +14,7 @@ import {
 import {
   loadActiveView,
   saveActiveView,
+  loadCalcSession,
   saveCalcSession,
   clearAllCalculatorSession,
   type AppNavView
@@ -267,6 +268,12 @@ const MainApp: React.FC<{
               onNewMeasurementSheet={(logType) => handleNewMeasurementSheet(logType || 'cut')}
               onSheetUpdated={(updatedSheet) => {
                 setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));
+              }}
+              onSheetDeleted={(deletedId) => {
+                setActiveSheet((prev) => (prev?.id === deletedId ? null : prev));
+                if (loadCalcSession()?.sheetId === deletedId) {
+                  clearAllCalculatorSession();
+                }
               }}
             />
           )}
