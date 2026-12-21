@@ -364,18 +364,33 @@ export function appendTransportPermitLetterPage(
     doc.text(stationStr, 31, stationY);
   }
 
-  // Right-aligned Signatory Block
+  // Right-aligned Compact Signatory Block (Title Case, tightly joined lines)
+  const formatCompanyTitle = (raw: string) =>
+    raw
+      .trim()
+      .toLowerCase()
+      .replace(/\b([a-z])/g, (_, ch) => ch.toUpperCase())
+      .replace(/\b(And|Of|The)\b/g, (m) => m.toLowerCase())
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+
+  const sigCompanyName = formatCompanyTitle(
+    biz.companyName || 'Hindustan Saw Mills and Wood Industries'
+  );
+  const forCompanyText = `For ${sigCompanyName}`;
+
   doc.setFont('times', 'bold');
-  let forCompanySize = 10.2;
-  const forCompanyText = `For ${companyName}`;
+  let forCompanySize = 10.0;
   doc.setFontSize(forCompanySize);
   while (doc.getTextWidth(forCompanyText) > 96 && forCompanySize > 8.0) {
     forCompanySize -= 0.3;
     doc.setFontSize(forCompanySize);
   }
-  doc.text(forCompanyText, rightX, footerY, { align: 'right' });
+  const sigBlockWidth = doc.getTextWidth(forCompanyText);
+  const sigCenterX = rightX - sigBlockWidth / 2;
 
-  doc.setFont('times', 'bold');
-  doc.setFontSize(10.8);
-  doc.text('Authorized Signatory', rightX, footerY + 14.0, { align: 'right' });
+  doc.text(forCompanyText, sigCenterX, stationY - 4.6, { align: 'center' });
+
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10.0);
+  doc.text('Authorized Signatory', sigCenterX, stationY, { align: 'center' });
 }
