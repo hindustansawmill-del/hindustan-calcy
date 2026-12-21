@@ -53,6 +53,7 @@ export interface HistoryFilterDraft {
   sortBy: 'newest' | 'oldest' | 'cft_desc' | 'pieces_desc';
   visibleLimit: number;
   sheetLogType?: 'cut' | 'round';
+  voucherFilter?: 'all' | 'sales' | 'purchase';
 }
 
 const ACTIVE_VIEW_KEY = 'timberpro_active_view';

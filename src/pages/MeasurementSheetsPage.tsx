@@ -19,7 +19,8 @@ import {
   Scissors,
   CircleDot,
   ShieldCheck,
-  Layers
+  Layers,
+  ExternalLink
 } from 'lucide-react';
 import type {
   BusinessSettings,
@@ -42,6 +43,7 @@ import { buildSubMeasurementSheet } from '../utils/subInvoice';
 
 interface MeasurementSheetsPageProps {
   businessSettings?: BusinessSettings;
+  onOpenSheet?: (sheet: MeasurementSheet) => void;
   onNewMeasurementSheet?: (logType?: 'cut' | 'round') => void;
   onSheetUpdated?: (sheet: MeasurementSheet) => void;
   onSheetDeleted?: (sheetId: string) => void;
@@ -89,6 +91,7 @@ function formatTodayShort(): string {
 
 export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   businessSettings,
+  onOpenSheet,
   onNewMeasurementSheet,
   onSheetUpdated,
   onSheetDeleted
@@ -115,6 +118,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   } | null>(null);
   const [loadingLetterId, setLoadingLetterId] = useState<string | null>(null);
   const [savingLetter, setSavingLetter] = useState(false);
+  const [openingSheetId, setOpeningSheetId] = useState<string | null>(null);
 
   useEffect(() => {
     saveMeasurementLogType(sheetLogType);
@@ -755,6 +759,25 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
     }
   };
 
+  const handleEditMeasurementSheet = async (summary: MeasurementSheet) => {
+    if (!onOpenSheet || openingSheetId) return;
+    setOpeningSheetId(summary.id);
+    setAttachmentNotice(null);
+    try {
+      const full = await loadAuthoritativeSheet(summary);
+      if (!full) {
+        setAttachmentNotice({
+          type: 'error',
+          text: 'Could not load measurement sheet rows from the database.'
+        });
+        return;
+      }
+      onOpenSheet(full);
+    } finally {
+      setOpeningSheetId(null);
+    }
+  };
+
   const handleOpenAttachLetter = async (
     summary: MeasurementSheet,
     slot?: 'selected' | 'remaining'
@@ -1009,7 +1032,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
         ) : (
           <FileText size={13} />
         )}
-        {isBusyThis ? 'Opening...' : hasLetter ? 'Letter ✓' : 'Attach Letter'}
+        {isBusyThis ? 'Opening...' : hasLetter ? 'Edit Letter' : 'Attach Letter'}
       </button>
     );
   };
@@ -1250,6 +1273,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         isAttaching ||
                         togglingImportedId === sheet.id ||
                         loadingLetterId === sheet.id ||
+                        openingSheetId === sheet.id ||
                         isDeletingThisSheet ||
                         isOpeningSub;
                       const attachedCount = sheet.attachedFiles?.length || 0;
@@ -1307,6 +1331,23 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+                              {onOpenSheet && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  disabled={busy}
+                                  onClick={() => void handleEditMeasurementSheet(sheet)}
+                                  title="Open & edit measurements, logs, customer details, or bill"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700 }}
+                                >
+                                  {openingSheetId === sheet.id ? (
+                                    <Loader2 size={13} className="animate-spin" />
+                                  ) : (
+                                    <ExternalLink size={13} />
+                                  )}
+                                  Edit Sheet
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
@@ -1415,6 +1456,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   isAttaching ||
                   togglingImportedId === sheet.id ||
                   loadingLetterId === sheet.id ||
+                  openingSheetId === sheet.id ||
                   deletingSheetId === sheet.id ||
                   isOpeningSub;
                 const attachedCount = sheet.attachedFiles?.length || 0;
@@ -1587,10 +1629,35 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                       </button>
                       {renderAttachLetterButton(sheet, busy, {
                         width: '100%',
-                        gridColumn: '1 / -1',
-                        fontSize: '0.77rem',
-                        padding: '0.38rem 0.65rem'
+                        gridColumn: onOpenSheet ? undefined : '1 / -1',
+                        fontSize: '0.76rem',
+                        padding: '0.38rem 0.6rem'
                       })}
+                      {onOpenSheet && (
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={busy}
+                          onClick={() => void handleEditMeasurementSheet(sheet)}
+                          style={{
+                            width: '100%',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '0.32rem',
+                            fontSize: '0.76rem',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {openingSheetId === sheet.id ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <ExternalLink size={13} />
+                          )}
+                          Edit Sheet
+                        </button>
+                      )}
                     </div>
 
                     <div

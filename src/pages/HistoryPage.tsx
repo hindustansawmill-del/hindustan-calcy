@@ -94,10 +94,15 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [sheetLogType, setSheetLogType] = useState<'cut' | 'round'>(
     () => (initialFilters?.sheetLogType === 'round' ? 'round' : 'cut')
   );
+  const [voucherFilter, setVoucherFilter] = useState<'all' | 'sales' | 'purchase'>(() =>
+    initialFilters?.voucherFilter === 'sales' || initialFilters?.voucherFilter === 'purchase'
+      ? initialFilters.voucherFilter
+      : 'all'
+  );
 
   useEffect(() => {
-    saveHistoryFilterDraft({ searchQuery: '', filterOption, sortBy, visibleLimit, sheetLogType });
-  }, [filterOption, sortBy, visibleLimit, sheetLogType]);
+    saveHistoryFilterDraft({ searchQuery: '', filterOption, sortBy, visibleLimit, sheetLogType, voucherFilter });
+  }, [filterOption, sortBy, visibleLimit, sheetLogType, voucherFilter]);
 
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
   const [sheetToUnconfirm, setSheetToUnconfirm] = useState<MeasurementSheet | null>(null);
@@ -488,13 +493,31 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
 
   const activeCategorySheets = sheetLogType === 'round' ? roundSheets : cutSheets;
 
-  const { confirmedCount, pendingCount } = useMemo(() => {
+  const { confirmedCount, pendingCount, salesCount, purchaseCount } = useMemo(() => {
     let confirmed = 0;
+    let sales = 0;
+    let purchase = 0;
     for (const s of activeCategorySheets) {
-      if (s.isConfirmed) confirmed++;
+      const isPurch = (s.voucherType || 'sales') === 'purchase';
+      if (isPurch) purchase++;
+      else sales++;
+      if (voucherFilter === 'all' || (voucherFilter === 'purchase' ? isPurch : !isPurch)) {
+        if (s.isConfirmed) confirmed++;
+      }
     }
-    return { confirmedCount: confirmed, pendingCount: activeCategorySheets.length - confirmed };
-  }, [activeCategorySheets]);
+    const scopedTotal =
+      voucherFilter === 'all'
+        ? activeCategorySheets.length
+        : voucherFilter === 'purchase'
+          ? purchase
+          : sales;
+    return {
+      confirmedCount: confirmed,
+      pendingCount: scopedTotal - confirmed,
+      salesCount: sales,
+      purchaseCount: purchase
+    };
+  }, [activeCategorySheets, voucherFilter]);
 
   // Filter & sort sheets (memoized so typing/toggling never re-sorts unnecessarily)
   const sortedSheets = useMemo(() => {
@@ -503,6 +526,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     const q = searchQuery.toLowerCase();
 
     const filtered = activeCategorySheets.filter((sheet) => {
+      if (voucherFilter !== 'all') {
+        const sheetVoucher = sheet.voucherType === 'purchase' ? 'purchase' : 'sales';
+        if (sheetVoucher !== voucherFilter) return false;
+      }
+
       if (q) {
         const matchesSearch =
           sheet.sheetName.toLowerCase().includes(q) ||
@@ -544,7 +572,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       }
       return 0;
     });
-  }, [activeCategorySheets, searchQuery, filterOption, sortBy]);
+  }, [activeCategorySheets, searchQuery, filterOption, voucherFilter, sortBy]);
 
   const visibleSheets = useMemo(
     () => (searchQuery.trim() ? sortedSheets : sortedSheets.slice(0, visibleLimit)),
@@ -762,13 +790,23 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               padding: '3px 10px',
               fontSize: '0.78rem',
               borderRadius: '20px',
-              backgroundColor: filterOption === 'all' ? 'var(--primary-100, #dbeafe)' : 'var(--bg-surface, #ffffff)',
-              color: filterOption === 'all' ? 'var(--primary-800, #1e40af)' : 'var(--text-muted)',
-              borderColor: filterOption === 'all' ? 'var(--primary-300, #93c5fd)' : 'var(--border-light, #e2e8f0)',
-              fontWeight: filterOption === 'all' ? 700 : 500
+              backgroundColor:
+                filterOption === 'all' && voucherFilter === 'all'
+                  ? 'var(--primary-100, #dbeafe)'
+                  : 'var(--bg-surface, #ffffff)',
+              color:
+                filterOption === 'all' && voucherFilter === 'all'
+                  ? 'var(--primary-800, #1e40af)'
+                  : 'var(--text-muted)',
+              borderColor:
+                filterOption === 'all' && voucherFilter === 'all'
+                  ? 'var(--primary-300, #93c5fd)'
+                  : 'var(--border-light, #e2e8f0)',
+              fontWeight: filterOption === 'all' && voucherFilter === 'all' ? 700 : 500
             }}
             onClick={() => {
               setFilterOption('all');
+              setVoucherFilter('all');
               setVisibleLimit(30);
             }}
           >
@@ -820,6 +858,50 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             <Clock size={13} color={filterOption === 'unconfirmed' ? '#b45309' : 'var(--text-muted)'} />
             Pending ({pendingCount})
           </button>
+
+          <span
+            aria-hidden="true"
+            style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-medium, #cbd5e1)', margin: '0 0.1rem' }}
+          />
+
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{
+              padding: '3px 10px',
+              fontSize: '0.78rem',
+              borderRadius: '20px',
+              backgroundColor: voucherFilter === 'sales' ? '#e0f2fe' : 'var(--bg-surface, #ffffff)',
+              color: voucherFilter === 'sales' ? '#0369a1' : 'var(--text-muted)',
+              borderColor: voucherFilter === 'sales' ? '#7dd3fc' : 'var(--border-light, #e2e8f0)',
+              fontWeight: voucherFilter === 'sales' ? 700 : 500
+            }}
+            onClick={() => {
+              setVoucherFilter(voucherFilter === 'sales' ? 'all' : 'sales');
+              setVisibleLimit(30);
+            }}
+          >
+            Sales ({salesCount})
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{
+              padding: '3px 10px',
+              fontSize: '0.78rem',
+              borderRadius: '20px',
+              backgroundColor: voucherFilter === 'purchase' ? '#f3e8ff' : 'var(--bg-surface, #ffffff)',
+              color: voucherFilter === 'purchase' ? '#7e22ce' : 'var(--text-muted)',
+              borderColor: voucherFilter === 'purchase' ? '#d8b4fe' : 'var(--border-light, #e2e8f0)',
+              fontWeight: voucherFilter === 'purchase' ? 700 : 500
+            }}
+            onClick={() => {
+              setVoucherFilter(voucherFilter === 'purchase' ? 'all' : 'purchase');
+              setVisibleLimit(30);
+            }}
+          >
+            Purchase ({purchaseCount})
+          </button>
         </div>
 
         {shareNotice && (
@@ -853,7 +935,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               {sheetLogType === 'round' ? 'No round log sheets found' : 'No measurement sheets found'}
             </h4>
             <p style={{ fontSize: '0.9rem', margin: '0 0 1.25rem' }}>
-              {searchQuery || filterOption !== 'all'
+              {searchQuery || filterOption !== 'all' || voucherFilter !== 'all'
                 ? (filterOption === 'confirmed'
                     ? 'No confirmed sheets found. Click the checkbox on any sheet to mark it as confirmed.'
                     : 'Try adjusting your search criteria or filters.')
@@ -975,6 +1057,21 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         }}
                       >
                         Measurement Only
+                      </span>
+                    )}
+                    {sheet.voucherType === 'purchase' && (
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          color: '#7e22ce',
+                          backgroundColor: '#f3e8ff',
+                          border: '1px solid #d8b4fe',
+                          padding: '1px 5px',
+                          borderRadius: '3px'
+                        }}
+                      >
+                        Purchase
                       </span>
                     )}
                     {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
@@ -1316,6 +1413,21 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         }}
                       >
                         No Price
+                      </span>
+                    )}
+                    {sheet.voucherType === 'purchase' && (
+                      <span
+                        style={{
+                          fontSize: '0.65rem',
+                          fontWeight: 800,
+                          color: '#7e22ce',
+                          backgroundColor: '#f3e8ff',
+                          border: '1px solid #d8b4fe',
+                          padding: '1px 5px',
+                          borderRadius: '3px'
+                        }}
+                      >
+                        Purchase
                       </span>
                     )}
                     {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (

@@ -265,6 +265,7 @@ const MainApp: React.FC<{
           {currentView === 'measurement_sheets' && (
             <MeasurementSheetsPage
               businessSettings={settings}
+              onOpenSheet={handleOpenSheet}
               onNewMeasurementSheet={(logType) => handleNewMeasurementSheet(logType || 'cut')}
               onSheetUpdated={(updatedSheet) => {
                 setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));

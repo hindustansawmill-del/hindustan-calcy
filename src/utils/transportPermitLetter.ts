@@ -5,6 +5,7 @@ import { groupRoundLogsBySpeciesFirst, isRoundLogSheet } from './roundLogCalcula
 export const DEFAULT_PERMIT_DEPOT = 'HINDUSTAN SAW MILLS AND WOOD INDUSTRIES';
 export const DEFAULT_PERMIT_CHECK_POST = 'All forest checkpost through the route';
 export const DEFAULT_PERMIT_TIME_ALLOWED = '48 hours';
+export const DEFAULT_PERMIT_STATION = 'Mysore';
 
 export interface PermitExportLike {
   destination?: string;
@@ -47,6 +48,7 @@ export interface ResolvedPermitSummary {
   quantityText: string;
   volumeCbmText: string;
   permitCreatedDate: string;
+  station: string;
 }
 
 export function formatPermitDate(dateInput?: Date | string): string {
@@ -98,8 +100,17 @@ const KNOWN_INDIAN_STATES = new Set([
   'assam'
 ]);
 
+function toTitleCaseIfAllCaps(raw: string): string {
+  const clean = raw.trim();
+  if (!clean) return '';
+  if (clean === clean.toUpperCase() && /[A-Z]/.test(clean)) {
+    return clean.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+  }
+  return clean;
+}
+
 /**
- * Extracts destination city/state directly from the Bill To address string.
+ * Extracts the Bill To district and formats Route as "Mysore to <District>".
  */
 export function extractDestinationFromBillToAddress(
   billAddress?: string,
@@ -110,25 +121,50 @@ export function extractDestinationFromBillToAddress(
     .replace(/\bindia\b/gi, '');
   const parts = cleanedRaw
     .split(/[\r\n,]+/)
-    .map((p) => p.replace(/^[\s\-–]+|[\s\-–]+$/g, '').trim())
+    .map((p) =>
+      p
+        .replace(/^[\s\-–]+|[\s\-–]+$/g, '')
+        .replace(/\b(dist(?:rict)?)\b[:.\s-]*/gi, '')
+        .trim()
+    )
     .filter((p) => p.length > 0 && !/^\d+$/.test(p));
 
-  if (parts.length === 1) {
-    return parts[0];
-  }
-  if (parts.length === 2) {
-    return parts.join(', ');
-  }
-  if (parts.length >= 3) {
+  let district = '';
+
+  if (parts.length >= 2) {
     const lastLower = parts[parts.length - 1].toLowerCase();
     if (KNOWN_INDIAN_STATES.has(lastLower)) {
-      return `${parts[parts.length - 2]}, ${parts[parts.length - 1]}`;
+      district = parts[parts.length - 2];
     }
-    return parts[parts.length - 1];
   }
 
-  const fbDest = firstNonEmpty(fallbacks?.destination, fallbacks?.consigneeDistrict, fallbacks?.customerState);
-  return fbDest;
+  if (!district && fallbacks?.consigneeDistrict?.trim()) {
+    const cDist = fallbacks.consigneeDistrict.trim();
+    if (!KNOWN_INDIAN_STATES.has(cDist.toLowerCase())) {
+      district = cDist;
+    }
+  }
+
+  if (!district && fallbacks?.destination?.trim()) {
+    const dest = fallbacks.destination.trim();
+    if (!KNOWN_INDIAN_STATES.has(dest.toLowerCase())) {
+      district = dest;
+    }
+  }
+
+  if (!district && parts.length > 0) {
+    const lastPart = parts[parts.length - 1];
+    if (!KNOWN_INDIAN_STATES.has(lastPart.toLowerCase()) || parts.length === 1) {
+      district = lastPart;
+    }
+  }
+
+  if (!district && fallbacks?.customerState?.trim()) {
+    district = fallbacks.customerState.trim();
+  }
+
+  const formattedDistrict = toTitleCaseIfAllCaps(district);
+  return formattedDistrict ? `Mysore to ${formattedDistrict}` : 'Mysore to ';
 }
 
 export function resolveSheetShipToText(
@@ -310,7 +346,8 @@ export function resolveTransportPermitSummary(
   const produce = resolveSheetProduceAndVolume(sheet, exp);
   const billAddr = firstNonEmpty(sheet.customerAddress, exp?.buyerAddress, sheet.consigneeAddress);
   const autoRoute = extractDestinationFromBillToAddress(billAddr, {
-    destination: firstNonEmpty(sheet.consigneeDistrict, sheet.destination, exp?.destination),
+    consigneeDistrict: firstNonEmpty(sheet.consigneeDistrict, exp?.consigneeDistrict),
+    destination: firstNonEmpty(sheet.destination, exp?.destination),
     customerState: firstNonEmpty(sheet.customerState, sheet.consigneeState)
   });
 
@@ -330,7 +367,8 @@ export function resolveTransportPermitSummary(
     kindOfTimber: firstNonEmpty(savedLetter?.produceDescription, produce.kindOfTimber),
     quantityText: produce.quantityText,
     volumeCbmText: produce.volumeCbmText,
-    permitCreatedDate: firstNonEmpty(savedLetter?.permitCreatedDate, formatPermitDate(new Date()))
+    permitCreatedDate: firstNonEmpty(savedLetter?.permitCreatedDate, formatPermitDate(new Date())),
+    station: firstNonEmpty(savedLetter?.station, DEFAULT_PERMIT_STATION)
   };
 }
 
@@ -357,6 +395,7 @@ export function buildInitialPermitLetterDraft(
     formPassDate: existing?.formPassDate || '',
     produceDescription: resolved.kindOfTimber,
     permitCreatedDate: existing?.permitCreatedDate || formatPermitDate(new Date()),
+    station: resolved.station,
     updatedAt: existing?.updatedAt
   };
 }

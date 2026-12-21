@@ -451,7 +451,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                   }}
                 >
                   {subSheet.transportPermitLetter?.attached ? <Check size={13} /> : <FileText size={13} />}
-                  {subSheet.transportPermitLetter?.attached ? 'Letter ✓' : 'Attach Letter'}
+                  {subSheet.transportPermitLetter?.attached ? 'Edit Letter' : 'Attach Letter'}
                 </button>
               )}
             </div>

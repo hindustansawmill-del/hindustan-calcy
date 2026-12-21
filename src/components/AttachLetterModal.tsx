@@ -5,6 +5,7 @@ import { HSM_TIMBER_MARK_STAMP_BASE64 } from '../utils/hsmStampBase64';
 import {
   DEFAULT_PERMIT_CHECK_POST,
   DEFAULT_PERMIT_DEPOT,
+  DEFAULT_PERMIT_STATION,
   DEFAULT_PERMIT_TIME_ALLOWED,
   extractDestinationFromBillToAddress,
   formatPermitDate,
@@ -47,7 +48,8 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
       issuedToNameAddress: resolveSheetBillToText(sheet, exp),
       whenceLocation: DEFAULT_PERMIT_DEPOT,
       route: extractDestinationFromBillToAddress(billAddr, {
-        destination: sheet.consigneeDistrict || sheet.destination || exp.destination,
+        consigneeDistrict: sheet.consigneeDistrict || exp.consigneeDistrict,
+        destination: sheet.destination || exp.destination,
         customerState: sheet.customerState || sheet.consigneeState
       }),
       vehicleNo: (sheet.motorVehicleNo || exp.motorVehicleNo || '').trim(),
@@ -55,14 +57,16 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
       timeAllowed: DEFAULT_PERMIT_TIME_ALLOWED,
       produceDescription: produce.kindOfTimber,
       quantityText: produce.quantityText,
-      volumeCbmText: produce.volumeCbmText
+      volumeCbmText: produce.volumeCbmText,
+      station: DEFAULT_PERMIT_STATION
     };
   }, [sheet]);
 
   const saved = sheet.transportPermitLetter;
-  // Unified single manual inputs (Pass No. fills both Pass A No. and Point 10; Date fills both Point 4 and Point 10)
-  const [passNo, setPassNo] = useState(() => saved?.formPassNo || saved?.passANo || '');
+  // Pass No. applies only to Point 10; Date applies to both Point 4 and Point 10
+  const [passNo, setPassNo] = useState(() => saved?.formPassNo || '');
   const [entryDate, setEntryDate] = useState(() => saved?.whenceDate || saved?.formPassDate || '');
+  const [station, setStation] = useState(() => saved?.station || baselineAuto.station);
   const [privateDepot, setPrivateDepot] = useState(() => saved?.privateDepot || baselineAuto.privateDepot);
   const [toPlace, setToPlace] = useState(() => saved?.toPlace || baselineAuto.toPlace);
   const [issuedToNameAddress, setIssuedToNameAddress] = useState(
@@ -94,7 +98,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
 
     return {
       attached: true,
-      passANo: cleanPassNo || undefined,
+      passANo: undefined,
       privateDepot: optDiff(privateDepot, baselineAuto.privateDepot),
       toPlace: optDiff(toPlace, baselineAuto.toPlace),
       issuedToNameAddress: optDiff(issuedToNameAddress, baselineAuto.issuedToNameAddress),
@@ -108,6 +112,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
       formPassDate: cleanDate,
       produceDescription: optDiff(produceDescription, baselineAuto.produceDescription),
       permitCreatedDate: permitCreatedDate.trim() || formatPermitDate(new Date()),
+      station: optDiff(station, baselineAuto.station),
       updatedAt: new Date().toISOString()
     };
   };
@@ -233,7 +238,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.25rem', color: '#0f172a' }}>
-                  Pass No. (Pass A No. &amp; Point 10)
+                  10. Form 27 / 28 / Imp. Pass No.
                 </label>
                 <input
                   type="text"
@@ -349,7 +354,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
-                  6. Route (Destination from Bill To Address)
+                  6. Route (Default: Mysore to Bill To District)
                 </label>
                 <input
                   type="text"
@@ -411,12 +416,24 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
-                  Permit Created Date (Station left blank)
+                  Permit Created Date
                 </label>
                 <input
                   type="text"
                   value={permitCreatedDate}
                   onChange={(e) => setPermitCreatedDate(e.target.value)}
+                  style={{ width: '100%', fontSize: '0.82rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                  Station (Default: Mysore)
+                </label>
+                <input
+                  type="text"
+                  value={station}
+                  onChange={(e) => setStation(e.target.value)}
                   style={{ width: '100%', fontSize: '0.82rem' }}
                 />
               </div>
