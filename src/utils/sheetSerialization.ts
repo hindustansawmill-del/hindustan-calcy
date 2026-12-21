@@ -3,7 +3,8 @@ import type {
   MeasurementSheet,
   MeasurementSheetAttachment,
   MeasurementSheetSubSplit,
-  SubInvoiceMeta
+  SubInvoiceMeta,
+  TransportPermitLetterData
 } from '../types/index.js';
 import {
   calculateRFT,
@@ -118,10 +119,39 @@ export function sanitizePageOrder(raw: unknown): string[] | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
+export function sanitizeTransportPermitLetter(
+  raw: unknown
+): TransportPermitLetterData | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as Record<string, unknown>;
+  if (!rec.attached) return undefined;
+  const optStr = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  return {
+    attached: true,
+    passANo: optStr(rec.passANo),
+    privateDepot: optStr(rec.privateDepot),
+    toPlace: optStr(rec.toPlace),
+    issuedToNameAddress: optStr(rec.issuedToNameAddress),
+    whenceLocation: optStr(rec.whenceLocation),
+    whenceDate: str(rec.whenceDate),
+    route: optStr(rec.route),
+    vehicleNo: optStr(rec.vehicleNo),
+    checkPost: optStr(rec.checkPost),
+    timeAllowed: optStr(rec.timeAllowed),
+    formPassNo: str(rec.formPassNo),
+    formPassDate: str(rec.formPassDate),
+    produceDescription: optStr(rec.produceDescription),
+    permitCreatedDate: str(rec.permitCreatedDate),
+    updatedAt: optStr(rec.updatedAt)
+  };
+}
+
 function sanitizeSubInvoiceMeta(raw: unknown): SubInvoiceMeta | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const rec = raw as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const transportPermitLetter = sanitizeTransportPermitLetter(rec.transportPermitLetter);
   const meta: SubInvoiceMeta = {
     invoiceNo: str(rec.invoiceNo),
     gstNumber: str(rec.gstNumber),
@@ -129,7 +159,8 @@ function sanitizeSubInvoiceMeta(raw: unknown): SubInvoiceMeta | undefined {
     boeDate: str(rec.boeDate),
     motorVehicleNo: str(rec.motorVehicleNo),
     containerNo: str(rec.containerNo),
-    isImported: typeof rec.isImported === 'boolean' ? rec.isImported : undefined
+    isImported: typeof rec.isImported === 'boolean' ? rec.isImported : undefined,
+    transportPermitLetter
   };
   const hasAny =
     meta.invoiceNo !== undefined ||
@@ -138,7 +169,8 @@ function sanitizeSubInvoiceMeta(raw: unknown): SubInvoiceMeta | undefined {
     meta.boeDate !== undefined ||
     meta.motorVehicleNo !== undefined ||
     meta.containerNo !== undefined ||
-    meta.isImported !== undefined;
+    meta.isImported !== undefined ||
+    meta.transportPermitLetter !== undefined;
   return hasAny ? meta : undefined;
 }
 
@@ -545,6 +577,7 @@ export function sanitizeAndComputeSheet(
     attachedFiles: sanitizeAttachedFiles(sheet.attachedFiles),
     pageOrder: sanitizePageOrder(sheet.pageOrder),
     isImported: Boolean(sheet.isImported),
+    transportPermitLetter: sanitizeTransportPermitLetter(sheet.transportPermitLetter),
     subInvoiceSplit: sanitizeSubInvoiceSplit(sheet.subInvoiceSplit),
     createdByName: sheet.createdByName?.trim() || '',
     invoiceStartedAt: sheet.invoiceStartedAt?.trim() || sheet.createdAt || now,
@@ -630,6 +663,7 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     attachedFiles: sheet.attachedFiles,
     pageOrder: sheet.pageOrder,
     isImported: Boolean(sheet.isImported),
+    transportPermitLetter: sheet.transportPermitLetter,
     subInvoiceSplit: sheet.subInvoiceSplit,
     createdByName: sheet.createdByName,
     invoiceStartedAt: sheet.invoiceStartedAt,
@@ -809,6 +843,11 @@ export function hydrateMeasurementSheetFromRow(
     meta?.isImported !== undefined
       ? Boolean(meta.isImported)
       : Boolean(localSheet?.isImported);
+  const transportPermitLetter = sanitizeTransportPermitLetter(
+    meta && 'transportPermitLetter' in meta
+      ? meta.transportPermitLetter
+      : localSheet?.transportPermitLetter
+  );
   const subInvoiceSplit = sanitizeSubInvoiceSplit(
     meta && 'subInvoiceSplit' in meta ? meta.subInvoiceSplit : localSheet?.subInvoiceSplit
   );
@@ -914,6 +953,7 @@ export function hydrateMeasurementSheetFromRow(
     attachedFiles,
     pageOrder,
     isImported,
+    transportPermitLetter,
     subInvoiceSplit,
     createdByName: meta ? meta.createdByName || '' : localSheet?.createdByName || '',
     invoiceStartedAt: meta?.invoiceStartedAt || localSheet?.invoiceStartedAt || row.created_at,

@@ -25,7 +25,9 @@ import type {
   BusinessSettings,
   MeasurementSheet,
   MeasurementSheetAttachment,
-  MeasurementSheetSubSplit
+  MeasurementSheetSubSplit,
+  SubInvoiceMeta,
+  TransportPermitLetterData
 } from '../types';
 import { dbService } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
@@ -35,6 +37,8 @@ import { loadMeasurementLogType, saveMeasurementLogType } from '../utils/session
 import type { MeasurementSheetPdfPageMeta } from '../utils/exportPdf';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { SubInvoiceModal } from '../components/SubInvoiceModal';
+import { AttachLetterModal } from '../components/AttachLetterModal';
+import { buildSubMeasurementSheet } from '../utils/subInvoice';
 
 interface MeasurementSheetsPageProps {
   businessSettings?: BusinessSettings;
@@ -105,6 +109,12 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
     parentSheetId: string;
     slot: 'selected' | 'remaining';
   } | null>(null);
+  const [letterModalTarget, setLetterModalTarget] = useState<{
+    sheet: MeasurementSheet;
+    slot?: 'selected' | 'remaining';
+  } | null>(null);
+  const [loadingLetterId, setLoadingLetterId] = useState<string | null>(null);
+  const [savingLetter, setSavingLetter] = useState(false);
 
   useEffect(() => {
     saveMeasurementLogType(sheetLogType);
@@ -206,6 +216,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
               attachedFiles: resolvedAttachments,
               pageOrder: savedSheet.pageOrder,
               isImported: Boolean(savedSheet.isImported),
+              transportPermitLetter: savedSheet.transportPermitLetter,
               subInvoiceSplit: savedSheet.subInvoiceSplit
             }
           : s
@@ -744,6 +755,137 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
     }
   };
 
+  const handleOpenAttachLetter = async (
+    summary: MeasurementSheet,
+    slot?: 'selected' | 'remaining'
+  ) => {
+    if (loadingLetterId || savingLetter) return;
+    if (slot) {
+      setLetterModalTarget({ sheet: summary, slot });
+      return;
+    }
+    setLoadingLetterId(summary.id);
+    setAttachmentNotice(null);
+    try {
+      const full = await loadAuthoritativeSheet(summary);
+      if (!full) {
+        const msg = 'Could not load measurement sheet rows from the database.';
+        if (previewSheet && previewSheet.id === summary.id) {
+          setPreviewError(msg);
+        } else {
+          setAttachmentNotice({ type: 'error', text: msg });
+        }
+        return;
+      }
+      setLetterModalTarget({ sheet: full });
+    } finally {
+      setLoadingLetterId(null);
+    }
+  };
+
+  const handleSavePermitLetter = async (
+    letterData: TransportPermitLetterData | undefined,
+    andPreview: boolean
+  ) => {
+    if (!letterModalTarget || savingLetter) return;
+    const { sheet: targetSheet, slot } = letterModalTarget;
+    setSavingLetter(true);
+    setAttachmentNotice(null);
+    setPreviewError(null);
+
+    try {
+      if (slot && subInvoiceSheet) {
+        const split = subInvoiceSheet.subInvoiceSplit;
+        if (!split) return;
+        const prevMeta: SubInvoiceMeta =
+          (slot === 'selected' ? split.selectedMeta : split.remainingMeta) || {};
+        const nextMeta: SubInvoiceMeta = {
+          ...prevMeta,
+          transportPermitLetter: letterData
+        };
+        const nextSplit: MeasurementSheetSubSplit = {
+          ...split,
+          selectedMeta: slot === 'selected' ? nextMeta : split.selectedMeta,
+          remainingMeta: slot === 'remaining' ? nextMeta : split.remainingMeta
+        };
+        await handleSaveSubSplit(nextSplit);
+        setLetterModalTarget(null);
+        if (andPreview) {
+          const rebuilt = buildSubMeasurementSheet(
+            { ...subInvoiceSheet, subInvoiceSplit: nextSplit },
+            nextSplit,
+            slot
+          );
+          setSubInvoicePreviewContext({ parentSheetId: subInvoiceSheet.id, slot });
+          setPreviewPages([]);
+          setHasUnsavedOrder(false);
+          setSavedOrderSuccess(false);
+          await renderPreviewForSheet(rebuilt);
+        }
+        return;
+      }
+
+      const uid = user?.id || targetSheet.userId || 'guest';
+      const base = (await loadAuthoritativeSheet(targetSheet)) || targetSheet;
+
+      let nextOrder = base.pageOrder;
+      if (letterData?.attached) {
+        if (nextOrder && !nextOrder.includes('letter')) {
+          const coreIdx = nextOrder.indexOf('core');
+          nextOrder =
+            coreIdx >= 0
+              ? [...nextOrder.slice(0, coreIdx + 1), 'letter', ...nextOrder.slice(coreIdx + 1)]
+              : ['core', 'letter', ...nextOrder];
+        }
+      } else if (nextOrder) {
+        nextOrder = nextOrder.filter((tok) => tok !== 'letter');
+      }
+
+      const updatedPayload: MeasurementSheet = {
+        ...base,
+        transportPermitLetter: letterData,
+        pageOrder: nextOrder,
+        proformaExportData: {
+          ...(base.proformaExportData || {}),
+          transportPermitLetter: letterData
+        }
+      };
+
+      const res = await dbService.saveSheet(updatedPayload, uid);
+      const savedSheet: MeasurementSheet = {
+        ...res.sheet,
+        transportPermitLetter: letterData,
+        pageOrder: nextOrder
+      };
+      syncSheetState(savedSheet, savedSheet.attachedFiles);
+      setLetterModalTarget(null);
+
+      if (res.error) {
+        setAttachmentNotice({ type: 'error', text: res.error });
+      } else {
+        setAttachmentNotice({
+          type: 'success',
+          text: letterData?.attached
+            ? `Transport Permit Letter (Form 29) attached to ${base.customerName || 'sheet'}.`
+            : `Transport Permit Letter removed from ${base.customerName || 'sheet'}.`
+        });
+      }
+
+      if (andPreview || (previewSheet && previewSheet.id === savedSheet.id)) {
+        setHasUnsavedOrder(false);
+        await renderPreviewForSheet(savedSheet);
+      }
+    } catch (err: any) {
+      console.error('Failed saving transport permit letter:', err);
+      setAttachmentNotice({
+        type: 'error',
+        text: err?.message || 'Failed to save Transport Permit Letter. Please try again.'
+      });
+    } finally {
+      setSavingLetter(false);
+    }
+  };
+
   const sawnSheets = sheets.filter((s) => !isRoundLogSheet(s));
   const roundSheets = sheets.filter((s) => isRoundLogSheet(s));
   const activeTypeSheets = sheetLogType === 'round' ? roundSheets : sawnSheets;
@@ -824,6 +966,50 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           <ShieldCheck size={13} />
         )}
         {isToggling ? 'Updating...' : 'Imported'}
+      </button>
+    );
+  };
+
+  const renderAttachLetterButton = (
+    sheet: MeasurementSheet,
+    busy: boolean,
+    extraStyle?: React.CSSProperties
+  ) => {
+    const isBusyThis = loadingLetterId === sheet.id;
+    const hasLetter = Boolean(sheet.transportPermitLetter?.attached);
+    return (
+      <button
+        type="button"
+        className="btn btn-sm"
+        disabled={busy || isBusyThis}
+        aria-pressed={hasLetter}
+        onClick={() => void handleOpenAttachLetter(sheet)}
+        title={
+          hasLetter
+            ? 'Form 29 Transport Permit Letter attached (click to edit or remove)'
+            : 'Attach Form 29 Transport Permit Request Letter with sheet details'
+        }
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '0.3rem',
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+          backgroundColor: hasLetter ? '#fef3c7' : '#ffffff',
+          color: hasLetter ? '#92400e' : 'var(--text-main)',
+          border: hasLetter ? '1.5px solid #d97706' : '1px solid var(--border-medium)',
+          ...extraStyle
+        }}
+      >
+        {isBusyThis ? (
+          <Loader2 size={13} className="animate-spin" />
+        ) : hasLetter ? (
+          <Check size={13} />
+        ) : (
+          <FileText size={13} />
+        )}
+        {isBusyThis ? 'Opening...' : hasLetter ? 'Letter ✓' : 'Attach Letter'}
       </button>
     );
   };
@@ -1063,10 +1249,12 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         isPrinting ||
                         isAttaching ||
                         togglingImportedId === sheet.id ||
+                        loadingLetterId === sheet.id ||
                         isDeletingThisSheet ||
                         isOpeningSub;
                       const attachedCount = sheet.attachedFiles?.length || 0;
                       const isImported = Boolean(sheet.isImported);
+                      const hasLetter = Boolean(sheet.transportPermitLetter?.attached);
                       const hasSubSplit = Boolean(sheet.subInvoiceSplit?.selectedItemIds?.length);
                       const details = resolveSheetDispatchDetails(sheet);
                       const detailsSummary = formatDetailsSummary(details);
@@ -1086,8 +1274,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 {detailsSummary}
                               </div>
                             )}
-                            {(isImported || attachedCount > 0 || hasSubSplit) && (
+                            {(isImported || hasLetter || attachedCount > 0 || hasSubSplit) && (
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.15rem', fontSize: '0.72rem', fontWeight: 600 }}>
+                                {hasLetter && (
+                                  <span style={{ color: '#b45309' }}>
+                                    Form 29 Letter attached
+                                  </span>
+                                )}
                                 {isImported && (
                                   <span style={{ color: '#15803d' }}>
                                     Imported (3 Forest Dept. pages)
@@ -1126,6 +1319,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 {detailsSummary ? 'Edit Details' : 'Add Details'}
                               </button>
                               {renderImportedButton(sheet, busy)}
+                              {renderAttachLetterButton(sheet, busy)}
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
@@ -1220,10 +1414,12 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   isPrinting ||
                   isAttaching ||
                   togglingImportedId === sheet.id ||
+                  loadingLetterId === sheet.id ||
                   deletingSheetId === sheet.id ||
                   isOpeningSub;
                 const attachedCount = sheet.attachedFiles?.length || 0;
                 const isImported = Boolean(sheet.isImported);
+                const hasLetter = Boolean(sheet.transportPermitLetter?.attached);
                 const hasSubSplit = Boolean(sheet.subInvoiceSplit?.selectedItemIds?.length);
                 const details = resolveSheetDispatchDetails(sheet);
                 const detailsSummary = formatDetailsSummary(details);
@@ -1254,6 +1450,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         {customerMeta && (
                           <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginTop: '0.14rem', wordBreak: 'break-word' }}>
                             {customerMeta}
+                          </div>
+                        )}
+                        {hasLetter && (
+                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#b45309', marginTop: '0.16rem' }}>
+                            Form 29 Permit Letter ✓
                           </div>
                         )}
                         {isImported && (
@@ -1384,6 +1585,12 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
                         Sub Invoice
                       </button>
+                      {renderAttachLetterButton(sheet, busy, {
+                        width: '100%',
+                        gridColumn: '1 / -1',
+                        fontSize: '0.77rem',
+                        padding: '0.38rem 0.65rem'
+                      })}
                     </div>
 
                     <div
@@ -1768,6 +1975,10 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   previewSheet,
                   previewLoading || Boolean(deletingAttachmentId) || savingOrder
                 )}
+                {renderAttachLetterButton(
+                  previewSheet,
+                  previewLoading || Boolean(deletingAttachmentId) || savingOrder || savingLetter
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
@@ -1897,9 +2108,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                   const badgeStyle =
                     page.kind === 'attachment'
                       ? { backgroundColor: '#dbeafe', color: '#1e40af', border: '1px solid #93c5fd' }
-                      : page.kind === 'forest'
-                        ? { backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #86efac' }
-                        : { backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
+                      : page.kind === 'letter'
+                        ? { backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }
+                        : page.kind === 'forest'
+                          ? { backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #86efac' }
+                          : { backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
 
                   return (
                     <div
@@ -2022,6 +2235,30 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             </>
                           )}
 
+                          {page.kind === 'letter' && !subInvoicePreviewContext && (
+                            <button
+                              type="button"
+                              disabled={Boolean(deletingAttachmentId) || attachingSheetId === previewSheet.id || savingOrder || savingLetter}
+                              onClick={() => void handleOpenAttachLetter(previewSheet)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.25rem',
+                                backgroundColor: '#fffbeb',
+                                color: '#92400e',
+                                border: '1px solid #fcd34d',
+                                borderRadius: '6px',
+                                padding: '0.24rem 0.5rem',
+                                fontSize: '0.73rem',
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <Pencil size={12} />
+                              Edit
+                            </button>
+                          )}
+
                           {isAdded && page.attachmentId && (
                             <button
                               type="button"
@@ -2105,6 +2342,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
             if (!savingSubSplit) setSubInvoiceSheet(null);
           }}
           onSaveSplit={handleSaveSubSplit}
+          onAttachLetterForSub={(subSheet, slot) => {
+            void handleOpenAttachLetter(subSheet, slot);
+          }}
           onPreviewSubSheet={(subSheet, slot) => {
             setSubInvoicePreviewContext({
               parentSheetId: subInvoiceSheet.id,
@@ -2117,6 +2357,20 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           }}
         />
       )}
+
+      <AttachLetterModal
+        sheet={letterModalTarget?.sheet || null}
+        subtitle={
+          letterModalTarget?.slot
+            ? `${letterModalTarget.sheet.customerName || 'Sub Invoice'} • Sub Invoice #${resolveSheetInvoiceNumber(letterModalTarget.sheet)}`
+            : undefined
+        }
+        saving={savingLetter}
+        onClose={() => {
+          if (!savingLetter) setLetterModalTarget(null);
+        }}
+        onSave={handleSavePermitLetter}
+      />
     </div>
   );
 };

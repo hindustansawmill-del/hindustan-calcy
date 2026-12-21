@@ -5,6 +5,7 @@ import {
   ChevronUp,
   Eye,
   FileDown,
+  FileText,
   Layers,
   Loader2,
   Pencil,
@@ -36,6 +37,7 @@ interface SubInvoiceModalProps {
   saving: boolean;
   onClose: () => void;
   onSaveSplit: (nextSplit: MeasurementSheetSubSplit | undefined) => Promise<void>;
+  onAttachLetterForSub?: (subSheet: MeasurementSheet, slot: 'selected' | 'remaining') => void;
   onPreviewSubSheet: (subSheet: MeasurementSheet, slot: 'selected' | 'remaining') => void;
 }
 
@@ -51,6 +53,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
   saving,
   onClose,
   onSaveSplit,
+  onAttachLetterForSub,
   onPreviewSubSheet
 }) => {
   const selectableRows = useMemo(() => getSelectableLogRows(sheet), [sheet]);
@@ -398,15 +401,15 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
             </div>
           )}
 
-          {/* Balanced 2-Row Action Grid (Zero jagged wrap on mobile or desktop) */}
+          {/* Balanced Action Grid (3-across on desktop, wraps cleanly on narrow mobile) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 disabled={saving}
                 onClick={() => openSlotMetaEditor(slot, subSheet)}
-                style={uniformActionBtnStyle}
+                style={{ ...uniformActionBtnStyle, width: 'auto', flex: '1 1 100px' }}
               >
                 <Pencil size={13} />
                 {detailsParts.length > 0 ? 'Edit Details' : 'Details'}
@@ -420,6 +423,8 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 onClick={() => void handleToggleSubImported(slot)}
                 style={{
                   ...uniformActionBtnStyle,
+                  width: 'auto',
+                  flex: '1 1 100px',
                   backgroundColor: isImp ? '#dcfce7' : '#ffffff',
                   color: isImp ? '#166534' : 'var(--text-main)',
                   border: isImp ? '1.5px solid #16a34a' : '1px solid var(--border-medium)'
@@ -428,6 +433,27 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 {isImp ? <Check size={13} /> : <ShieldCheck size={13} />}
                 {isImp ? 'Imported ✓' : 'Imported'}
               </button>
+
+              {onAttachLetterForSub && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={saving}
+                  aria-pressed={Boolean(subSheet.transportPermitLetter?.attached)}
+                  onClick={() => onAttachLetterForSub(subSheet, slot)}
+                  style={{
+                    ...uniformActionBtnStyle,
+                    width: 'auto',
+                    flex: '1 1 115px',
+                    backgroundColor: subSheet.transportPermitLetter?.attached ? '#fef3c7' : '#ffffff',
+                    color: subSheet.transportPermitLetter?.attached ? '#92400e' : 'var(--text-main)',
+                    border: subSheet.transportPermitLetter?.attached ? '1.5px solid #d97706' : '1px solid var(--border-medium)'
+                  }}
+                >
+                  {subSheet.transportPermitLetter?.attached ? <Check size={13} /> : <FileText size={13} />}
+                  {subSheet.transportPermitLetter?.attached ? 'Letter ✓' : 'Attach Letter'}
+                </button>
+              )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 40px', gap: '0.45rem' }}>

@@ -125,6 +125,25 @@ export interface MeasurementSheetAttachment {
   height: number;
 }
 
+export interface TransportPermitLetterData {
+  attached: boolean;
+  passANo?: string;
+  privateDepot?: string;
+  toPlace?: string;
+  issuedToNameAddress?: string;
+  whenceLocation?: string;
+  whenceDate: string;
+  route?: string;
+  vehicleNo?: string;
+  checkPost?: string;
+  timeAllowed?: string;
+  formPassNo: string;
+  formPassDate: string;
+  produceDescription?: string;
+  permitCreatedDate: string;
+  updatedAt?: string;
+}
+
 export interface SubInvoiceMeta {
   invoiceNo?: string;
   gstNumber?: string;
@@ -133,6 +152,7 @@ export interface SubInvoiceMeta {
   motorVehicleNo?: string;
   containerNo?: string;
   isImported?: boolean;
+  transportPermitLetter?: TransportPermitLetterData;
 }
 
 export interface MeasurementSheetSubSplit {
@@ -202,6 +222,7 @@ export interface MeasurementSheet {
   attachedFiles?: MeasurementSheetAttachment[];
   pageOrder?: string[];
   isImported?: boolean;
+  transportPermitLetter?: TransportPermitLetterData;
   subInvoiceSplit?: MeasurementSheetSubSplit;
   createdByName?: string;
   invoiceStartedAt?: string;

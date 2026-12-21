@@ -12,6 +12,8 @@ import { LOGO_ICON_BASE64 } from './logoBase64';
 import { PAYMENT_QR_BASE64 } from './paymentQrBase64';
 import { resolveBusinessSettings, detectImageDataUrlFormat } from './businessSettings';
 import { FOREST_EXEMPTION_PAGES } from './forestExemptionPagesBase64';
+import { appendTransportPermitLetterPage } from './transportPermitPdf';
+import type { TransportPermitLetterData } from '../types';
 import { numberToIndianCurrencyWords, formatIndianCurrency } from './indianNumberWords';
 import { sortTimberEntries, calculateRFT, calculateSheetAmount, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit, resolveSheetWidth, formatValue, getCutLogItemDescription, getCutLogItemSectionHeading, getInvoiceItemWidth, hasWidthGroupTransition, normalizeTeakGrade } from './calculator';
 import {
@@ -114,12 +116,13 @@ export interface ProformaInvoiceExportData {
   attachedFiles?: MeasurementSheetAttachment[];
   pageOrder?: string[];
   isImported?: boolean;
+  transportPermitLetter?: TransportPermitLetterData;
 }
 
 export interface MeasurementSheetPdfPageMeta {
   pageNumber: number;
   unitKey: string;
-  kind: 'core' | 'forest' | 'attachment';
+  kind: 'core' | 'forest' | 'letter' | 'attachment';
   label: string;
   attachmentId?: string;
   sourceType?: 'image' | 'pdf';
@@ -134,9 +137,13 @@ export interface MeasurementSheetDocResult {
 export function resolveMeasurementSheetPageOrder(
   savedOrder: string[] | undefined,
   forestCount: number,
-  attachments: MeasurementSheetAttachment[]
+  attachments: MeasurementSheetAttachment[],
+  hasPermitLetter = false
 ): string[] {
   const canonical: string[] = ['core'];
+  if (hasPermitLetter) {
+    canonical.push('letter');
+  }
   for (let i = 0; i < forestCount; i++) {
     canonical.push(`forest:${i}`);
   }
@@ -2089,10 +2096,17 @@ export function createProformaInvoiceDoc(
 
     const coreCount = doc.getNumberOfPages();
     const userAttachments = invoiceData?.attachedFiles ?? sheet.attachedFiles ?? [];
+    const activePermitLetter = sheet.transportPermitLetter?.attached
+      ? sheet.transportPermitLetter
+      : invoiceData?.transportPermitLetter?.attached
+        ? invoiceData.transportPermitLetter
+        : undefined;
+    const hasPermitLetter = Boolean(activePermitLetter?.attached);
     const effectiveOrder = resolveMeasurementSheetPageOrder(
       sheet.pageOrder ?? invoiceData?.pageOrder,
       isImportedSheet ? FOREST_EXEMPTION_PAGES.length : 0,
-      userAttachments
+      userAttachments,
+      hasPermitLetter
     );
 
     const attachmentMap = new Map<string, MeasurementSheetAttachment>();
@@ -2107,6 +2121,11 @@ export function createProformaInvoiceDoc(
     const afterCoreTokens = effectiveOrder.slice(corePos + 1);
 
     const renderTokenImage = (token: string): boolean => {
+      if (token === 'letter') {
+        if (!activePermitLetter?.attached) return false;
+        appendTransportPermitLetterPage(doc, sheet, biz, invoiceData, activePermitLetter);
+        return true;
+      }
       if (token.startsWith('forest:')) {
         const idx = parseInt(token.slice(7), 10);
         const scanPage = FOREST_EXEMPTION_PAGES[idx];
@@ -2124,6 +2143,14 @@ export function createProformaInvoiceDoc(
     };
 
     const metaForToken = (token: string, pageNumber: number): MeasurementSheetPdfPageMeta => {
+      if (token === 'letter') {
+        return {
+          pageNumber,
+          unitKey: 'letter',
+          kind: 'letter',
+          label: 'Transport Permit Letter (Form 29)'
+        };
+      }
       if (token.startsWith('forest:')) {
         const idx = parseInt(token.slice(7), 10);
         return {

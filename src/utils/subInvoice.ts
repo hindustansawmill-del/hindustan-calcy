@@ -149,6 +149,7 @@ export function buildSubMeasurementSheet(
     slotMeta?.isImported !== undefined
       ? Boolean(slotMeta.isImported)
       : Boolean(baseSheet.isImported);
+  const resolvedPermitLetter = slotMeta?.transportPermitLetter ?? baseSheet.transportPermitLetter;
 
   if (isRound) {
     const allLogs = baseSheet.roundLogItems || [];
@@ -178,6 +179,7 @@ export function buildSubMeasurementSheet(
       motorVehicleNo: resolvedVehicleNo,
       containerNo: resolvedContainerNo,
       isImported: resolvedImported,
+      transportPermitLetter: resolvedPermitLetter,
       items: [],
       roundLogItems: subsetLogs,
       totalEntries: subsetLogs.length,
@@ -192,6 +194,7 @@ export function buildSubMeasurementSheet(
         boeDate: resolvedBoeDate,
         motorVehicleNo: resolvedVehicleNo,
         containerNo: resolvedContainerNo,
+        transportPermitLetter: resolvedPermitLetter,
         roundLogItems: subsetLogs,
         items: undefined
       }
@@ -221,6 +224,7 @@ export function buildSubMeasurementSheet(
     motorVehicleNo: resolvedVehicleNo,
     containerNo: resolvedContainerNo,
     isImported: resolvedImported,
+    transportPermitLetter: resolvedPermitLetter,
     items: subsetItems,
     roundLogItems: undefined,
     totalEntries: cutTotals.totalEntries,
@@ -235,6 +239,7 @@ export function buildSubMeasurementSheet(
       boeDate: resolvedBoeDate,
       motorVehicleNo: resolvedVehicleNo,
       containerNo: resolvedContainerNo,
+      transportPermitLetter: resolvedPermitLetter,
       items: undefined,
       roundLogItems: undefined
     }

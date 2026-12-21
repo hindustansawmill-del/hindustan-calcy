@@ -83,7 +83,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [initialFilters] = useState(() => loadHistoryFilterDraft());
   const [sheets, setSheets] = useState<MeasurementSheet[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState(() => initialFilters?.searchQuery || '');
+  const [searchQuery, setSearchQuery] = useState('');
   const [filterOption, setFilterOption] = useState<'all' | 'confirmed' | 'unconfirmed' | 'today' | 'week' | 'month'>(
     () => initialFilters?.filterOption || 'all'
   );
@@ -96,8 +96,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   );
 
   useEffect(() => {
-    saveHistoryFilterDraft({ searchQuery, filterOption, sortBy, visibleLimit, sheetLogType });
-  }, [searchQuery, filterOption, sortBy, visibleLimit, sheetLogType]);
+    saveHistoryFilterDraft({ searchQuery: '', filterOption, sortBy, visibleLimit, sheetLogType });
+  }, [filterOption, sortBy, visibleLimit, sheetLogType]);
 
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
   const [sheetToUnconfirm, setSheetToUnconfirm] = useState<MeasurementSheet | null>(null);
@@ -686,8 +686,31 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 setSearchQuery(e.target.value);
                 setVisibleLimit(30);
               }}
-              style={{ paddingLeft: '2.25rem', width: '100%' }}
+              style={{ paddingLeft: '2.25rem', paddingRight: searchQuery ? '2rem' : undefined, width: '100%' }}
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                title="Clear search"
+                style={{
+                  position: 'absolute',
+                  right: '8px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  border: 'none',
+                  background: 'transparent',
+                  padding: '2px',
+                  cursor: 'pointer',
+                  color: 'var(--text-subtle)',
+                  display: 'inline-flex',
+                  alignItems: 'center'
+                }}
+              >
+                <X size={15} />
+              </button>
+            )}
           </div>
 
           <div className="history-selects-row">
