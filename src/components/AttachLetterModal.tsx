@@ -9,6 +9,7 @@ import {
   DEFAULT_PERMIT_TIME_ALLOWED,
   extractDestinationFromBillToAddress,
   formatPermitDate,
+  formatPermitTime,
   resolveSheetBillToText,
   resolveSheetProduceAndVolume,
   resolveSheetShipToText,
@@ -83,6 +84,11 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
   const [permitCreatedDate, setPermitCreatedDate] = useState(
     () => saved?.permitCreatedDate || formatPermitDate(new Date())
   );
+  const [permitCreatedTime, setPermitCreatedTime] = useState(
+    () =>
+      saved?.permitCreatedTime ||
+      (saved?.updatedAt ? formatPermitTime(saved.updatedAt) : formatPermitTime(new Date()))
+  );
 
   const isAlreadyAttached = Boolean(saved?.attached);
 
@@ -112,6 +118,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
       formPassDate: cleanDate,
       produceDescription: optDiff(produceDescription, baselineAuto.produceDescription),
       permitCreatedDate: permitCreatedDate.trim() || formatPermitDate(new Date()),
+      permitCreatedTime: permitCreatedTime.trim() || formatPermitTime(new Date()),
       station: optDiff(station, baselineAuto.station),
       updatedAt: new Date().toISOString()
     };
@@ -422,6 +429,18 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
                   type="text"
                   value={permitCreatedDate}
                   onChange={(e) => setPermitCreatedDate(e.target.value)}
+                  style={{ width: '100%', fontSize: '0.82rem' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                  Permit Attached Time
+                </label>
+                <input
+                  type="text"
+                  value={permitCreatedTime}
+                  onChange={(e) => setPermitCreatedTime(e.target.value)}
                   style={{ width: '100%', fontSize: '0.82rem' }}
                 />
               </div>

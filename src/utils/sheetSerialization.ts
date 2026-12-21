@@ -143,6 +143,7 @@ export function sanitizeTransportPermitLetter(
     formPassDate: str(rec.formPassDate),
     produceDescription: optStr(rec.produceDescription),
     permitCreatedDate: str(rec.permitCreatedDate),
+    permitCreatedTime: optStr(rec.permitCreatedTime),
     station: optStr(rec.station),
     updatedAt: optStr(rec.updatedAt)
   };

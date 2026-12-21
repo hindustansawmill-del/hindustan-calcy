@@ -4,6 +4,7 @@ import { HSM_TIMBER_MARK_STAMP_BASE64 } from './hsmStampBase64';
 import {
   DEFAULT_PERMIT_STATION,
   formatPermitDate,
+  formatPermitTime,
   resolveTransportPermitSummary,
   type PermitExportLike
 } from './transportPermitLetter';
@@ -253,8 +254,8 @@ export function appendTransportPermitLetterPage(
   // Table Section
   const tableTopY = curY + 2.0;
   const headerH = 18.0;
-  const minBodyH = 40;
-  const bodyBottomY = Math.min(263, Math.max(tableTopY + headerH + minBodyH, 255));
+  const minBodyH = 38;
+  const bodyBottomY = Math.min(258, Math.max(tableTopY + headerH + minBodyH, 250));
   const bodyTopY = tableTopY + headerH;
 
   // Column x coordinates (leftX=14 to rightX=196 -> 182mm total)
@@ -321,34 +322,60 @@ export function appendTransportPermitLetterPage(
   doc.setFontSize(11.4);
   doc.text(summary.volumeCbmText, (col3End + col4End) / 2, bodyCenterY, { align: 'center' });
 
-  // Footer Section (Date created, Station default Mysore, Authorized Signature)
-  const footerY = bodyBottomY + 8.5;
+  // Footer Section (Date + Time, Station default Mysore, Company Signatory block)
+  const footerY = bodyBottomY + 8.0;
   doc.setFont('times', 'normal');
-  doc.setFontSize(11.2);
+  doc.setFontSize(11.0);
   doc.text('Date', leftX, footerY);
   doc.setLineWidth(0.26);
-  doc.line(31, footerY + 1.0, 82, footerY + 1.0);
+  doc.line(25.5, footerY + 1.0, 52.5, footerY + 1.0);
 
   const createdDateStr = (letterData.permitCreatedDate || formatPermitDate(new Date())).trim();
   doc.setFont('times', 'bold');
-  doc.setFontSize(11.0);
-  doc.text(createdDateStr, 33, footerY);
+  doc.setFontSize(10.6);
+  doc.text(createdDateStr, 27, footerY);
 
-  const stationY = footerY + 7.6;
   doc.setFont('times', 'normal');
-  doc.setFontSize(11.2);
+  doc.setFontSize(11.0);
+  doc.text('Time:', 55.5, footerY);
+  doc.setLineWidth(0.26);
+  doc.line(66.5, footerY + 1.0, 92.5, footerY + 1.0);
+
+  const createdTimeStr = (
+    letterData.permitCreatedTime ||
+    (letterData.updatedAt ? formatPermitTime(letterData.updatedAt) : '') ||
+    formatPermitTime(new Date())
+  ).trim();
+  doc.setFont('times', 'bold');
+  doc.setFontSize(10.6);
+  doc.text(createdTimeStr, 68, footerY);
+
+  const stationY = footerY + 9.0;
+  doc.setFont('times', 'normal');
+  doc.setFontSize(11.0);
   doc.text('Station', leftX, stationY);
   doc.setLineWidth(0.26);
-  doc.line(31, stationY + 1.0, 82, stationY + 1.0);
+  doc.line(29, stationY + 1.0, 78, stationY + 1.0);
 
   const stationStr = (summary.station || DEFAULT_PERMIT_STATION).trim();
   if (stationStr) {
     doc.setFont('times', 'bold');
-    doc.setFontSize(11.0);
-    doc.text(stationStr, 33, stationY);
+    doc.setFontSize(10.8);
+    doc.text(stationStr, 31, stationY);
   }
 
-  doc.setFont('times', 'italic');
-  doc.setFontSize(11.2);
-  doc.text('Authorized Signature by Hindustan', rightX, stationY, { align: 'right' });
+  // Right-aligned Signatory Block
+  doc.setFont('times', 'bold');
+  let forCompanySize = 10.2;
+  const forCompanyText = `For ${companyName}`;
+  doc.setFontSize(forCompanySize);
+  while (doc.getTextWidth(forCompanyText) > 96 && forCompanySize > 8.0) {
+    forCompanySize -= 0.3;
+    doc.setFontSize(forCompanySize);
+  }
+  doc.text(forCompanyText, rightX, footerY, { align: 'right' });
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(10.8);
+  doc.text('Authorized Signatory', rightX, footerY + 14.0, { align: 'right' });
 }

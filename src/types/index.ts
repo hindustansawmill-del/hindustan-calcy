@@ -141,6 +141,7 @@ export interface TransportPermitLetterData {
   formPassDate: string;
   produceDescription?: string;
   permitCreatedDate: string;
+  permitCreatedTime?: string;
   station?: string;
   updatedAt?: string;
 }

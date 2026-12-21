@@ -48,7 +48,18 @@ export interface ResolvedPermitSummary {
   quantityText: string;
   volumeCbmText: string;
   permitCreatedDate: string;
+  permitCreatedTime: string;
   station: string;
+}
+
+export function formatPermitTime(dateInput?: Date | string): string {
+  const d = dateInput ? new Date(dateInput) : new Date();
+  const valid = !isNaN(d.getTime()) ? d : new Date();
+  let hours = valid.getHours();
+  const minutes = String(valid.getMinutes()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12 || 12;
+  return `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
 }
 
 export function formatPermitDate(dateInput?: Date | string): string {
@@ -368,6 +379,11 @@ export function resolveTransportPermitSummary(
     quantityText: produce.quantityText,
     volumeCbmText: produce.volumeCbmText,
     permitCreatedDate: firstNonEmpty(savedLetter?.permitCreatedDate, formatPermitDate(new Date())),
+    permitCreatedTime: firstNonEmpty(
+      savedLetter?.permitCreatedTime,
+      savedLetter?.updatedAt ? formatPermitTime(savedLetter.updatedAt) : '',
+      formatPermitTime(new Date())
+    ),
     station: firstNonEmpty(savedLetter?.station, DEFAULT_PERMIT_STATION)
   };
 }
@@ -395,6 +411,7 @@ export function buildInitialPermitLetterDraft(
     formPassDate: existing?.formPassDate || '',
     produceDescription: resolved.kindOfTimber,
     permitCreatedDate: existing?.permitCreatedDate || formatPermitDate(new Date()),
+    permitCreatedTime: existing?.permitCreatedTime || resolved.permitCreatedTime,
     station: resolved.station,
     updatedAt: existing?.updatedAt
   };
