@@ -159,6 +159,9 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
       return;
     }
     focusTimeoutRef.current = setTimeout(() => {
+      if (calcyRef.current && document.activeElement && calcyRef.current.contains(document.activeElement)) {
+        return;
+      }
       setIsCalcyFocused(false);
     }, 180);
   };

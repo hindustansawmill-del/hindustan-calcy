@@ -46,7 +46,8 @@ export function useKeyboardViewportOffsetVar(): void {
     const applyOffset = () => {
       rafId = 0;
       const diff = window.innerHeight - vv.height;
-      const next = diff > 80 ? Math.round(diff) : 0;
+      const offsetBottom = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
+      const next = diff > 80 ? offsetBottom : 0;
       if (lastOffset !== -1 && Math.abs(next - lastOffset) < 4) {
         return;
       }

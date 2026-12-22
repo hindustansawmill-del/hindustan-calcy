@@ -130,9 +130,13 @@ export function isValidCalcStep(step: unknown): step is CalcStepValue {
 export function loadCalcSession(): CalculatorSessionState | null {
   const parsed = readStorageJson<CalculatorSessionState>(CALC_SESSION_KEY);
   if (!parsed || typeof parsed !== 'object' || !parsed.sheetId) return null;
+  const restoredStep = isValidCalcStep(parsed.currentStep) ? parsed.currentStep : 1;
+  // Normalize legacy Order Type (1) / Bill To (3) / Log Type (5) steps into unified Step 1
+  const normalizedStep: CalcStepValue =
+    restoredStep === 3 || restoredStep === 5 ? 1 : restoredStep;
   return {
     ...parsed,
-    currentStep: isValidCalcStep(parsed.currentStep) ? parsed.currentStep : 1,
+    currentStep: normalizedStep,
     roundLogStage:
       parsed.roundLogStage === 'sorting' || parsed.roundLogStage === 'pricing'
         ? parsed.roundLogStage

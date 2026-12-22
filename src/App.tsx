@@ -229,6 +229,7 @@ const MainApp: React.FC<{
               defaultLogType={defaultLogType}
               defaultSheetMode={defaultSheetMode}
               initialStep={initialCalcStep}
+              onBack={() => setCurrentView('dashboard')}
               onSaved={(savedSheet) => {
                 setActiveSheet(savedSheet);
               }}

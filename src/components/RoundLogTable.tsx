@@ -133,6 +133,9 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
       return;
     }
     focusTimeoutRef.current = setTimeout(() => {
+      if (calcyRef.current && document.activeElement && calcyRef.current.contains(document.activeElement)) {
+        return;
+      }
       setIsCalcyFocused(false);
     }, 180);
   };
