@@ -2556,7 +2556,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </div>
               </div>
 
-              {/* 6. Timber Log Type Toggle Row: Sawn Sizes vs Round Logs */}
+              {/* 6. Date Input */}
+              <div className="calc-icon-field">
+                <span className="calc-icon-field-icon">
+                  <Calendar size={18} strokeWidth={2.2} />
+                </span>
+                <input
+                  type="date"
+                  value={measurementDate}
+                  onChange={(e) => setMeasurementDate(e.target.value)}
+                  aria-label="Date"
+                />
+              </div>
+
+              {/* 7. Timber Log Type Toggle Row: Sawn Sizes vs Round Logs */}
               <div className="calc-toggle-pair">
                 <button
                   type="button"
@@ -2607,19 +2620,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </button>
                 </div>
               )}
-
-              {/* 7. Date Input */}
-              <div className="calc-icon-field">
-                <span className="calc-icon-field-icon">
-                  <Calendar size={18} strokeWidth={2.2} />
-                </span>
-                <input
-                  type="date"
-                  value={measurementDate}
-                  onChange={(e) => setMeasurementDate(e.target.value)}
-                  aria-label="Date"
-                />
-              </div>
 
               {/* Optional Collapsible Ref Number Details (toggled by BILL TO pill) */}
               {isExtraBillToOpen && (
@@ -3426,15 +3426,16 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     )}
                   </div>
 
-                  {/* PDF & New Sheet Buttons */}
+                  {/* Share & New Sheet Buttons */}
                   <div className="calc-toggle-pair">
                     <button
                       type="button"
                       className="calc-toggle-btn"
-                      onClick={handleExportPdf}
+                      disabled={isSharingPdf}
+                      onClick={handleSharePdf}
                     >
-                      <FileDown size={17} />
-                      <span>PDF</span>
+                      <Share2 size={17} />
+                      <span>{isSharingPdf ? 'Sharing...' : 'Share'}</span>
                     </button>
                     <button
                       type="button"
