@@ -18,12 +18,14 @@ import {
   ShieldCheck,
   X,
   RefreshCw,
-  Trash2
+  Trash2,
+  IndianRupee
 } from 'lucide-react';
 import type { BusinessSettings, MeasurementSheet } from '../types';
 import { dbService } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import {
   extractWhatsAppDigits,
   formatCompact,
@@ -150,6 +152,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const [shareNotice, setShareNotice] = useState<string | null>(null);
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [paymentSheet, setPaymentSheet] = useState<MeasurementSheet | null>(null);
 
   const loadSheets = useCallback(
     async (silent = false) => {
@@ -1017,6 +1020,29 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
                         </button>
                       )}
 
+                      {!isMeasurement && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          title="Record payment received"
+                          style={{
+                            padding: '0.32rem 0.65rem',
+                            fontSize: '0.74rem',
+                            backgroundColor: '#f5f0e7',
+                            color: '#231710',
+                            border: '1px solid #d7c7b2',
+                            borderRadius: '9px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                            fontWeight: 700
+                          }}
+                          onClick={() => setPaymentSheet(sheet)}
+                        >
+                          <IndianRupee size={12} /> Pay
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -1087,6 +1113,17 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
           isDestructive={true}
           onConfirm={() => void handleConfirmDelete()}
           onCancel={() => setSheetToDelete(null)}
+        />
+
+        <RecordPaymentModal
+          sheet={paymentSheet}
+          userId={user?.id || 'guest'}
+          userRole={user?.role}
+          onClose={() => setPaymentSheet(null)}
+          onSaved={(savedSheet) => {
+            setSheets((prev) => prev.map((s) => (s.id === savedSheet.id ? savedSheet : s)));
+            onSheetUpdated?.(savedSheet);
+          }}
         />
       </div>
     );

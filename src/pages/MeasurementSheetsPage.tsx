@@ -20,8 +20,10 @@ import {
   CircleDot,
   ShieldCheck,
   Layers,
-  ExternalLink
+  ExternalLink,
+  IndianRupee
 } from 'lucide-react';
+import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import type {
   BusinessSettings,
   MeasurementSheet,
@@ -134,6 +136,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   });
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [paymentSheet, setPaymentSheet] = useState<MeasurementSheet | null>(null);
 
   // Attachment upload state
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1373,6 +1376,27 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
                                 Sub Invoice
                               </button>
+                              {sheet.sheetMode !== 'measurement' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
+                                  disabled={busy}
+                                  onClick={() => setPaymentSheet(sheet)}
+                                  title="Record payment received"
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.28rem',
+                                    fontWeight: 700,
+                                    color: '#231710',
+                                    backgroundColor: '#f5f0e7',
+                                    borderColor: '#d7c7b2'
+                                  }}
+                                >
+                                  <IndianRupee size={13} />
+                                  Pay
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="btn btn-primary btn-sm"
@@ -1650,7 +1674,28 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         </span>
                       </div>
 
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {sheet.sheetMode !== 'measurement' && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            disabled={busy}
+                            onClick={() => setPaymentSheet(sheet)}
+                            title="Record payment received"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              fontWeight: 700,
+                              color: '#231710',
+                              backgroundColor: '#f5f0e7',
+                              borderColor: '#d7c7b2'
+                            }}
+                          >
+                            <IndianRupee size={13} />
+                            Pay
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
@@ -2408,6 +2453,16 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           if (!savingLetter) setLetterModalTarget(null);
         }}
         onSave={handleSavePermitLetter}
+      />
+
+      <RecordPaymentModal
+        sheet={paymentSheet}
+        userId={user?.id || 'guest'}
+        userRole={user?.role}
+        onClose={() => setPaymentSheet(null)}
+        onSaved={(savedSheet) => {
+          setSheets((prev) => prev.map((s) => (s.id === savedSheet.id ? savedSheet : s)));
+        }}
       />
     </div>
   );

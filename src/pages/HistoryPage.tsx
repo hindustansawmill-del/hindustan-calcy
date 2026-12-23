@@ -23,7 +23,8 @@ import {
   CircleDot,
   Scissors,
   Eye,
-  Printer
+  Printer,
+  IndianRupee
 } from 'lucide-react';
 import type { MeasurementSheet, BusinessSettings } from '../types';
 import { dbService } from '../services/db';
@@ -32,6 +33,7 @@ import { getRoundLogSheetVolume, isRoundLogSheet } from '../utils/roundLogCalcul
 import { formatIndianCurrency } from '../utils/indianNumberWords';
 import { useAuth } from '../contexts/AuthContext';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import { PAYMENT_QR_BASE64 } from '../utils/paymentQrBase64';
 import { useIsMobile } from '../utils/mobileViewport';
 import { loadHistoryFilterDraft, saveHistoryFilterDraft } from '../utils/sessionDraft';
@@ -118,6 +120,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
 
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
   const [sheetToUnconfirm, setSheetToUnconfirm] = useState<MeasurementSheet | null>(null);
+  const [paymentSheet, setPaymentSheet] = useState<MeasurementSheet | null>(null);
   const [editingSheet, setEditingSheet] = useState<{ id: string; name: string } | null>(null);
   const [proformaSheet, setProformaSheet] = useState<MeasurementSheet | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
@@ -1294,29 +1297,54 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                             Print
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
-                            style={{
-                              height: '32px',
-                              padding: '0 0.65rem',
-                              fontSize: '0.78rem',
-                              fontWeight: 800,
-                              borderRadius: '6px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              color: sheet.isConfirmed ? '#ffffff' : '#462f20',
-                              backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
-                              border: sheet.isConfirmed ? '1px solid #15803d' : '1px solid #dfd5c7',
-                              whiteSpace: 'nowrap'
-                            }}
-                            onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
-                          >
-                            {sheet.isConfirmed ? <CheckSquare size={14} /> : <Square size={14} />}
-                            {sheet.isConfirmed ? 'Confirmed' : 'Confirm'}
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              title="Record payment received"
+                              style={{
+                                height: '32px',
+                                padding: '0 0.55rem',
+                                fontSize: '0.78rem',
+                                fontWeight: 800,
+                                borderRadius: '6px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                                color: '#231710',
+                                backgroundColor: '#f5f0e7',
+                                border: '1px solid #d7c7b2',
+                                whiteSpace: 'nowrap'
+                              }}
+                              onClick={() => setPaymentSheet(sheet)}
+                            >
+                              <IndianRupee size={13} />
+                              Pay
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
+                              style={{
+                                height: '32px',
+                                padding: '0 0.65rem',
+                                fontSize: '0.78rem',
+                                fontWeight: 800,
+                                borderRadius: '6px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                color: sheet.isConfirmed ? '#ffffff' : '#462f20',
+                                backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
+                                border: sheet.isConfirmed ? '1px solid #15803d' : '1px solid #dfd5c7',
+                                whiteSpace: 'nowrap'
+                              }}
+                              onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
+                            >
+                              {sheet.isConfirmed ? <CheckSquare size={14} /> : <Square size={14} />}
+                              {sheet.isConfirmed ? 'Confirmed' : 'Confirm'}
+                            </button>
+                          </>
                         )}
 
                         <button
@@ -1640,24 +1668,44 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                       <span>Print Sheet</span>
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
-                      style={{
-                        ...uniformCardBtnStyle,
-                        width: 'auto',
-                        flex: 1,
-                        color: sheet.isConfirmed ? '#ffffff' : '#332217',
-                        backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
-                        border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #dfd5c7',
-                        boxShadow: sheet.isConfirmed ? '0 2px 6px rgba(22, 163, 74, 0.25)' : 'none'
-                      }}
-                      onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
-                    >
-                      {sheet.isConfirmed ? <CheckSquare size={13} /> : <Square size={13} />}
-                      <span>{sheet.isConfirmed ? 'Confirmed' : 'Confirm'}</span>
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        title="Record payment received"
+                        style={{
+                          ...uniformCardBtnStyle,
+                          width: 'auto',
+                          padding: '0 0.65rem',
+                          color: '#231710',
+                          backgroundColor: '#f5f0e7',
+                          border: '1.5px solid #d7c7b2',
+                          flexShrink: 0
+                        }}
+                        onClick={() => setPaymentSheet(sheet)}
+                      >
+                        <IndianRupee size={13} />
+                        <span>Pay</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
+                        style={{
+                          ...uniformCardBtnStyle,
+                          width: 'auto',
+                          flex: 1,
+                          color: sheet.isConfirmed ? '#ffffff' : '#332217',
+                          backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
+                          border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #dfd5c7',
+                          boxShadow: sheet.isConfirmed ? '0 2px 6px rgba(22, 163, 74, 0.25)' : 'none'
+                        }}
+                        onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
+                      >
+                        {sheet.isConfirmed ? <CheckSquare size={13} /> : <Square size={13} />}
+                        <span>{sheet.isConfirmed ? 'Confirmed' : 'Confirm'}</span>
+                      </button>
+                    </>
                   )}
 
                   <button
@@ -1707,6 +1755,17 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         isDestructive={true}
         onConfirm={confirmDelete}
         onCancel={() => setSheetToDelete(null)}
+      />
+
+      {/* Record Payment Modal */}
+      <RecordPaymentModal
+        sheet={paymentSheet}
+        userId={user?.id || 'guest'}
+        userRole={user?.role}
+        onClose={() => setPaymentSheet(null)}
+        onSaved={(savedSheet) => {
+          setSheets((prev) => prev.map((s) => (s.id === savedSheet.id ? savedSheet : s)));
+        }}
       />
 
       {/* Manual Unconfirm Protection Modal */}
