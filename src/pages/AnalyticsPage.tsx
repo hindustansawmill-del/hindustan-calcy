@@ -35,6 +35,11 @@ import {
   type ProductCategoryKey,
   type UnconfirmedProductSummary
 } from '../utils/analytics';
+import {
+  buildDailyClosingReport,
+  downloadDailyClosingReportPdf,
+  getTodayLocalDateKey
+} from '../utils/dailyClosingReport';
 
 interface AnalyticsPageProps {
   onOpenSheet: (sheet: MeasurementSheet) => void;
@@ -99,6 +104,23 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   // Payment Modal State
   const [paymentModalOrder, setPaymentModalOrder] = useState<ConfirmedOrderRecord | null>(null);
   const [openingSheetId, setOpeningSheetId] = useState<string | null>(null);
+  // Daily Closing Report State (PDF only — no WhatsApp)
+  const [closingDate, setClosingDate] = useState<string>(() => getTodayLocalDateKey());
+  const [exportingClosingPdf, setExportingClosingPdf] = useState(false);
+
+  const closingReport = useMemo(
+    () => buildDailyClosingReport(sheets, closingDate),
+    [sheets, closingDate]
+  );
+
+  const handleDownloadClosingPdf = () => {
+    setExportingClosingPdf(true);
+    try {
+      downloadDailyClosingReportPdf(closingReport, businessSettings);
+    } finally {
+      setExportingClosingPdf(false);
+    }
+  };
 
   const loadSheets = useCallback(async (isManualRefresh = false) => {
     if (isManualRefresh) setRefreshing(true);
@@ -432,6 +454,102 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         </div>
       ) : (
         <>
+          {/* Daily Closing Report Card (PDF Download Only) */}
+          <div
+            className="card"
+            style={{
+              padding: '0.9rem 1.05rem',
+              borderRadius: '16px',
+              background: 'linear-gradient(135deg, #fffdf9 0%, #f5f0e7 100%)',
+              border: '1px solid #dfd5c7',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.7rem'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.55rem' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, color: '#231710' }}>
+                  Daily Closing Report
+                </h3>
+                <div style={{ fontSize: '0.74rem', color: '#6b5b4c' }}>
+                  {closingReport.confirmedCount} confirmed &bull; {closingReport.pendingCount} pending on {closingDate}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={closingDate}
+                  onChange={(e) => setClosingDate(e.target.value || getTodayLocalDateKey())}
+                  aria-label="Daily closing report date"
+                  style={{ height: '34px', fontSize: '0.8rem', padding: '0 0.55rem', width: 'auto', minWidth: '142px' }}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={exportingClosingPdf}
+                  onClick={handleDownloadClosingPdf}
+                  style={{ height: '34px', gap: '0.35rem', fontWeight: 800 }}
+                >
+                  <Download size={14} />
+                  {exportingClosingPdf ? 'Generating...' : 'Download PDF'}
+                </button>
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(6, minmax(0, 1fr))',
+                gap: '0.45rem'
+              }}
+            >
+              {[
+                { label: 'Sales Billed', value: `₹${formatIndianCurrency(closingReport.salesBilled)}`, color: '#231710' },
+                { label: 'Cash', value: `₹${formatIndianCurrency(closingReport.cashTotal)}`, color: '#047857' },
+                { label: 'UPI', value: `₹${formatIndianCurrency(closingReport.upiTotal)}`, color: '#2563eb' },
+                { label: 'Bank', value: `₹${formatIndianCurrency(closingReport.bankTotal)}`, color: '#6d28d9' },
+                { label: 'Balance Due', value: `₹${formatIndianCurrency(closingReport.totalDue)}`, color: '#b91c1c' },
+                {
+                  label: 'Volume',
+                  value: `${formatValue(closingReport.sawnCft, 2)} CFT`,
+                  sub: closingReport.roundCft > 0 || closingReport.roundCbm > 0
+                    ? `RL: ${formatValue(closingReport.roundCft, 2)} CFT${closingReport.roundCbm > 0 ? ` / ${formatValue(closingReport.roundCbm, 2)} CBM` : ''}`
+                    : undefined,
+                  color: '#462f20'
+                }
+              ].map((stat) => (
+                <div
+                  key={stat.label}
+                  style={{
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #e8dfd3',
+                    borderRadius: '10px',
+                    padding: '0.48rem 0.62rem'
+                  }}
+                >
+                  <div style={{ fontSize: '0.64rem', fontWeight: 700, color: '#8a7969', textTransform: 'uppercase' }}>
+                    {stat.label}
+                  </div>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 900, color: stat.color, marginTop: '0.1rem', fontFamily: 'var(--font-mono)' }}>
+                    {stat.value}
+                  </div>
+                  {stat.sub && (
+                    <div style={{ fontSize: '0.64rem', color: '#7a6857', marginTop: '0.06rem' }}>{stat.sub}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {closingReport.unspecifiedTotal > 0.01 && (
+              <div style={{ fontSize: '0.72rem', color: '#7a6857', fontWeight: 600 }}>
+                Note: ₹{formatIndianCurrency(closingReport.unspecifiedTotal)} collected on older bills without Cash/UPI/Bank mode specified (included in Total Collected in the PDF).
+              </div>
+            )}
+          </div>
+
           {/* Hero KPI Grid */}
           <div
             style={{
