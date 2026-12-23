@@ -17,11 +17,13 @@ import {
   Clock,
   ShieldCheck,
   X,
-  RefreshCw
+  RefreshCw,
+  Trash2
 } from 'lucide-react';
 import type { BusinessSettings, MeasurementSheet } from '../types';
 import { dbService } from '../services/db';
 import { useAuth } from '../contexts/AuthContext';
+import { ConfirmModal } from '../components/ConfirmModal';
 import {
   extractWhatsAppDigits,
   formatCompact,
@@ -146,6 +148,8 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const [proformaSheet, setProformaSheet] = useState<MeasurementSheet | null>(null);
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [shareNotice, setShareNotice] = useState<string | null>(null);
+  const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const loadSheets = useCallback(
     async (silent = false) => {
@@ -487,6 +491,27 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
     setProformaSheet(res.sheet);
     setSheets((prev) => prev.map((s) => (s.id === res.sheet.id ? res.sheet : s)));
     onSheetUpdated?.(res.sheet);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!sheetToDelete) return;
+    const target = sheetToDelete;
+    setDeletingId(target.id);
+    try {
+      await dbService.deleteSheet(target.id, user?.id || 'guest');
+      setSheets((prev) => prev.filter((s) => s.id !== target.id));
+      if (proformaSheet?.id === target.id) {
+        setProformaSheet(null);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('timberpro_cloud_sheets_updated', { detail: { deletedId: target.id } })
+        );
+      }
+    } finally {
+      setDeletingId(null);
+      setSheetToDelete(null);
+    }
   };
 
   // =========================================================================
@@ -1006,6 +1031,28 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
                           <MessageCircle size={12} /> WhatsApp
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        title="Delete sheet"
+                        disabled={deletingId === sheet.id}
+                        style={{
+                          padding: '0.32rem 0.65rem',
+                          fontSize: '0.74rem',
+                          backgroundColor: '#fef2f2',
+                          color: '#dc2626',
+                          border: '1px solid #fecaca',
+                          borderRadius: '9px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.28rem',
+                          fontWeight: 700
+                        }}
+                        onClick={() => setSheetToDelete(sheet)}
+                      >
+                        <Trash2 size={12} /> {deletingId === sheet.id ? 'Deleting...' : 'Delete'}
+                      </button>
                     </div>
                   </div>
                 );
@@ -1025,6 +1072,16 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
             />
           </Suspense>
         )}
+
+        <ConfirmModal
+          isOpen={Boolean(sheetToDelete)}
+          title="Delete Measurement Sheet?"
+          message={`Are you sure you want to permanently delete "${sheetToDelete?.referenceNumber || sheetToDelete?.sheetName}"? All ${sheetToDelete?.totalEntries || 0} measurement rows and records will be permanently removed.`}
+          confirmLabel="Delete Sheet"
+          isDestructive={true}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setSheetToDelete(null)}
+        />
       </div>
     );
   }
