@@ -16,6 +16,7 @@ function localApiDevPlugin(): Plugin {
         let targetModule: string | null = null;
         if (pathname === '/api/ai') targetModule = '/api/ai.ts';
         else if (pathname === '/api/ai-execute') targetModule = '/api/ai-execute.ts';
+        else if (pathname === '/api/ai-conversations') targetModule = '/api/ai-conversations.ts';
         else if (pathname === '/api/ai-gateway-sync') targetModule = '/api/ai-gateway-sync.ts';
         else if (pathname === '/api/crm' || pathname.startsWith('/api/crm/')) targetModule = '/api/crm.ts';
         if (!targetModule) return next();

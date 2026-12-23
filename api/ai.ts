@@ -7,6 +7,7 @@ import {
   type AnalyticsTimeframe
 } from '../src/utils/analytics.js';
 import { getRoundLogSheetVolume, isRoundLogSheet } from '../src/utils/roundLogCalculator.js';
+import { UUID_REGEX } from '../src/utils/sheetSerialization.js';
 import { buildCrmCustomerList } from './_crm/dto.js';
 import { createCrmSupabaseClient } from './_crm/supabaseClient.js';
 import {
@@ -16,10 +17,12 @@ import {
   fetchSheetDetailForAi,
   formatINR,
   formatQty,
+  isSheetRowSentinelOrInvalid,
   readAiJsonBody,
   round2,
   setAiCorsHeaders,
   validateAndComputePaymentUpdate,
+  verifyStaffPinServerSide,
   type PendingAiAction
 } from './_ai/shared.js';
 
@@ -323,22 +326,37 @@ function summarizeSheetRow(s: MeasurementSheet) {
   return {
     id: s.id,
     ref: s.referenceNumber || s.sheetName,
-    sheetName: s.sheetName,
     date: s.measurementDate,
-    voucherType: s.voucherType || 'sales',
-    sheetMode: s.sheetMode || 'invoice',
-    logType: isRound ? 'round' : 'cut',
-    customerName: s.customerName || 'Walk-in',
-    customerPhone: s.customerPhone || '',
-    createdBy: s.createdByName || '',
-    isConfirmed: Boolean(s.isConfirmed),
-    pieces: s.totalPieces,
-    volume: isRound && rVol ? `${formatQty(rVol.value, 3)} ${rVol.unit}` : `${formatQty(s.totalCft, 3)} CFT`,
-    billTotal: pay.billTotal,
-    paidAmount: pay.paidAmount,
-    dueAmount: pay.dueAmount,
-    paymentStatus: pay.status
+    type: `${s.voucherType || 'sales'}:${s.sheetMode === 'measurement' ? 'meas' : isRound ? 'round' : 'cut'}`,
+    customer: s.customerName || 'Walk-in',
+    ...(s.customerPhone ? { phone: s.customerPhone } : {}),
+    confirmed: Boolean(s.isConfirmed),
+    volume: isRound && rVol ? `${formatQty(rVol.value, 2)} ${rVol.unit}` : `${formatQty(s.totalCft, 2)} CFT`,
+    total: pay.billTotal,
+    due: pay.dueAmount,
+    status: pay.status
   };
+}
+
+function validateKnownTargetSheetId(
+  rawIdOrRef: unknown,
+  knownSheetIds: Set<string>
+): { id?: string; error?: string } {
+  const raw = String(rawIdOrRef || '').trim();
+  if (!raw || !UUID_REGEX.test(raw) || isSheetRowSentinelOrInvalid(raw)) {
+    return {
+      error:
+        'Invalid sheet ID. Call get_sheets or get_sheet_details first and pass the exact UUID returned in the tool result.'
+    };
+  }
+  const normalized = raw.toLowerCase();
+  if (!knownSheetIds.has(normalized)) {
+    return {
+      error:
+        'That sheet UUID was not returned by get_sheets or get_sheet_details in this conversation. Call get_sheets first to verify the sheet before proposing changes.'
+    };
+  }
+  return { id: raw };
 }
 
 async function runToolCall(
@@ -346,7 +364,8 @@ async function runToolCall(
   args: Record<string, any>,
   supabase: SupabaseClient,
   staffName: string,
-  cachedSheetsRef: { current: MeasurementSheet[] | null }
+  cachedSheetsRef: { current: MeasurementSheet[] | null },
+  knownSheetIds: Set<string>
 ): Promise<{ output: Record<string, any>; pendingAction?: PendingAiAction }> {
   const getSheetsCached = async () => {
     if (!cachedSheetsRef.current) {
@@ -404,7 +423,7 @@ async function runToolCall(
     const sheets = await getSheetsCached();
     const q = String(args.query || '').trim().toLowerCase();
     const onlyDue = Boolean(args.onlyWithDue);
-    const limit = Math.min(25, Math.max(1, Number(args.limit) || 12));
+    const limit = Math.min(10, Math.max(1, Number(args.limit) || 8));
     const list = buildCrmCustomerList(sheets).filter((c) => {
       if (onlyDue && c.dueAmount <= 0.01) return false;
       if (!q) return true;
@@ -416,14 +435,14 @@ async function runToolCall(
     });
     return {
       output: {
-        totalMatches: list.length,
+        total: list.length,
         customers: list.slice(0, limit).map((c) => ({
           name: c.customerName,
           phone: c.customerPhone,
           type: c.customerType,
-          gstin: c.gstin,
-          totalOrders: c.totalOrders,
-          confirmedBilled: c.confirmedBilled,
+          ...(c.gstin ? { gstin: c.gstin } : {}),
+          orders: c.totalOrders,
+          billed: c.confirmedBilled,
           paid: c.paidAmount,
           due: c.dueAmount
         }))
@@ -435,7 +454,7 @@ async function runToolCall(
     const sheets = await getSheetsCached();
     const q = String(args.search || '').trim().toLowerCase();
     const staffQ = String(args.staffName || '').trim().toLowerCase();
-    const limit = Math.min(25, Math.max(1, Number(args.limit) || 10));
+    const limit = Math.min(12, Math.max(1, Number(args.limit) || 8));
 
     const matched = sheets.filter((s) => {
       if (args.voucherType && (s.voucherType || 'sales') !== args.voucherType) return false;
@@ -455,10 +474,15 @@ async function runToolCall(
       return true;
     });
 
+    const slice = matched.slice(0, limit);
+    for (const s of slice) {
+      if (UUID_REGEX.test(s.id)) knownSheetIds.add(s.id.toLowerCase());
+    }
+
     return {
       output: {
-        totalMatches: matched.length,
-        sheets: matched.slice(0, limit).map(summarizeSheetRow)
+        total: matched.length,
+        sheets: slice.map(summarizeSheetRow)
       }
     };
   }
@@ -467,37 +491,36 @@ async function runToolCall(
     const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, args.sheetIdOrRef);
     if (error) return { output: { error } };
     if (notFound || !sheet) return { output: { error: `No sheet found matching "${args.sheetIdOrRef}".` } };
+    if (UUID_REGEX.test(sheet.id)) knownSheetIds.add(sheet.id.toLowerCase());
     const pay = resolveSheetPaymentSummary(sheet);
     return {
       output: {
         ...summarizeSheetRow(sheet),
-        address: sheet.customerAddress,
-        gstin: sheet.customerGstin,
-        paymentMode: sheet.paymentMode,
-        paymentMethod: sheet.paymentMethod,
-        paymentSplit: sheet.paymentSplit,
-        paymentNote: sheet.paymentNote,
+        ...(sheet.customerAddress ? { address: sheet.customerAddress } : {}),
+        ...(sheet.customerGstin ? { gstin: sheet.customerGstin } : {}),
+        ...(sheet.paymentMode ? { paymentMode: sheet.paymentMode } : {}),
+        ...(sheet.paymentMethod ? { paymentMethod: sheet.paymentMethod } : {}),
+        ...(sheet.paymentSplit ? { paymentSplit: sheet.paymentSplit } : {}),
         updatedAt: sheet.updatedAt,
         itemsCount: sheet.logType === 'round' ? sheet.roundLogItems?.length || 0 : sheet.items?.length || 0,
         itemsPreview:
           sheet.logType === 'round'
-            ? (sheet.roundLogItems || []).slice(0, 15).map((it) => ({
-                woodType: it.woodType,
-                girth: it.girthFtInStr || `${it.girth}"`,
-                length: it.length,
-                volume: `${formatQty(it.volume, 3)} ${sheet.roundLogOutputUnit || 'CFT'}`,
+            ? (sheet.roundLogItems || []).slice(0, 10).map((it) => ({
+                wood: it.woodType,
+                g: it.girthFtInStr || `${it.girth}"`,
+                l: it.length,
+                vol: `${formatQty(it.volume, 2)} ${sheet.roundLogOutputUnit || 'CFT'}`,
                 slab: it.slabLabel,
-                rate: it.rate,
-                amount: it.amount
+                amt: it.amount
               }))
-            : (sheet.items || []).slice(0, 15).map((it) => ({
-                woodType: it.woodType,
-                size: `${it.lengthFeet}' × ${it.widthInches}" × ${it.thicknessInches}" × ${it.pieces}`,
-                cft: it.cft,
-                rate: it.rate,
-                amount: it.amount
+            : (sheet.items || []).slice(0, 10).map((it) => ({
+                wood: it.woodType,
+                size: `${it.lengthFeet}'x${it.widthInches}"x${it.thicknessInches}"x${it.pieces}`,
+                cft: round2(it.cft),
+                amt: it.amount
               })),
-        paymentSummary: pay
+        paid: pay.paidAmount,
+        billTotal: pay.billTotal
       }
     };
   }
@@ -582,7 +605,9 @@ async function runToolCall(
   }
 
   if (name === 'propose_record_payment') {
-    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, args.sheetIdOrRef);
+    const checked = validateKnownTargetSheetId(args.sheetIdOrRef, knownSheetIds);
+    if (checked.error || !checked.id) return { output: { error: checked.error || 'Invalid sheet ID.' } };
+    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, checked.id);
     if (error) return { output: { error } };
     if (notFound || !sheet) return { output: { error: `No sheet found matching "${args.sheetIdOrRef}".` } };
     if (sheet.sheetMode === 'measurement') {
@@ -622,7 +647,9 @@ async function runToolCall(
   }
 
   if (name === 'propose_confirm_sheet') {
-    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, args.sheetIdOrRef);
+    const checked = validateKnownTargetSheetId(args.sheetIdOrRef, knownSheetIds);
+    if (checked.error || !checked.id) return { output: { error: checked.error || 'Invalid sheet ID.' } };
+    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, checked.id);
     if (error) return { output: { error } };
     if (notFound || !sheet) return { output: { error: `No sheet found matching "${args.sheetIdOrRef}".` } };
     if (sheet.sheetMode === 'measurement') {
@@ -662,7 +689,9 @@ async function runToolCall(
   }
 
   if (name === 'propose_update_customer_on_sheet') {
-    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, args.sheetIdOrRef);
+    const checked = validateKnownTargetSheetId(args.sheetIdOrRef, knownSheetIds);
+    if (checked.error || !checked.id) return { output: { error: checked.error || 'Invalid sheet ID.' } };
+    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, checked.id);
     if (error) return { output: { error } };
     if (notFound || !sheet) return { output: { error: `No sheet found matching "${args.sheetIdOrRef}".` } };
 
@@ -711,7 +740,9 @@ async function runToolCall(
   }
 
   if (name === 'propose_delete_sheet') {
-    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, args.sheetIdOrRef);
+    const checked = validateKnownTargetSheetId(args.sheetIdOrRef, knownSheetIds);
+    if (checked.error || !checked.id) return { output: { error: checked.error || 'Invalid sheet ID.' } };
+    const { sheet, notFound, error } = await fetchSheetDetailForAi(supabase, checked.id);
     if (error) return { output: { error } };
     if (notFound || !sheet) return { output: { error: `No sheet found matching "${args.sheetIdOrRef}".` } };
 
@@ -752,56 +783,124 @@ async function runToolCall(
   return { output: { error: `Unknown tool: ${name}` } };
 }
 
-async function callGeminiWithFallback(
-  messages: any[],
-  apiKey: string
-): Promise<{ data?: any; error?: string; status?: number }> {
-  const primaryModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
-  const candidates = Array.from(
-    new Set([primaryModel, 'gemini-3.8-flash', 'gemini-4-hydrogen'])
-  );
+const BUSY_ERROR_MESSAGE = 'Calcy AI is busy right now, please try again in a few seconds.';
 
-  let lastError = 'Gemini API request failed.';
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+interface LlmUsageTotals {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+}
+
+async function callGeminiWithRetry(
+  messages: any[],
+  apiKey: string,
+  iteration: number
+): Promise<{
+  data?: any;
+  model?: string;
+  usage?: LlmUsageTotals;
+  error?: string;
+  status?: number;
+  retryable?: boolean;
+}> {
+  const primaryModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
+  const optionalFallback = (process.env.GEMINI_FALLBACK_MODEL || '').trim();
+  const candidates = optionalFallback && optionalFallback !== primaryModel
+    ? [primaryModel, optionalFallback]
+    : [primaryModel];
+
+  const backoffDelays = [1000, 2000];
   let lastStatus = 502;
+  let lastError = BUSY_ERROR_MESSAGE;
+  let lastRetryable = false;
 
   for (const model of candidates) {
-    try {
-      const response = await fetch(OPENAI_COMPAT_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
+    const maxAttempts = model === primaryModel ? 1 + backoffDelays.length : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const response = await fetch(OPENAI_COMPAT_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            tools: AI_TOOLS,
+            tool_choice: 'auto',
+            reasoning_effort: 'low',
+            temperature: 0.2
+          })
+        });
+
+        if (response.ok) {
+          const json = await response.json();
+          const u = json?.usage || {};
+          const usage: LlmUsageTotals = {
+            prompt_tokens: Number(u.prompt_tokens) || 0,
+            completion_tokens: Number(u.completion_tokens) || 0,
+            total_tokens: Number(u.total_tokens) || (Number(u.prompt_tokens) || 0) + (Number(u.completion_tokens) || 0)
+          };
+          console.log('[calcy-ai] call_ok', {
+            model,
+            iteration,
+            attempt: attempt + 1,
+            prompt_tokens: usage.prompt_tokens,
+            completion_tokens: usage.completion_tokens,
+            total_tokens: usage.total_tokens
+          });
+          return { data: json, model, usage };
+        }
+
+        lastStatus = response.status;
+        const errText = await response.text().catch(() => '');
+        console.warn('[calcy-ai] call_error', {
           model,
-          messages,
-          tools: AI_TOOLS,
-          tool_choice: 'auto',
-          reasoning_effort: 'low',
-          temperature: 0.2
-        })
-      });
+          iteration,
+          attempt: attempt + 1,
+          status: response.status,
+          detail: errText.slice(0, 180)
+        });
 
-      if (response.ok) {
-        const json = await response.json();
-        return { data: json };
+        if (response.status === 429 || response.status === 503) {
+          lastRetryable = true;
+          lastError = BUSY_ERROR_MESSAGE;
+          if (attempt < backoffDelays.length && model === primaryModel) {
+            await sleep(backoffDelays[attempt]);
+            continue;
+          }
+          break;
+        }
+
+        return {
+          error: `Calcy AI encountered an error (HTTP ${response.status}).`,
+          status: lastStatus,
+          retryable: false
+        };
+      } catch (err: any) {
+        lastStatus = 503;
+        lastRetryable = true;
+        lastError = BUSY_ERROR_MESSAGE;
+        console.warn('[calcy-ai] network_error', {
+          model,
+          iteration,
+          attempt: attempt + 1,
+          error: err?.message || 'network failure'
+        });
+        if (attempt < backoffDelays.length && model === primaryModel) {
+          await sleep(backoffDelays[attempt]);
+          continue;
+        }
       }
-
-      lastStatus = response.status;
-      const errText = await response.text().catch(() => '');
-      lastError = `Model ${model} returned HTTP ${response.status}${errText ? `: ${errText.slice(0, 220)}` : ''}`;
-
-      // Automatically retry next fallback model on HTTP 429 rate-limit
-      if (response.status === 429) {
-        continue;
-      }
-      return { error: lastError, status: lastStatus };
-    } catch (err: any) {
-      lastError = err?.message || `Network error contacting Gemini model ${model}`;
     }
   }
 
-  return { error: lastError, status: lastStatus };
+  return { error: lastError, status: lastStatus === 429 ? 429 : 503, retryable: lastRetryable };
 }
 
 export default async function handler(req: any, res: any) {
@@ -819,7 +918,7 @@ export default async function handler(req: any, res: any) {
   if (!apiKey) {
     return res.status(503).json({
       ok: false,
-      error: 'GEMINI_API_KEY is not configured on the server. Add it in Vercel Project Settings → Environment Variables.'
+      error: 'Calcy AI is not configured on the server yet.'
     });
   }
 
@@ -829,12 +928,11 @@ export default async function handler(req: any, res: any) {
   }
 
   const incomingMessages = Array.isArray(body.messages) ? body.messages : [];
-  const staffName = String(body.staffName || 'Staff').trim().slice(0, 80) || 'Staff';
-
+  // Keep prompt token costs low: send only the most recent 8 messages to Gemini
   const normalizedHistory = incomingMessages
-    .slice(-14)
     .filter((m: any) => (m?.role === 'user' || m?.role === 'assistant') && typeof m?.content === 'string')
-    .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
+    .slice(-8)
+    .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 3500) }));
 
   if (normalizedHistory.length === 0) {
     return res.status(400).json({ ok: false, error: 'Please send at least one message.' });
@@ -846,6 +944,27 @@ export default async function handler(req: any, res: any) {
       ok: false,
       error: sb.error || 'Supabase is not configured on the server.'
     });
+  }
+
+  // Verify active staff PIN server-side (never blindly trust client staffName)
+  const staffAuth = await verifyStaffPinServerSide(sb.client, req, body);
+  if (!staffAuth.ok) {
+    return res.status(staffAuth.status || 401).json({
+      ok: false,
+      error: staffAuth.error || 'Invalid staff PIN session.'
+    });
+  }
+  const staffName = staffAuth.staffName;
+
+  // Seed verified UUIDs from prior tool results in this saved conversation
+  const knownSheetIds = new Set<string>();
+  if (Array.isArray(body.knownSheetIds)) {
+    for (const rawId of body.knownSheetIds.slice(0, 40)) {
+      const clean = String(rawId || '').trim();
+      if (UUID_REGEX.test(clean) && !isSheetRowSentinelOrInvalid(clean)) {
+        knownSheetIds.add(clean.toLowerCase());
+      }
+    }
   }
 
   const todayStr = new Date().toISOString().split('T')[0];
@@ -860,20 +979,30 @@ export default async function handler(req: any, res: any) {
   const toolsUsed = new Set<string>();
   let pendingAction: PendingAiAction | undefined;
   const cachedSheetsRef: { current: MeasurementSheet[] | null } = { current: null };
+  const totalUsage: LlmUsageTotals = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
+  let servedModel = '';
 
   for (let iteration = 0; iteration < 4; iteration++) {
-    const llm = await callGeminiWithFallback(conversation, apiKey);
+    const llm = await callGeminiWithRetry(conversation, apiKey, iteration + 1);
     if (!llm.data) {
-      return res.status(llm.status === 429 ? 429 : 502).json({
+      return res.status(llm.status === 429 ? 429 : llm.status === 503 ? 503 : 502).json({
         ok: false,
-        error: llm.error || 'Failed to get response from Gemini.'
+        retryable: Boolean(llm.retryable),
+        error: llm.error || BUSY_ERROR_MESSAGE
       });
+    }
+
+    servedModel = llm.model || servedModel;
+    if (llm.usage) {
+      totalUsage.prompt_tokens += llm.usage.prompt_tokens;
+      totalUsage.completion_tokens += llm.usage.completion_tokens;
+      totalUsage.total_tokens += llm.usage.total_tokens;
     }
 
     const choice = llm.data?.choices?.[0];
     const msg = choice?.message;
     if (!msg) {
-      return res.status(502).json({ ok: false, error: 'Empty response received from Gemini.' });
+      return res.status(502).json({ ok: false, error: 'Empty response received from Calcy AI.' });
     }
 
     const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
@@ -885,10 +1014,22 @@ export default async function handler(req: any, res: any) {
             ? 'Please review the confirmation card below and click **Confirm & Save** when ready.'
             : AI_REFUSAL_TEXT;
 
+      console.log('[calcy-ai] turn_complete', {
+        staffName,
+        verified: staffAuth.verified,
+        model: servedModel,
+        iterations: iteration + 1,
+        prompt_tokens: totalUsage.prompt_tokens,
+        completion_tokens: totalUsage.completion_tokens,
+        total_tokens: totalUsage.total_tokens
+      });
+
       return res.status(200).json({
         ok: true,
         reply: replyText,
         toolsUsed: Array.from(toolsUsed),
+        knownSheetIds: Array.from(knownSheetIds).slice(-40),
+        model: servedModel,
         ...(pendingAction ? { pendingAction } : {})
       });
     }
@@ -911,7 +1052,7 @@ export default async function handler(req: any, res: any) {
 
       toolsUsed.add(toolBadgeLabel(fnName));
       try {
-        const result = await runToolCall(fnName, fnArgs, sb.client, staffName, cachedSheetsRef);
+        const result = await runToolCall(fnName, fnArgs, sb.client, staffName, cachedSheetsRef, knownSheetIds);
         if (result.pendingAction) {
           pendingAction = result.pendingAction;
         }
@@ -930,12 +1071,23 @@ export default async function handler(req: any, res: any) {
     }
   }
 
+  console.log('[calcy-ai] turn_max_iterations', {
+    staffName,
+    verified: staffAuth.verified,
+    model: servedModel,
+    prompt_tokens: totalUsage.prompt_tokens,
+    completion_tokens: totalUsage.completion_tokens,
+    total_tokens: totalUsage.total_tokens
+  });
+
   return res.status(200).json({
     ok: true,
     reply: pendingAction
       ? 'I prepared the action below. Please review the numbers and click **Confirm & Save** to apply.'
       : 'I checked your records, please refine your question if you need more detail.',
     toolsUsed: Array.from(toolsUsed),
+    knownSheetIds: Array.from(knownSheetIds).slice(-40),
+    model: servedModel,
     ...(pendingAction ? { pendingAction } : {})
   });
 }

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   Sparkles,
   Send,
@@ -8,10 +8,17 @@ import {
   ExternalLink,
   AlertTriangle,
   Loader2,
-  ShieldCheck
+  ShieldCheck,
+  History,
+  MessageSquarePlus,
+  RotateCcw,
+  X,
+  Cloud,
+  HardDrive
 } from 'lucide-react';
 import type { MeasurementSheet } from '../types';
 import { dbService } from '../services/db';
+import { staffPinService } from '../services/staffPinService';
 import { useAuth } from '../contexts/AuthContext';
 
 export interface PendingAiAction {
@@ -40,6 +47,18 @@ interface ChatMessage {
   actionResultMessage?: string;
   executedSheetId?: string;
   isError?: boolean;
+  retryPrompt?: string;
+  model?: string;
+}
+
+interface SavedAiConversation {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  knownSheetIds: string[];
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 interface AiPageProps {
@@ -47,12 +66,47 @@ interface AiPageProps {
   onOpenSheet: (sheet: MeasurementSheet, initialStep?: 6 | 8) => void;
 }
 
+const LOCAL_CONV_KEY_PREFIX = 'calcy_ai_conversations_v1_';
+const MAX_API_HISTORY_MESSAGES = 8;
+
 const QUICK_PROMPTS = [
   "Today's sales vs purchase",
   'Total due this month',
   'Create measurement sheet for 10 teak logs',
   'How do Round Log slabs work?'
 ];
+
+function generateConversationUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function makeMessageId(prefix: string): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function createTitleFromPrompt(text: string): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return 'New Chat';
+  return clean.length > 42 ? `${clean.slice(0, 42).trim()}…` : clean;
+}
+
+function formatConvTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+}
 
 /** Safe inline bold formatter without dangerouslySetInnerHTML */
 function renderFormattedText(text: string): React.ReactNode {
@@ -83,83 +137,301 @@ function createWelcomeMessage(): ChatMessage {
   };
 }
 
+function getLocalStorageKey(staffName: string): string {
+  const slug = staffName.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 32) || 'staff';
+  return `${LOCAL_CONV_KEY_PREFIX}${slug}`;
+}
+
+function readLocalConversations(staffName: string): SavedAiConversation[] {
+  try {
+    const raw = localStorage.getItem(getLocalStorageKey(staffName));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((c: any) => c && typeof c.id === 'string' && Array.isArray(c.messages))
+      .sort((a: SavedAiConversation, b: SavedAiConversation) =>
+        new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+      );
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalConversations(staffName: string, list: SavedAiConversation[]): void {
+  try {
+    const trimmed = list
+      .slice()
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .slice(0, 40);
+    localStorage.setItem(getLocalStorageKey(staffName), JSON.stringify(trimmed));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function sanitizeMessagesForLoad(msgs: ChatMessage[]): ChatMessage[] {
+  if (!Array.isArray(msgs) || msgs.length === 0) return [createWelcomeMessage()];
+  return msgs.map((m) => ({
+    ...m,
+    actionState: m.actionState === 'executing' ? 'pending' : m.actionState
+  }));
+}
+
+function countUserAndAssistantMessages(msgs: ChatMessage[]): number {
+  return msgs.filter((m) => m.id !== 'welcome' && !m.isError).length;
+}
+
 export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) => {
   const { user } = useAuth();
+  const staffSession = staffPinService.getActiveSession();
+  const staffName = activeStaffName || staffSession?.name || user?.fullName || 'Staff';
+  const staffPin = staffSession?.pin || '';
+
+  const [conversationId, setConversationId] = useState<string>(() => generateConversationUuid());
+  const [conversationCreatedAt, setConversationCreatedAt] = useState<string>(() => new Date().toISOString());
   const [messages, setMessages] = useState<ChatMessage[]>(() => [createWelcomeMessage()]);
+  const [knownSheetIds, setKnownSheetIds] = useState<string[]>([]);
+  const [savedConversations, setSavedConversations] = useState<SavedAiConversation[]>([]);
+  const [storageMode, setStorageMode] = useState<'cloud' | 'local'>('local');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [openingSheetId, setOpeningSheetId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const staffName = activeStaffName || user?.fullName || 'Staff';
+  const authHeaders = useCallback((): Record<string, string> => {
+    const h: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (staffPin) h['x-staff-pin'] = staffPin;
+    return h;
+  }, [staffPin]);
+
+  const loadConversations = useCallback(async () => {
+    const localList = readLocalConversations(staffName);
+    setSavedConversations(localList);
+    try {
+      const qs = new URLSearchParams({ staffName }).toString();
+      const res = await fetch(`/api/ai-conversations?${qs}`, {
+        headers: staffPin ? { 'x-staff-pin': staffPin } : undefined
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (!data?.ok) return;
+      if (data.storage === 'cloud' && Array.isArray(data.conversations)) {
+        setStorageMode('cloud');
+        const cloudList: SavedAiConversation[] = data.conversations.map((c: any) => ({
+          id: c.id,
+          title: c.title || 'New Chat',
+          messages: Array.isArray(c.messages) ? c.messages : [],
+          knownSheetIds: Array.isArray(c.knownSheetIds) ? c.knownSheetIds : [],
+          messageCount: typeof c.messageCount === 'number' ? c.messageCount : countUserAndAssistantMessages(c.messages || []),
+          createdAt: c.createdAt || c.updatedAt || new Date().toISOString(),
+          updatedAt: c.updatedAt || new Date().toISOString()
+        }));
+        setSavedConversations(cloudList);
+        writeLocalConversations(staffName, cloudList);
+      } else {
+        setStorageMode('local');
+      }
+    } catch {
+      setStorageMode('local');
+    }
+  }, [staffName, staffPin]);
+
+  useEffect(() => {
+    void loadConversations();
+  }, [loadConversations]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, sending]);
 
-  const sendMessage = async (rawText?: string) => {
+  const persistConversation = useCallback(
+    async (
+      targetId: string,
+      targetCreatedAt: string,
+      nextMsgs: ChatMessage[],
+      nextKnownIds: string[]
+    ) => {
+      const meaningfulMsgs = nextMsgs.filter((m) => m.id !== 'welcome' && !m.isError);
+      if (meaningfulMsgs.length === 0) return;
+
+      const firstUserMsg = meaningfulMsgs.find((m) => m.role === 'user');
+      const title = createTitleFromPrompt(firstUserMsg?.content || 'New Chat');
+      const nowIso = new Date().toISOString();
+
+      const record: SavedAiConversation = {
+        id: targetId,
+        title,
+        messages: nextMsgs.filter((m) => !m.isError).slice(-120),
+        knownSheetIds: Array.from(new Set(nextKnownIds)).slice(-40),
+        messageCount: meaningfulMsgs.length,
+        createdAt: targetCreatedAt,
+        updatedAt: nowIso
+      };
+
+      setSavedConversations((prev) => {
+        const merged = [record, ...prev.filter((c) => c.id !== targetId)].sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        );
+        writeLocalConversations(staffName, merged);
+        return merged;
+      });
+
+      try {
+        const res = await fetch('/api/ai-conversations', {
+          method: 'POST',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            id: record.id,
+            title: record.title,
+            messages: record.messages,
+            knownSheetIds: record.knownSheetIds,
+            staffName,
+            staffPin
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.storage === 'cloud') {
+          setStorageMode('cloud');
+        } else if (data?.storage === 'local') {
+          setStorageMode('local');
+        }
+      } catch {
+        setStorageMode('local');
+      }
+    },
+    [authHeaders, staffName, staffPin]
+  );
+
+  const startNewChat = () => {
+    setConversationId(generateConversationUuid());
+    setConversationCreatedAt(new Date().toISOString());
+    setMessages([createWelcomeMessage()]);
+    setKnownSheetIds([]);
+    setConfirmDeleteId(null);
+    setHistoryOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const handleLoadConversation = (conv: SavedAiConversation) => {
+    setConversationId(conv.id);
+    setConversationCreatedAt(conv.createdAt || conv.updatedAt);
+    setMessages(sanitizeMessagesForLoad(conv.messages));
+    setKnownSheetIds(Array.isArray(conv.knownSheetIds) ? conv.knownSheetIds : []);
+    setConfirmDeleteId(null);
+    setHistoryOpen(false);
+  };
+
+  const handleDeleteConversation = async (id: string) => {
+    setSavedConversations((prev) => {
+      const next = prev.filter((c) => c.id !== id);
+      writeLocalConversations(staffName, next);
+      return next;
+    });
+    setConfirmDeleteId(null);
+
+    if (id === conversationId) {
+      setConversationId(generateConversationUuid());
+      setConversationCreatedAt(new Date().toISOString());
+      setMessages([createWelcomeMessage()]);
+      setKnownSheetIds([]);
+    }
+
+    try {
+      const qs = new URLSearchParams({ id, staffName }).toString();
+      await fetch(`/api/ai-conversations?${qs}`, {
+        method: 'DELETE',
+        headers: staffPin ? { 'x-staff-pin': staffPin } : undefined
+      });
+    } catch {
+      // Local deletion already applied
+    }
+  };
+
+  const sendMessage = async (rawText?: string, isRetry = false) => {
     const text = (rawText ?? input).trim();
     if (!text || sending) return;
 
-    const userMsg: ChatMessage = {
-      id: `u_${Date.now()}`,
-      role: 'user',
-      content: text
-    };
+    const baseMessages = isRetry
+      ? messages.filter((m) => !m.isError)
+      : [...messages.filter((m) => !m.isError), { id: makeMessageId('u'), role: 'user' as const, content: text }];
 
-    const nextMessages = [...messages, userMsg];
-    setMessages(nextMessages);
-    if (rawText === undefined) setInput('');
+    setMessages(baseMessages);
+    if (rawText === undefined && !isRetry) setInput('');
     setSending(true);
 
     try {
-      const apiHistory = nextMessages
+      // Token-lean context: only send the most recent 8 non-error messages to Gemini
+      const apiHistory = baseMessages
         .filter((m) => m.id !== 'welcome' && !m.isError)
+        .slice(-MAX_API_HISTORY_MESSAGES)
         .map((m) => ({ role: m.role, content: m.content }));
 
       const response = await fetch('/api/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           messages: apiHistory,
-          staffName
+          knownSheetIds,
+          staffName,
+          staffPin
         })
       });
 
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.ok) {
+        const errorText =
+          data?.error ||
+          (response.status === 429 || response.status === 503
+            ? 'Calcy AI is busy right now, please try again in a few seconds.'
+            : `Request failed (HTTP ${response.status}). Please try again.`);
+
         setMessages((prev) => [
           ...prev,
           {
-            id: `e_${Date.now()}`,
+            id: makeMessageId('e'),
             role: 'assistant',
-            content: data?.error || `Request failed (HTTP ${response.status}). Check that GEMINI_API_KEY is configured.`,
-            isError: true
+            content: errorText,
+            isError: true,
+            retryPrompt: text
           }
         ]);
         return;
       }
 
       const pendingAction = data.pendingAction as PendingAiAction | undefined;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${Date.now()}`,
-          role: 'assistant',
-          content: String(data.reply || ''),
-          toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed : [],
-          ...(pendingAction ? { pendingAction, actionState: 'pending' as const } : {})
-        }
-      ]);
+      const mergedKnownIds = Array.from(
+        new Set([
+          ...knownSheetIds,
+          ...(Array.isArray(data.knownSheetIds) ? data.knownSheetIds : [])
+        ])
+      ).slice(-40);
+      setKnownSheetIds(mergedKnownIds);
+
+      const assistantMsg: ChatMessage = {
+        id: makeMessageId('a'),
+        role: 'assistant',
+        content: String(data.reply || ''),
+        toolsUsed: Array.isArray(data.toolsUsed) ? data.toolsUsed : [],
+        model: typeof data.model === 'string' ? data.model : undefined,
+        ...(pendingAction ? { pendingAction, actionState: 'pending' as const } : {})
+      };
+
+      const finalMsgs = [...baseMessages, assistantMsg];
+      setMessages(finalMsgs);
+      void persistConversation(conversationId, conversationCreatedAt, finalMsgs, mergedKnownIds);
     } catch (err: any) {
       setMessages((prev) => [
         ...prev,
         {
-          id: `e_${Date.now()}`,
+          id: makeMessageId('e'),
           role: 'assistant',
-          content: err?.message || 'Unable to reach /api/ai right now. Please try again.',
-          isError: true
+          content: err?.message || 'Unable to reach Calcy AI right now. Please try again.',
+          isError: true,
+          retryPrompt: text
         }
       ]);
     } finally {
@@ -179,10 +451,11 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
     try {
       const response = await fetch('/api/ai-execute', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(),
         body: JSON.stringify({
           pendingAction: action,
-          staffName
+          staffName,
+          staffPin
         })
       });
 
@@ -203,8 +476,9 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
       }
 
       const sheetId = typeof data.sheetId === 'string' ? data.sheetId : action.targetSheetId;
-      setMessages((prev) =>
-        prev.map((m) =>
+      let updatedSnapshot: ChatMessage[] = [];
+      setMessages((prev) => {
+        updatedSnapshot = prev.map((m) =>
           m.id === messageId
             ? {
                 ...m,
@@ -213,10 +487,14 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
                 executedSheetId: action.type === 'delete_sheet' ? undefined : sheetId
               }
             : m
-        )
-      );
+        );
+        return updatedSnapshot;
+      });
 
-      // Notify Dashboard / Sales / Purchase / Customers / Analytics to refresh live data
+      if (updatedSnapshot.length > 0) {
+        void persistConversation(conversationId, conversationCreatedAt, updatedSnapshot, knownSheetIds);
+      }
+
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('timberpro_cloud_sheets_updated', { detail: { sheetId } })
@@ -238,8 +516,9 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
   };
 
   const handleCancelAction = (messageId: string) => {
-    setMessages((prev) =>
-      prev.map((m) =>
+    let updatedSnapshot: ChatMessage[] = [];
+    setMessages((prev) => {
+      updatedSnapshot = prev.map((m) =>
         m.id === messageId
           ? {
               ...m,
@@ -247,8 +526,12 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
               actionResultMessage: 'Cancelled — no changes were made.'
             }
           : m
-      )
-    );
+      );
+      return updatedSnapshot;
+    });
+    if (updatedSnapshot.length > 0) {
+      void persistConversation(conversationId, conversationCreatedAt, updatedSnapshot, knownSheetIds);
+    }
   };
 
   const handleOpenExecutedSheet = async (sheetId: string) => {
@@ -271,9 +554,10 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
         display: 'flex',
         flexDirection: 'column',
         gap: '0.75rem',
-        maxWidth: '860px',
+        maxWidth: '900px',
         margin: '0 auto',
-        width: '100%'
+        width: '100%',
+        position: 'relative'
       }}
     >
       {/* Header Card (Warm Walnut Wood Theme) */}
@@ -330,16 +614,249 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
           </div>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => setMessages([createWelcomeMessage()])}
-          disabled={sending}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontWeight: 700 }}
-        >
-          <Trash2 size={13} /> Clear
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setHistoryOpen((prev) => !prev)}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', fontWeight: 700 }}
+          >
+            <History size={13} /> History ({savedConversations.length})
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={startNewChat}
+            disabled={sending}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32rem', fontWeight: 700 }}
+          >
+            <MessageSquarePlus size={13} /> New Chat
+          </button>
+        </div>
       </div>
+
+      {/* History Slide-Over Drawer */}
+      {historyOpen && (
+        <div
+          role="dialog"
+          aria-label="Conversation history"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 80,
+            display: 'flex',
+            justifyContent: 'flex-end',
+            backgroundColor: 'rgba(29, 18, 12, 0.36)'
+          }}
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(360px, 92vw)',
+              height: '100%',
+              backgroundColor: '#faf7f2',
+              borderLeft: '1px solid #dfd5c7',
+              boxShadow: '-8px 0 28px rgba(35, 22, 14, 0.16)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                padding: '0.9rem 1rem',
+                backgroundColor: '#231710',
+                color: '#faf7f2',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem'
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 900, fontSize: '0.96rem' }}>Chat History</div>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.25rem',
+                    fontSize: '0.68rem',
+                    color: '#e6d8c4',
+                    marginTop: '0.1rem'
+                  }}
+                >
+                  {storageMode === 'cloud' ? <Cloud size={11} /> : <HardDrive size={11} />}
+                  {storageMode === 'cloud' ? 'Saved in Supabase' : 'Saved locally on device'}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                aria-label="Close history"
+                style={{
+                  background: 'rgba(255,255,255,0.12)',
+                  border: 'none',
+                  borderRadius: '9px',
+                  width: '32px',
+                  height: '32px',
+                  color: '#ffffff',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div style={{ padding: '0.65rem 0.85rem', borderBottom: '1px solid #e8dfd3' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={startNewChat}
+                style={{ width: '100%', justifyContent: 'center', fontWeight: 800, gap: '0.35rem' }}
+              >
+                <MessageSquarePlus size={14} /> Start New Chat
+              </button>
+            </div>
+
+            <div style={{ flex: 1, overflowY: 'auto', padding: '0.65rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              {savedConversations.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '2rem 1rem', fontSize: '0.82rem', color: '#8a7969' }}>
+                  No saved conversations yet. Start chatting and your threads will auto-save here.
+                </div>
+              ) : (
+                savedConversations.map((conv) => {
+                  const isActive = conv.id === conversationId;
+                  const isConfirmingDel = confirmDeleteId === conv.id;
+                  return (
+                    <div
+                      key={conv.id}
+                      style={{
+                        backgroundColor: isActive ? '#efe6d8' : '#ffffff',
+                        border: isActive ? '1.5px solid #8d6e52' : '1px solid #e8dfd3',
+                        borderRadius: '12px',
+                        padding: '0.58rem 0.68rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.4rem'
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleLoadConversation(conv)}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            textAlign: 'left',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: '0.84rem',
+                              fontWeight: 800,
+                              color: '#231710',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}
+                          >
+                            {conv.title}
+                          </div>
+                          <div style={{ fontSize: '0.7rem', color: '#7a6857', marginTop: '0.15rem' }}>
+                            {formatConvTime(conv.updatedAt)} &bull; {conv.messageCount} msg{conv.messageCount === 1 ? '' : 's'}
+                          </div>
+                        </button>
+
+                        {!isConfirmingDel && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(conv.id)}
+                            aria-label="Delete conversation"
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: '#9c7d65',
+                              cursor: 'pointer',
+                              padding: '4px',
+                              borderRadius: '7px',
+                              flexShrink: 0
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+
+                      {isConfirmingDel && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.4rem',
+                            backgroundColor: '#fef2f2',
+                            border: '1px solid #fecaca',
+                            borderRadius: '8px',
+                            padding: '0.35rem 0.5rem',
+                            fontSize: '0.72rem',
+                            fontWeight: 700,
+                            color: '#991b1b'
+                          }}
+                        >
+                          <span>Delete this conversation?</span>
+                          <div style={{ display: 'flex', gap: '0.3rem' }}>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteConversation(conv.id)}
+                              style={{
+                                backgroundColor: '#dc2626',
+                                color: '#ffffff',
+                                border: 'none',
+                                borderRadius: '6px',
+                                padding: '2px 8px',
+                                fontSize: '0.7rem',
+                                fontWeight: 800,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              style={{
+                                backgroundColor: '#ffffff',
+                                color: '#462f20',
+                                border: '1px solid #dfd5c7',
+                                borderRadius: '6px',
+                                padding: '2px 8px',
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Quick Prompt Chips */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
@@ -426,24 +943,51 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
                   backgroundColor: isUser
                     ? '#231710'
                     : msg.isError
-                      ? '#fef2f2'
+                      ? '#fffbeb'
                       : '#ffffff',
                   color: isUser
                     ? '#ffffff'
                     : msg.isError
-                      ? '#991b1b'
+                      ? '#92400e'
                       : '#1f150e',
                   border: isUser
                     ? '1px solid #231710'
                     : msg.isError
-                      ? '1px solid #fecaca'
+                      ? '1px solid #fcd34d'
                       : '1px solid #e8dfd3',
                   fontSize: '0.88rem',
                   lineHeight: 1.48,
-                  boxShadow: '0 2px 8px rgba(35, 22, 14, 0.05)'
+                  boxShadow: '0 2px 8px rgba(35, 22, 14, 0.05)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: msg.isError && msg.retryPrompt ? '0.45rem' : 0
                 }}
               >
-                {renderFormattedText(msg.content)}
+                <div>{renderFormattedText(msg.content)}</div>
+                {msg.isError && msg.retryPrompt && (
+                  <div>
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => void sendMessage(msg.retryPrompt, true)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                        backgroundColor: '#231710',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '8px',
+                        padding: '0.32rem 0.7rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 800,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <RotateCcw size={12} /> Retry
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Action Confirmation Card (Propose -> Confirm -> Execute) */}
@@ -456,7 +1000,8 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
                     borderRadius: '16px',
                     border: isDelete ? '1.5px solid #fca5a5' : '1.5px solid #c8b8a4',
                     boxShadow: '0 6px 18px rgba(35, 22, 14, 0.08)',
-                    overflow: 'hidden'
+                    overflow: 'hidden',
+                    opacity: msg.actionState === 'cancelled' ? 0.85 : 1
                   }}
                 >
                   {/* Card Top Bar */}
@@ -486,9 +1031,20 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
                     >
                       {action.badge}
                     </span>
-                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b5b4c' }}>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 800,
+                        color:
+                          msg.actionState === 'executed'
+                            ? '#15803d'
+                            : msg.actionState === 'cancelled'
+                              ? '#8a7969'
+                              : '#6b5b4c'
+                      }}
+                    >
                       {msg.actionState === 'executed'
-                        ? 'Executed'
+                        ? 'Completed ✓'
                         : msg.actionState === 'cancelled'
                           ? 'Cancelled'
                           : 'Awaiting Confirmation'}
@@ -663,7 +1219,7 @@ export const AiPage: React.FC<AiPageProps> = ({ activeStaffName, onOpenSheet }) 
                       </div>
                     )}
 
-                    {/* Action Buttons */}
+                    {/* Action Buttons (only when still pending / retrying error) */}
                     {(msg.actionState === 'pending' || msg.actionState === 'executing' || msg.actionState === 'error') && (
                       <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
                         <button

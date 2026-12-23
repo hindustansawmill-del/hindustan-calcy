@@ -81,12 +81,115 @@ export function setAiCorsHeaders(res: any): void {
   const allowedOrigin = process.env.CRM_ALLOWED_ORIGIN || '*';
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
-  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Content-Type, Authorization'
+    'X-CSRF-Token, X-Requested-With, Accept, Content-Type, Authorization, x-staff-pin'
   );
   res.setHeader('Cache-Control', 'no-store');
+}
+
+export function getAiTenantId(): string {
+  return (process.env.AI_TENANT_ID || 'hindustan-saw-mills').trim() || 'hindustan-saw-mills';
+}
+
+export interface VerifiedStaffResult {
+  ok: boolean;
+  staffName: string;
+  staffPinId?: string;
+  verified: boolean;
+  status?: number;
+  error?: string;
+}
+
+/**
+ * Verifies the active 4-digit staff PIN directly against the Supabase
+ * `__HS_STAFF_PINS__` sentinel row instead of trusting client-sent `staffName`.
+ * If no PINs are configured in Supabase yet, falls back gracefully with verified=false.
+ */
+export async function verifyStaffPinServerSide(
+  supabase: SupabaseClient,
+  req: any,
+  body?: Record<string, any> | null
+): Promise<VerifiedStaffResult> {
+  const fallbackName =
+    String(body?.staffName || 'Staff')
+      .replace(/[^\p{L}\p{N} ._-]/gu, '')
+      .trim()
+      .slice(0, 60) || 'Staff';
+
+  const headerPin =
+    typeof req?.headers?.['x-staff-pin'] === 'string'
+      ? req.headers['x-staff-pin'].trim()
+      : '';
+  const bodyPin = typeof body?.staffPin === 'string' ? body.staffPin.trim() : '';
+  const submittedPin = headerPin || bodyPin;
+
+  try {
+    const { data, error } = await supabase
+      .from('measurement_sheets')
+      .select('notes')
+      .eq('id', STAFF_PINS_SENTINEL_ID)
+      .maybeSingle();
+
+    if (error || !data || typeof data.notes !== 'string') {
+      return { ok: true, staffName: fallbackName, verified: false };
+    }
+
+    const parsed = JSON.parse(data.notes);
+    const validPins = Array.isArray(parsed)
+      ? parsed.filter(
+          (item: any) =>
+            item &&
+            typeof item.name === 'string' &&
+            item.name.trim() &&
+            typeof item.pin === 'string' &&
+            /^\d{4}$/.test(item.pin.trim())
+        )
+      : [];
+
+    // If no staff PINs are configured yet, allow fallback mode cleanly
+    if (validPins.length === 0) {
+      return { ok: true, staffName: fallbackName, verified: false };
+    }
+
+    if (!/^\d{4}$/.test(submittedPin)) {
+      return {
+        ok: false,
+        staffName: '',
+        verified: false,
+        status: 401,
+        error: 'Valid 4-digit staff PIN session is required. Please sign in again.'
+      };
+    }
+
+    const matched = validPins.find((item: any) => item.pin.trim() === submittedPin);
+    if (!matched) {
+      return {
+        ok: false,
+        staffName: '',
+        verified: false,
+        status: 401,
+        error: 'Your staff PIN session is invalid or expired. Please sign in again.'
+      };
+    }
+
+    return {
+      ok: true,
+      staffName: String(matched.name).trim().slice(0, 80),
+      staffPinId: typeof matched.id === 'string' ? matched.id : undefined,
+      verified: true
+    };
+  } catch {
+    return { ok: true, staffName: fallbackName, verified: false };
+  }
+}
+
+export function isSheetRowSentinelOrInvalid(sheetId: string): boolean {
+  const clean = String(sheetId || '').trim();
+  if (!UUID_REGEX.test(clean)) return true;
+  if (clean === STAFF_PINS_SENTINEL_ID || clean === SYSTEM_VISITORS_SENTINEL_ID) return true;
+  return false;
 }
 
 export async function readAiJsonBody(req: any): Promise<Record<string, any> | null> {

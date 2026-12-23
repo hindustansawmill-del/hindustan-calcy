@@ -1,5 +1,7 @@
 import type { MeasurementSheet } from '../src/types/index.js';
 import {
+  isSystemSentinelSheetRow,
+  parseSheetNotesMeta,
   sanitizeAndComputeSheet
 } from '../src/utils/sheetSerialization.js';
 import { createCrmSupabaseClient } from './_crm/supabaseClient.js';
@@ -7,10 +9,12 @@ import {
   buildComputedSheetDraftFromAiInput,
   fetchSheetDetailForAi,
   formatINR,
+  isSheetRowSentinelOrInvalid,
   persistAiSheetToSupabase,
   readAiJsonBody,
   setAiCorsHeaders,
   validateAndComputePaymentUpdate,
+  verifyStaffPinServerSide,
   type PendingAiAction
 } from './_ai/shared.js';
 
@@ -37,7 +41,6 @@ export default async function handler(req: any, res: any) {
   }
 
   const action = body.pendingAction as PendingAiAction;
-  const staffName = String(body.staffName || 'Staff').trim().slice(0, 80) || 'Staff';
   const payload = action.payload && typeof action.payload === 'object' ? action.payload : {};
 
   const sb = createCrmSupabaseClient();
@@ -45,6 +48,16 @@ export default async function handler(req: any, res: any) {
     return res.status(503).json({ ok: false, error: sb.error || 'Supabase is not configured on the server.' });
   }
   const supabase = sb.client;
+
+  // Verify active staff PIN server-side (do not blindly trust client staffName)
+  const staffAuth = await verifyStaffPinServerSide(supabase, req, body);
+  if (!staffAuth.ok) {
+    return res.status(staffAuth.status || 401).json({
+      ok: false,
+      error: staffAuth.error || 'Invalid staff PIN session.'
+    });
+  }
+  const staffName = staffAuth.staffName;
   const nowIso = new Date().toISOString();
 
   // 1. CREATE SHEET (Measurement Only / Sawn Timber / Round Logs)
@@ -71,10 +84,17 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  // All remaining actions operate on an existing sheet with optimistic locking
+  // All remaining actions operate on an existing sheet with strict UUID + optimistic locking
   const sheetId = String(payload.sheetId || action.targetSheetId || '').trim();
-  if (!sheetId) {
-    return res.status(400).json({ ok: false, error: 'Missing target sheetId.' });
+  if (isSheetRowSentinelOrInvalid(sheetId)) {
+    return res.status(400).json({ ok: false, error: 'Missing or invalid target sheetId.' });
+  }
+
+  if (!action.expectedUpdatedAt || typeof action.expectedUpdatedAt !== 'string') {
+    return res.status(400).json({
+      ok: false,
+      error: 'Missing optimistic lock timestamp (expectedUpdatedAt). Please regenerate the confirmation card.'
+    });
   }
 
   const { sheet: existing, notFound, error: fetchErr } = await fetchSheetDetailForAi(supabase, sheetId);
@@ -87,7 +107,6 @@ export default async function handler(req: any, res: any) {
 
   // Optimistic concurrency check: reject if modified since proposal was rendered
   if (
-    action.expectedUpdatedAt &&
     existing.updatedAt &&
     new Date(existing.updatedAt).getTime() !== new Date(action.expectedUpdatedAt).getTime()
   ) {
@@ -206,7 +225,31 @@ export default async function handler(req: any, res: any) {
 
   // 5. DELETE SHEET (strictly limited to measurement-only or unconfirmed enquiries)
   if (action.type === 'delete_sheet') {
-    if (existing.isConfirmed && existing.sheetMode !== 'measurement') {
+    // Re-check directly against the live Supabase row right before deleting
+    const { data: liveRow, error: liveErr } = await supabase
+      .from('measurement_sheets')
+      .select('id, sheet_name, notes, updated_at')
+      .eq('id', existing.id)
+      .maybeSingle();
+
+    if (liveErr) return res.status(502).json({ ok: false, error: liveErr.message });
+    if (!liveRow || isSystemSentinelSheetRow(liveRow)) {
+      return res.status(404).json({ ok: false, error: 'Target sheet no longer exists.' });
+    }
+    if (
+      liveRow.updated_at &&
+      new Date(liveRow.updated_at).getTime() !== new Date(action.expectedUpdatedAt).getTime()
+    ) {
+      return res.status(409).json({
+        ok: false,
+        error: 'This sheet was modified right before deleting. Please refresh and try again.'
+      });
+    }
+
+    const { meta: liveMeta } = parseSheetNotesMeta(liveRow.notes);
+    const liveIsMeasurement = liveMeta?.sheetMode === 'measurement';
+    const liveIsConfirmed = Boolean(liveMeta?.isConfirmed);
+    if (liveIsConfirmed && !liveIsMeasurement) {
       return res.status(403).json({
         ok: false,
         error: 'Deleting confirmed invoices via AI is blocked for safety.'
@@ -229,7 +272,7 @@ export default async function handler(req: any, res: any) {
       ok: true,
       sheetId: existing.id,
       summary: `Deleted ${existing.referenceNumber || existing.sheetName}.`,
-      result: { id: existing.id, deleted: true }
+      result: { id: existing.id, deleted: true, deletedBy: staffName }
     });
   }
 
