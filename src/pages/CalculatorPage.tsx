@@ -3665,38 +3665,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               <div className="calc-continue-grid">
                 <button
                   type="button"
-                  className={`calc-continue-card ${logType === 'cut' ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!validateBillToPhone()) return;
-                    persistCurrentCustomer();
-                    if (!isShipToTouched) {
-                      syncShipToFromBillTo();
-                    }
-                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
-                      setInvoiceStartedAt(new Date().toISOString());
-                    }
-                    hasProceededPastStep1Ref.current = true;
-                    setLogType('cut');
-                    setCurrentStep(6);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  <span className="calc-continue-card-icon">
-                    <svg width="20" height="18" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <ellipse cx="7" cy="14" rx="4.5" ry="6" transform="rotate(-12 7 14)" />
-                      <path d="M5.5 8.5 L20 4.5 C22.5 4 25 6.8 25.5 10.2 C26 13.4 24.4 16.2 22 16.8 L8.5 20" />
-                      <ellipse cx="7" cy="14" rx="2.1" ry="3.1" transform="rotate(-12 7 14)" />
-                      <path d="M12 9.5 L22.5 6.8 M13 13 L23.5 10.2 M12.5 16.2 L23 13.5" strokeWidth="1.3" opacity="0.85" />
-                    </svg>
-                  </span>
-                  <span className="calc-continue-card-text">
-                    <strong>Sawn Sizes</strong>
-                    <span>L &times; W &times; T</span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
                   className={`calc-continue-card ${logType === 'round' ? 'active' : ''}`}
                   onClick={() => {
                     if (!validateBillToPhone()) return;
@@ -3724,6 +3692,38 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   <span className="calc-continue-card-text">
                     <strong>Round Logs</strong>
                     <span>Girth &times; Length</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`calc-continue-card ${logType === 'cut' ? 'active' : ''}`}
+                  onClick={() => {
+                    if (!validateBillToPhone()) return;
+                    persistCurrentCustomer();
+                    if (!isShipToTouched) {
+                      syncShipToFromBillTo();
+                    }
+                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
+                      setInvoiceStartedAt(new Date().toISOString());
+                    }
+                    hasProceededPastStep1Ref.current = true;
+                    setLogType('cut');
+                    setCurrentStep(6);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <span className="calc-continue-card-icon">
+                    <svg width="20" height="18" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <ellipse cx="7" cy="14" rx="4.5" ry="6" transform="rotate(-12 7 14)" />
+                      <path d="M5.5 8.5 L20 4.5 C22.5 4 25 6.8 25.5 10.2 C26 13.4 24.4 16.2 22 16.8 L8.5 20" />
+                      <ellipse cx="7" cy="14" rx="2.1" ry="3.1" transform="rotate(-12 7 14)" />
+                      <path d="M12 9.5 L22.5 6.8 M13 13 L23.5 10.2 M12.5 16.2 L23 13.5" strokeWidth="1.3" opacity="0.85" />
+                    </svg>
+                  </span>
+                  <span className="calc-continue-card-text">
+                    <strong>Sawn Sizes</strong>
+                    <span>L &times; W &times; T</span>
                   </span>
                 </button>
               </div>

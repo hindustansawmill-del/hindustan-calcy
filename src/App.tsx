@@ -29,6 +29,9 @@ const DashboardPage = lazy(() =>
 const HistoryPage = lazy(() =>
   import('./pages/HistoryPage').then((m) => ({ default: m.HistoryPage }))
 );
+const CustomersPage = lazy(() =>
+  import('./pages/CustomersPage').then((m) => ({ default: m.CustomersPage }))
+);
 const MeasurementSheetsPage = lazy(() =>
   import('./pages/MeasurementSheetsPage').then((m) => ({ default: m.MeasurementSheetsPage }))
 );
@@ -298,6 +301,41 @@ const MainApp: React.FC<{
               }}
               businessSettings={settings}
               onUpdateSettings={handleUpdateSettings}
+            />
+          )}
+
+          {currentView === 'customers' && (
+            <CustomersPage
+              businessSettings={settings}
+              onOpenSheet={handleOpenSheet}
+              onNewBillForCustomer={(prefill) => {
+                dbService.clearDraft();
+                clearAllCalculatorSession();
+                dbService.saveDraft({
+                  customerName: prefill.customerName,
+                  customerPhone: prefill.customerPhone,
+                  customerAddress: prefill.customerAddress,
+                  customerGstin: prefill.customerGstin,
+                  customerState: prefill.customerState,
+                  customerStateCode: prefill.customerStateCode,
+                  consigneeDistrict: prefill.consigneeDistrict,
+                  customerType: prefill.customerType,
+                  voucherType: 'sales'
+                });
+                setDefaultLogType('cut');
+                setDefaultSheetMode('invoice');
+                setDefaultVoucherType('sales');
+                setInitialCalcStep(undefined);
+                setCalcInstanceKey((k) => k + 1);
+                setActiveSheet(null);
+                setCurrentView('calculator');
+                if (typeof window !== 'undefined') {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+              }}
+              onSheetUpdated={(updatedSheet) => {
+                setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));
+              }}
             />
           )}
 

@@ -14,6 +14,7 @@ import {
   Search,
   ShoppingCart,
   Truck,
+  Users,
   X
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -22,7 +23,7 @@ import type { BusinessSettings } from '../types';
 import { resolveBusinessSettings } from '../utils/businessSettings';
 import { normalizeDefaultSheetName } from '../services/db';
 
-export type NavView = 'dashboard' | 'calculator' | 'sales' | 'purchase' | 'measurement_sheets' | 'analytics' | 'settings';
+export type NavView = 'dashboard' | 'calculator' | 'sales' | 'purchase' | 'customers' | 'measurement_sheets' | 'analytics' | 'settings';
 
 interface NavbarProps {
   currentView: NavView;
@@ -77,6 +78,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     },
     { id: 'sales', label: 'Sales', icon: <ShoppingCart size={16} /> },
     { id: 'purchase', label: 'Purchase', icon: <Truck size={16} /> },
+    { id: 'customers', label: 'Customers', icon: <Users size={16} /> },
     { id: 'measurement_sheets', label: 'Measurement Sheet', icon: <Printer size={16} /> },
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={16} /> },
     { id: 'settings', label: 'Settings & DB', icon: <Settings size={16} /> }
