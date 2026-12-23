@@ -1,5 +1,26 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
+
+/** Reads .env and .env.local directly from disk (.env.local takes priority), avoiding stale process.env caching in Vite loadEnv. */
+function readDiskEnvFiles(rootDir: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const filename of ['.env', '.env.local']) {
+    const filePath = path.join(rootDir, filename);
+    if (!fs.existsSync(filePath)) continue;
+    for (const rawLine of fs.readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eq = line.indexOf('=');
+      if (eq <= 0) continue;
+      const key = line.slice(0, eq).trim();
+      const val = line.slice(eq + 1).trim().replace(/^['"]|['"]$/g, '');
+      result[key] = val;
+    }
+  }
+  return result;
+}
 
 /**
  * Dev-only Vite middleware that executes Vercel serverless handlers under /api/*
@@ -22,10 +43,19 @@ function localApiDevPlugin(): Plugin {
         if (!targetModule) return next();
 
         try {
-          // Load latest .env / .env.local into Node process.env only (server-side)
-          const env = loadEnv(server.config.mode, process.cwd(), '');
+          // Always read latest .env / .env.local directly from disk (avoids stale process.env in long-lived dev server)
+          const env = readDiskEnvFiles(process.cwd());
           for (const [k, v] of Object.entries(env)) {
-            if (!process.env[k]) process.env[k] = v;
+            if (
+              !process.env[k] ||
+              k.startsWith('GEMINI_') ||
+              k.startsWith('CRM_') ||
+              k.startsWith('AI_') ||
+              k.startsWith('VITE_') ||
+              k.startsWith('SUPABASE_')
+            ) {
+              process.env[k] = v;
+            }
           }
 
           const mod = await server.ssrLoadModule(targetModule);
