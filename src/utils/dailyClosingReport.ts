@@ -12,6 +12,7 @@ export interface DailyClosingRow {
   sheet: MeasurementSheet;
   ref: string;
   customer: string;
+  createdBy: string;
   voucherType: 'sales' | 'purchase';
   logType: 'cut' | 'round';
   isConfirmed: boolean;
@@ -186,6 +187,7 @@ export function buildDailyClosingReport(
       sheet: s,
       ref: s.referenceNumber || s.sheetName,
       customer: s.customerName || 'Walk-in / Direct',
+      createdBy: (s.createdByName || '').trim() || '—',
       voucherType: vType,
       logType: isRound ? 'round' : 'cut',
       isConfirmed: Boolean(s.isConfirmed),
@@ -403,13 +405,14 @@ export function downloadDailyClosingReportPdf(
 
   autoTable(doc, {
     startY: curY + 2.5,
-    head: [['#', 'Ref', 'Customer', 'Type', 'Status', 'Volume', 'Total (Rs.)', 'Paid (Rs.)', 'Due (Rs.)', 'Method']],
+    head: [['#', 'Ref', 'Customer', 'Created By', 'Type', 'Status', 'Volume', 'Total (Rs.)', 'Paid (Rs.)', 'Due (Rs.)', 'Method']],
     body:
       report.rows.length > 0
         ? report.rows.map((r, i) => [
             String(i + 1),
             r.ref,
             r.customer,
+            r.createdBy,
             `${r.voucherType === 'purchase' ? 'Pur' : 'Sale'}/${r.logType === 'round' ? 'RL' : 'CS'}`,
             r.isConfirmed ? 'Confirmed' : 'Pending',
             r.volumeText,
@@ -418,16 +421,16 @@ export function downloadDailyClosingReportPdf(
             formatIndianCurrency(r.dueAmount),
             r.methodLabel
           ])
-        : [['—', '—', 'No bills or enquiries recorded on this date.', '—', '—', '—', '0.00', '0.00', '0.00', '—']],
+        : [['—', '—', 'No bills or enquiries recorded on this date.', '—', '—', '—', '—', '0.00', '0.00', '0.00', '—']],
     margin: { left: margin, right: margin },
     theme: 'grid',
-    styles: { fontSize: 7.2, cellPadding: 2, textColor: [35, 23, 16], lineColor: [228, 220, 208] },
-    headStyles: { fillColor: [35, 23, 16], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.1 },
+    styles: { fontSize: 6.7, cellPadding: 1.8, textColor: [35, 23, 16], lineColor: [228, 220, 208] },
+    headStyles: { fillColor: [35, 23, 16], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 6.7 },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 7 },
-      6: { halign: 'right' },
+      0: { halign: 'center', cellWidth: 6 },
       7: { halign: 'right' },
-      8: { halign: 'right' }
+      8: { halign: 'right' },
+      9: { halign: 'right' }
     }
   });
 
