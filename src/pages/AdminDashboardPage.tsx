@@ -13,7 +13,8 @@ import {
   EyeOff,
   LogOut,
   Users,
-  RefreshCw
+  RefreshCw,
+  Sparkles
 } from 'lucide-react';
 import { staffPinService, type StaffPinEntry } from '../services/staffPinService';
 
@@ -50,6 +51,49 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
   const [editPin, setEditPin] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
 
+  // Optional Hindustan AI Gateway Sync State
+  const [aiSyncConfigured, setAiSyncConfigured] = useState(false);
+  const [isSyncingAi, setIsSyncingAi] = useState(false);
+  const [aiSyncStatus, setAiSyncStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const checkAiSyncConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/ai-gateway-sync');
+      if (!res.ok) return;
+      const data = await res.json();
+      setAiSyncConfigured(Boolean(data?.configured));
+    } catch {
+      // Optional webhook endpoint; ignore errors silently
+    }
+  }, []);
+
+  const handleSyncAiGateway = async () => {
+    setIsSyncingAi(true);
+    setAiSyncStatus(null);
+    try {
+      const res = await fetch('/api/ai-gateway-sync', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setAiSyncStatus({
+          type: 'error',
+          message: data?.error || `Sync failed (HTTP ${res.status})`
+        });
+        return;
+      }
+      setAiSyncStatus({
+        type: 'success',
+        message: 'Synced to Hindustan AI gateway.'
+      });
+    } catch (err: any) {
+      setAiSyncStatus({
+        type: 'error',
+        message: err?.message || 'Failed to sync to Hindustan AI.'
+      });
+    } finally {
+      setIsSyncingAi(false);
+    }
+  };
+
   const loadPins = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -65,8 +109,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
   useEffect(() => {
     if (isAuthenticated) {
       void loadPins();
+      void checkAiSyncConfig();
     }
-  }, [isAuthenticated, loadPins]);
+  }, [isAuthenticated, loadPins, checkAiSyncConfig]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -370,6 +415,30 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+          {aiSyncConfigured && (
+            <button
+              type="button"
+              onClick={() => void handleSyncAiGateway()}
+              disabled={isSyncingAi}
+              style={{
+                backgroundColor: '#3b281c',
+                color: '#fef3c7',
+                border: '1px solid #785a46',
+                borderRadius: '8px',
+                padding: '0.48rem 0.85rem',
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                cursor: isSyncingAi ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem'
+              }}
+            >
+              <Sparkles size={14} />
+              {isSyncingAi ? 'Syncing...' : 'Sync to Hindustan AI'}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => void loadPins()}
@@ -435,6 +504,33 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
       </header>
 
       <div style={{ maxWidth: '820px', margin: '1.75rem auto', padding: '0 1rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        {aiSyncStatus && (
+          <div
+            style={{
+              padding: '0.75rem 1rem',
+              borderRadius: '10px',
+              fontSize: '0.84rem',
+              fontWeight: 700,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              backgroundColor: aiSyncStatus.type === 'success' ? '#ecfdf5' : '#fef2f2',
+              color: aiSyncStatus.type === 'success' ? '#047857' : '#dc2626',
+              border: aiSyncStatus.type === 'success' ? '1px solid #a7f3d0' : '1px solid #fecaca'
+            }}
+          >
+            <span>{aiSyncStatus.message}</span>
+            <button
+              type="button"
+              onClick={() => setAiSyncStatus(null)}
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
         {/* Add Staff PIN Card */}
         <section
           style={{

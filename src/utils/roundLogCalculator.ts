@@ -8,7 +8,7 @@ import type {
   RoundLogTotals,
   GirthSlabType,
   MeasurementSheet
-} from '../types';
+} from '../types/index.js';
 
 export {
   type RoundLogOutputUnit,

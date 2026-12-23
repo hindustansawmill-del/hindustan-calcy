@@ -13,6 +13,7 @@ import {
   Menu,
   Search,
   ShoppingCart,
+  Sparkles,
   Truck,
   Users,
   X
@@ -23,7 +24,7 @@ import type { BusinessSettings } from '../types';
 import { resolveBusinessSettings } from '../utils/businessSettings';
 import { normalizeDefaultSheetName } from '../services/db';
 
-export type NavView = 'dashboard' | 'calculator' | 'sales' | 'purchase' | 'customers' | 'measurement_sheets' | 'analytics' | 'settings';
+export type NavView = 'dashboard' | 'calculator' | 'sales' | 'purchase' | 'customers' | 'measurement_sheets' | 'analytics' | 'ai' | 'settings';
 
 interface NavbarProps {
   currentView: NavView;
@@ -81,6 +82,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'customers', label: 'Customers', icon: <Users size={16} /> },
     { id: 'measurement_sheets', label: 'Measurement Sheet', icon: <Printer size={16} /> },
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 size={16} /> },
+    { id: 'ai', label: 'AI', icon: <Sparkles size={16} /> },
     { id: 'settings', label: 'Settings & DB', icon: <Settings size={16} /> }
   ];
 

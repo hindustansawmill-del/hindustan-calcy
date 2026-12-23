@@ -4,8 +4,8 @@ import type {
   MeasurementSheetSubSplit,
   RoundLogItem,
   SubInvoiceMeta
-} from '../types';
-import { calculateTotals, formatValue } from './calculator';
+} from '../types/index.js';
+import { calculateTotals, formatValue } from './calculator.js';
 import {
   formatRoundLogGirthDisplay,
   formatRoundLogLengthDisplay,
@@ -14,7 +14,7 @@ import {
   getRoundLogGirthMeters,
   getRoundLogLengthMeters,
   isRoundLogSheet
-} from './roundLogCalculator';
+} from './roundLogCalculator.js';
 
 export interface SelectableLogRow {
   id: string;

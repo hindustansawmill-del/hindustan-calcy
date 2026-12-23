@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { MeasurementSheet } from '../src/types/index.js';
+import type {
+  MeasurementSheet,
+  MeasurementSheetSubSplit,
+  SubInvoiceMeta,
+  TransportPermitLetterData
+} from '../src/types/index.js';
 import {
   computeAnalyticsSummary,
   filterSheetsByTimeframe,
@@ -18,10 +23,22 @@ import {
   parseSheetNotesMeta
 } from '../src/utils/sheetSerialization.js';
 import {
+  buildSubMeasurementSheet,
+  getDefaultSubInvoiceNo,
+  getSelectableLogRows
+} from '../src/utils/subInvoice.js';
+import {
+  buildInitialPermitLetterDraft,
+  formatPermitDate,
+  formatPermitTime
+} from '../src/utils/transportPermitLetter.js';
+import { validateAndComputePaymentUpdate } from './_ai/shared.js';
+import {
   applyCrmPayloadToSheet,
   buildCrmCustomerList,
   toCrmSheetDto
 } from './_crm/dto.js';
+import { CALCY_HELP_MARKDOWN, buildCrmManifest } from './_crm/manifest.js';
 import { createCrmSupabaseClient, verifyCrmApiKey } from './_crm/supabaseClient.js';
 
 function setCorsHeaders(res: any): void {
@@ -60,11 +77,12 @@ function resolvePublicBaseUrl(req: any): string {
   return `${protoHeader}://${host}`;
 }
 
-function resolveRoute(req: any): { resource: string; id: string } {
+function resolveRoute(req: any): { resource: string; id: string; action: string } {
   const queryResource = getQueryParam(req, 'resource').trim().toLowerCase();
   const queryId = getQueryParam(req, 'id').trim();
+  const queryAction = getQueryParam(req, 'action').trim().toLowerCase();
   if (queryResource) {
-    return { resource: queryResource, id: queryId };
+    return { resource: queryResource, id: queryId, action: queryAction };
   }
 
   let pathname = '/';
@@ -78,12 +96,60 @@ function resolveRoute(req: any): { resource: string; id: string } {
   const crmIdx = segments.findIndex((s) => s.toLowerCase() === 'crm');
   const tail = crmIdx >= 0 ? segments.slice(crmIdx + 1) : [];
   if (tail.length === 0) {
-    return { resource: 'health', id: '' };
+    return { resource: 'health', id: '', action: '' };
   }
   return {
     resource: tail[0].toLowerCase(),
-    id: tail[1] || ''
+    id: tail[1] || '',
+    action: (tail[2] || '').toLowerCase()
   };
+}
+
+function checkOptimisticLock(
+  sheet: MeasurementSheet,
+  expectedUpdatedAt: unknown,
+  res: any,
+  baseUrl: string
+): boolean {
+  if (typeof expectedUpdatedAt !== 'string' || !expectedUpdatedAt.trim()) {
+    return true;
+  }
+  const expectedMs = new Date(expectedUpdatedAt).getTime();
+  const actualMs = new Date(sheet.updatedAt).getTime();
+  if (!Number.isNaN(expectedMs) && Math.abs(actualMs - expectedMs) > 1) {
+    res.status(409).json({
+      success: false,
+      error: 'Sheet was updated more recently in Calcy. Fetch the latest version and retry.',
+      latestSheet: toCrmSheetDto(sheet, {
+        includeItems: true,
+        includeAttachments: false,
+        publicBaseUrl: baseUrl
+      })
+    });
+    return false;
+  }
+  return true;
+}
+
+function sanitizeSubInvoiceMeta(raw: any): SubInvoiceMeta | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const pickStr = (val: unknown): string | undefined =>
+    typeof val === 'string' && val.trim() !== '' ? val.trim() : undefined;
+  const meta: SubInvoiceMeta = {};
+  const invoiceNo = pickStr(raw.invoiceNo);
+  const gstNumber = pickStr(raw.gstNumber);
+  const billOfEntryNo = pickStr(raw.billOfEntryNo);
+  const boeDate = pickStr(raw.boeDate);
+  const motorVehicleNo = pickStr(raw.motorVehicleNo);
+  const containerNo = pickStr(raw.containerNo);
+  if (invoiceNo) meta.invoiceNo = invoiceNo;
+  if (gstNumber) meta.gstNumber = gstNumber;
+  if (billOfEntryNo) meta.billOfEntryNo = billOfEntryNo;
+  if (boeDate) meta.boeDate = boeDate;
+  if (motorVehicleNo) meta.motorVehicleNo = motorVehicleNo;
+  if (containerNo) meta.containerNo = containerNo;
+  if (typeof raw.isImported === 'boolean') meta.isImported = raw.isImported;
+  return Object.keys(meta).length > 0 ? meta : undefined;
 }
 
 async function readJsonBody(req: any): Promise<Record<string, any> | null> {
@@ -465,20 +531,8 @@ async function handleSheetById(
       return res.status(404).json({ success: false, error: 'Sheet not found.' });
     }
 
-    if (typeof body.expectedUpdatedAt === 'string' && body.expectedUpdatedAt.trim()) {
-      const expectedMs = new Date(body.expectedUpdatedAt).getTime();
-      const actualMs = new Date(currentRes.sheet.updatedAt).getTime();
-      if (!Number.isNaN(expectedMs) && Math.abs(actualMs - expectedMs) > 1) {
-        return res.status(409).json({
-          success: false,
-          error: 'Sheet was updated more recently in Calcy. Fetch the latest version and retry.',
-          latestSheet: toCrmSheetDto(currentRes.sheet, {
-            includeItems: true,
-            includeAttachments: false,
-            publicBaseUrl: baseUrl
-          })
-        });
-      }
+    if (!checkOptimisticLock(currentRes.sheet, body.expectedUpdatedAt, res, baseUrl)) {
+      return;
     }
 
     const applied = applyCrmPayloadToSheet(currentRes.sheet, body, { idOverride: sheetId });
@@ -679,6 +733,338 @@ async function handleAnalytics(req: any, res: any, supabase: SupabaseClient) {
   });
 }
 
+async function handleSheetAction(
+  req: any,
+  res: any,
+  supabase: SupabaseClient,
+  sheetId: string,
+  action: string
+) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method not allowed. Use POST.' });
+  }
+  if (!UUID_REGEX.test(sheetId)) {
+    return res.status(400).json({ success: false, error: 'Invalid sheet UUID.' });
+  }
+  if (
+    sheetId === STAFF_PINS_SENTINEL_ID ||
+    sheetId === SYSTEM_VISITORS_SENTINEL_ID
+  ) {
+    return res.status(404).json({ success: false, error: 'Sheet not found.' });
+  }
+
+  const body = await readJsonBody(req);
+  if (body === null) {
+    return res.status(400).json({ success: false, error: 'Malformed JSON body.' });
+  }
+
+  const baseUrl = resolvePublicBaseUrl(req);
+  const currentRes = await fetchSingleSheetById(supabase, sheetId);
+  if (currentRes.error) {
+    return res.status(502).json({ success: false, error: currentRes.error });
+  }
+  if (currentRes.notFound || !currentRes.sheet) {
+    return res.status(404).json({ success: false, error: 'Sheet not found.' });
+  }
+
+  const sheet = currentRes.sheet;
+  if (!checkOptimisticLock(sheet, body.expectedUpdatedAt, res, baseUrl)) {
+    return;
+  }
+
+  const now = new Date().toISOString();
+
+  if (action === 'payment') {
+    const computed = validateAndComputePaymentUpdate(sheet, body);
+    if (computed.error) {
+      return res.status(400).json({ success: false, error: computed.error });
+    }
+
+    const staffTag =
+      typeof body.staffName === 'string' && body.staffName.trim()
+        ? `Recorded via API by ${body.staffName.trim()}`
+        : '';
+    const incomingNote = typeof body.paymentNote === 'string' ? body.paymentNote.trim() : '';
+    const mergedNoteParts = [sheet.paymentNote || '', incomingNote, staffTag]
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const mergedNote = mergedNoteParts.length > 0 ? mergedNoteParts.join(' | ') : sheet.paymentNote;
+
+    const updated: MeasurementSheet = {
+      ...sheet,
+      paymentMode: computed.paymentMode,
+      paymentMethod: computed.paymentMethod,
+      paymentSplit: computed.paymentSplit,
+      paidAmount: computed.paidAmount,
+      advanceAmount: computed.advanceAmount,
+      paymentUpdatedAt: now,
+      ...(mergedNote ? { paymentNote: mergedNote } : {}),
+      syncOrigin: 'crm',
+      syncUpdatedAt: now,
+      updatedAt: now
+    };
+
+    const saveRes = await persistSheetToSupabase(supabase, updated, false);
+    if (saveRes.error) {
+      return res.status(502).json({ success: false, error: saveRes.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      payment: {
+        billTotal: computed.billTotal,
+        paidAmount: computed.paidAmount,
+        dueAmount: computed.dueAmount,
+        paymentMode: computed.paymentMode,
+        paymentMethod: computed.paymentMethod || null,
+        paymentSplit: computed.paymentSplit || null
+      },
+      sheet: toCrmSheetDto(updated, {
+        includeItems: true,
+        includeAttachments: false,
+        publicBaseUrl: baseUrl
+      })
+    });
+  }
+
+  if (action === 'confirm') {
+    if (body.isConfirmed !== undefined && typeof body.isConfirmed !== 'boolean') {
+      return res.status(400).json({ success: false, error: '`isConfirmed` must be a boolean.' });
+    }
+    const nextConfirmed = body.isConfirmed !== undefined ? body.isConfirmed : true;
+    const staffTag =
+      typeof body.staffName === 'string' && body.staffName.trim()
+        ? `${nextConfirmed ? 'Confirmed' : 'Unconfirmed'} via API by ${body.staffName.trim()}`
+        : '';
+    const mergedNote = staffTag
+      ? [sheet.paymentNote || '', staffTag].filter(Boolean).join(' | ')
+      : sheet.paymentNote;
+
+    const updated: MeasurementSheet = {
+      ...sheet,
+      isConfirmed: nextConfirmed,
+      ...(mergedNote ? { paymentNote: mergedNote } : {}),
+      syncOrigin: 'crm',
+      syncUpdatedAt: now,
+      updatedAt: now
+    };
+
+    const saveRes = await persistSheetToSupabase(supabase, updated, false);
+    if (saveRes.error) {
+      return res.status(502).json({ success: false, error: saveRes.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      isConfirmed: nextConfirmed,
+      sheet: toCrmSheetDto(updated, {
+        includeItems: true,
+        includeAttachments: false,
+        publicBaseUrl: baseUrl
+      })
+    });
+  }
+
+  if (action === 'letter') {
+    const draft = buildInitialPermitLetterDraft(sheet, sheet.proformaExportData);
+    const pickStr = (val: unknown, fallback?: string): string =>
+      typeof val === 'string' && val.trim() !== '' ? val.trim() : fallback || '';
+
+    const formPassDate = pickStr(body.formPassDate, draft.formPassDate);
+    const whenceDate = pickStr(body.whenceDate, formPassDate || draft.whenceDate);
+    const letter: TransportPermitLetterData = {
+      ...draft,
+      attached: typeof body.attached === 'boolean' ? body.attached : true,
+      passANo: pickStr(body.passANo, draft.passANo),
+      privateDepot: pickStr(body.privateDepot, draft.privateDepot),
+      toPlace: pickStr(body.toPlace, draft.toPlace),
+      issuedToNameAddress: pickStr(body.issuedToNameAddress, draft.issuedToNameAddress),
+      whenceLocation: pickStr(body.whenceLocation, draft.whenceLocation),
+      whenceDate,
+      route: pickStr(body.route, draft.route),
+      vehicleNo: pickStr(body.vehicleNo, draft.vehicleNo),
+      checkPost: pickStr(body.checkPost, draft.checkPost),
+      timeAllowed: pickStr(body.timeAllowed, draft.timeAllowed),
+      formPassNo: pickStr(body.formPassNo, draft.formPassNo),
+      formPassDate,
+      produceDescription: pickStr(body.produceDescription, draft.produceDescription),
+      permitCreatedDate: pickStr(body.permitCreatedDate, formatPermitDate(now)),
+      permitCreatedTime: pickStr(body.permitCreatedTime, formatPermitTime(now)),
+      station: pickStr(body.station, draft.station),
+      updatedAt: now
+    };
+
+    const updated: MeasurementSheet = {
+      ...sheet,
+      transportPermitLetter: letter,
+      proformaExportData: {
+        ...(sheet.proformaExportData || {}),
+        transportPermitLetter: letter
+      },
+      syncOrigin: 'crm',
+      syncUpdatedAt: now,
+      updatedAt: now
+    };
+
+    const saveRes = await persistSheetToSupabase(supabase, updated, false);
+    if (saveRes.error) {
+      return res.status(502).json({ success: false, error: saveRes.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      transportPermitLetter: letter,
+      sheet: toCrmSheetDto(updated, {
+        includeItems: true,
+        includeAttachments: false,
+        publicBaseUrl: baseUrl
+      })
+    });
+  }
+
+  if (action === 'sub-invoice') {
+    const selectableRows = getSelectableLogRows(sheet);
+    if (selectableRows.length < 2) {
+      return res.status(400).json({
+        success: false,
+        error: 'Sheet must contain at least 2 logs/rows to split into sub-invoices.'
+      });
+    }
+
+    const rawIds = Array.isArray(body.selectedItemIds) ? body.selectedItemIds : [];
+    const validRowIds = new Set(selectableRows.map((r) => r.id));
+    const selectedItemIds = Array.from(
+      new Set(rawIds.map((v) => String(v || '').trim()).filter((v) => validRowIds.has(v)))
+    );
+
+    if (selectedItemIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Provide at least 1 valid row/log ID in `selectedItemIds`.',
+        availableItemIds: selectableRows.map((r) => ({ id: r.id, title: r.primaryTitle }))
+      });
+    }
+    if (selectedItemIds.length >= selectableRows.length) {
+      return res.status(400).json({
+        success: false,
+        error: 'At least 1 row/log must remain unselected for the second sub-invoice.'
+      });
+    }
+
+    const selectedMeta = sanitizeSubInvoiceMeta(body.selectedMeta) || {
+      invoiceNo: getDefaultSubInvoiceNo(sheet, 'selected')
+    };
+    if (!selectedMeta.invoiceNo) {
+      selectedMeta.invoiceNo = getDefaultSubInvoiceNo(sheet, 'selected');
+    }
+
+    const remainingMeta = sanitizeSubInvoiceMeta(body.remainingMeta) || {
+      invoiceNo: getDefaultSubInvoiceNo(sheet, 'remaining')
+    };
+    if (!remainingMeta.invoiceNo) {
+      remainingMeta.invoiceNo = getDefaultSubInvoiceNo(sheet, 'remaining');
+    }
+
+    const split: MeasurementSheetSubSplit = {
+      selectedItemIds,
+      createdAt: now,
+      selectedMeta,
+      remainingMeta
+    };
+
+    const subA = buildSubMeasurementSheet(sheet, split, 'selected');
+    const subB = buildSubMeasurementSheet(sheet, split, 'remaining');
+
+    const updated: MeasurementSheet = {
+      ...sheet,
+      subInvoiceSplit: split,
+      syncOrigin: 'crm',
+      syncUpdatedAt: now,
+      updatedAt: now
+    };
+
+    const saveRes = await persistSheetToSupabase(supabase, updated, false);
+    if (saveRes.error) {
+      return res.status(502).json({ success: false, error: saveRes.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      subInvoiceSplit: split,
+      subInvoices: {
+        selected: toCrmSheetDto(subA, { includeItems: true, includeAttachments: false, publicBaseUrl: baseUrl }),
+        remaining: toCrmSheetDto(subB, { includeItems: true, includeAttachments: false, publicBaseUrl: baseUrl })
+      },
+      sheet: toCrmSheetDto(updated, {
+        includeItems: true,
+        includeAttachments: false,
+        publicBaseUrl: baseUrl
+      })
+    });
+  }
+
+  if (action === 'imported') {
+    if (body.isImported !== undefined && typeof body.isImported !== 'boolean') {
+      return res.status(400).json({ success: false, error: '`isImported` must be a boolean.' });
+    }
+    const nextImported = body.isImported !== undefined ? body.isImported : !sheet.isImported;
+
+    const updated: MeasurementSheet = {
+      ...sheet,
+      isImported: nextImported,
+      syncOrigin: 'crm',
+      syncUpdatedAt: now,
+      updatedAt: now
+    };
+
+    const saveRes = await persistSheetToSupabase(supabase, updated, false);
+    if (saveRes.error) {
+      return res.status(502).json({ success: false, error: saveRes.error });
+    }
+
+    return res.status(200).json({
+      success: true,
+      isImported: nextImported,
+      sheet: toCrmSheetDto(updated, {
+        includeItems: true,
+        includeAttachments: false,
+        publicBaseUrl: baseUrl
+      })
+    });
+  }
+
+  return res.status(404).json({
+    success: false,
+    error: `Unknown sheet action "${action}". Available: payment, confirm, letter, sub-invoice, imported.`
+  });
+}
+
+async function handleManifest(req: any, res: any) {
+  if (req.method !== 'GET') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  return res.status(200).json(buildCrmManifest());
+}
+
+async function handleHelp(req: any, res: any) {
+  if (req.method !== 'GET') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  const format = getQueryParam(req, 'format').trim().toLowerCase();
+  const accept = String(req.headers?.accept || '').toLowerCase();
+  if (format === 'markdown' || format === 'md' || format === 'text' || (format !== 'json' && accept.includes('text/markdown'))) {
+    res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+    return res.status(200).send(CALCY_HELP_MARKDOWN);
+  }
+  return res.status(200).json({
+    success: true,
+    app: 'calcy',
+    format: 'markdown',
+    title: 'Hindustan Calcy — Reference Guide',
+    markdown: CALCY_HELP_MARKDOWN
+  });
+}
+
 export default async function handler(req: any, res: any) {
   setCorsHeaders(res);
 
@@ -686,7 +1072,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).end();
   }
 
-  const { resource, id } = resolveRoute(req);
+  const { resource, id, action } = resolveRoute(req);
 
   if (resource === 'health') {
     return handleHealth(req, res);
@@ -697,6 +1083,13 @@ export default async function handler(req: any, res: any) {
     return res.status(auth.status || 401).json({ success: false, error: auth.error });
   }
 
+  if (resource === 'manifest') {
+    return handleManifest(req, res);
+  }
+  if (resource === 'help') {
+    return handleHelp(req, res);
+  }
+
   const sb = createCrmSupabaseClient();
   if (!sb.client) {
     return res.status(503).json({ success: false, error: sb.error });
@@ -704,6 +1097,9 @@ export default async function handler(req: any, res: any) {
 
   try {
     if (resource === 'sheets') {
+      if (id && action) {
+        return await handleSheetAction(req, res, sb.client, id, action);
+      }
       if (id) {
         return await handleSheetById(req, res, sb.client, id);
       }
@@ -721,7 +1117,7 @@ export default async function handler(req: any, res: any) {
 
     return res.status(404).json({
       success: false,
-      error: `Unknown CRM API resource "${resource}". Available: health, sheets, sheets/:id, sync, customers, analytics.`
+      error: `Unknown CRM API resource "${resource}". Available: health, manifest, help, sheets, sheets/:id, sheets/:id/{payment,confirm,letter,sub-invoice,imported}, sync, customers, analytics.`
     });
   } catch (err: any) {
     console.error('CRM API unhandled error:', err);

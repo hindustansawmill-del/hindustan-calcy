@@ -38,6 +38,9 @@ const MeasurementSheetsPage = lazy(() =>
 const AnalyticsPage = lazy(() =>
   import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))
 );
+const AiPage = lazy(() =>
+  import('./pages/AiPage').then((m) => ({ default: m.AiPage }))
+);
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
@@ -363,6 +366,13 @@ const MainApp: React.FC<{
                 setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));
               }}
               businessSettings={settings}
+            />
+          )}
+
+          {currentView === 'ai' && (
+            <AiPage
+              activeStaffName={activeStaffName}
+              onOpenSheet={handleOpenSheet}
             />
           )}
 

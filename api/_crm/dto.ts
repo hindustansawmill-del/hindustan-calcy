@@ -2,8 +2,13 @@ import type {
   AdditionalCharges,
   MeasurementItem,
   MeasurementSheet,
+  MeasurementSheetSubSplit,
+  PaymentMethodType,
+  PaymentModeType,
+  PaymentSplitBreakdown,
   RoundLogItem,
-  SheetDiscount
+  SheetDiscount,
+  TransportPermitLetterData
 } from '../../src/types/index.js';
 import {
   computeAnalyticsSummary,
@@ -86,9 +91,15 @@ export interface CrmSheetDto {
     paidAmount: number;
     dueAmount: number;
     paymentProgressPercent: number;
+    paymentMode?: PaymentModeType;
+    paymentMethod?: PaymentMethodType;
+    paymentSplit?: PaymentSplitBreakdown;
     paymentUpdatedAt?: string;
     paymentNote?: string;
   };
+  isImported?: boolean;
+  transportPermitLetter?: TransportPermitLetterData;
+  subInvoiceSplit?: MeasurementSheetSubSplit;
   charges?: AdditionalCharges;
   discount?: SheetDiscount;
   gst: {
@@ -239,9 +250,17 @@ export function toCrmSheetDto(
       paidAmount: payment.paidAmount,
       dueAmount: payment.dueAmount,
       paymentProgressPercent: payment.paymentProgressPercent,
+      ...(sheet.paymentMode ? { paymentMode: sheet.paymentMode } : {}),
+      ...(sheet.paymentMethod ? { paymentMethod: sheet.paymentMethod } : {}),
+      ...(sheet.paymentSplit ? { paymentSplit: sheet.paymentSplit } : {}),
       ...(payment.paymentUpdatedAt ? { paymentUpdatedAt: payment.paymentUpdatedAt } : {}),
       ...(payment.paymentNote ? { paymentNote: payment.paymentNote } : {})
     },
+    ...(sheet.isImported !== undefined ? { isImported: Boolean(sheet.isImported) } : {}),
+    ...(sheet.transportPermitLetter
+      ? { transportPermitLetter: sheet.transportPermitLetter }
+      : {}),
+    ...(sheet.subInvoiceSplit ? { subInvoiceSplit: sheet.subInvoiceSplit } : {}),
     ...(sheet.additionalCharges ? { charges: sheet.additionalCharges } : {}),
     ...(sheet.discount ? { discount: sheet.discount } : {}),
     gst: {

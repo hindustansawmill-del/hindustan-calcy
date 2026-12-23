@@ -1,6 +1,6 @@
-import type { MeasurementSheet, TransportPermitLetterData } from '../types';
-import { getCutLogItemSectionHeading } from './calculator';
-import { groupRoundLogsBySpeciesFirst, isRoundLogSheet } from './roundLogCalculator';
+import type { MeasurementSheet, TransportPermitLetterData } from '../types/index.js';
+import { getCutLogItemSectionHeading } from './calculator.js';
+import { groupRoundLogsBySpeciesFirst, isRoundLogSheet } from './roundLogCalculator.js';
 
 export const DEFAULT_PERMIT_DEPOT = 'HINDUSTAN SAW MILLS AND WOOD INDUSTRIES';
 export const DEFAULT_PERMIT_CHECK_POST = 'All forest checkpost through the route';
