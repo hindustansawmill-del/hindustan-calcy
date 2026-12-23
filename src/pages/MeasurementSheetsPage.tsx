@@ -914,26 +914,33 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   const activeTypeSheets = sheetLogType === 'round' ? roundSheets : sawnSheets;
 
   const q = searchQuery.trim().toLowerCase();
-  const filteredSheets = activeTypeSheets.filter((sheet) => {
-    if (!q) return true;
-    const customer = (sheet.customerName || 'Direct Customer').toLowerCase();
-    const phone = (sheet.customerPhone || sheet.consigneePhone || '').toLowerCase();
-    const district = (sheet.consigneeDistrict || sheet.destination || sheet.customerState || '').toLowerCase();
-    const invoiceNo = resolveSheetInvoiceNumber(sheet).toLowerCase();
-    const ref = (sheet.referenceNumber || '').toLowerCase();
-    const details = resolveSheetDispatchDetails(sheet);
-    return (
-      customer.includes(q) ||
-      phone.includes(q) ||
-      district.includes(q) ||
-      invoiceNo.includes(q) ||
-      ref.includes(q) ||
-      details.gstNumber.toLowerCase().includes(q) ||
-      details.billOfEntryNo.toLowerCase().includes(q) ||
-      details.motorVehicleNo.toLowerCase().includes(q) ||
-      details.containerNo.toLowerCase().includes(q)
-    );
-  });
+  const getCreatedMs = (s: MeasurementSheet) => {
+    const raw = s.invoiceStartedAt || s.createdAt || s.updatedAt || '';
+    const ms = raw ? new Date(raw).getTime() : 0;
+    return Number.isFinite(ms) ? ms : 0;
+  };
+  const filteredSheets = activeTypeSheets
+    .filter((sheet) => {
+      if (!q) return true;
+      const customer = (sheet.customerName || 'Direct Customer').toLowerCase();
+      const phone = (sheet.customerPhone || sheet.consigneePhone || '').toLowerCase();
+      const district = (sheet.consigneeDistrict || sheet.destination || sheet.customerState || '').toLowerCase();
+      const invoiceNo = resolveSheetInvoiceNumber(sheet).toLowerCase();
+      const ref = (sheet.referenceNumber || '').toLowerCase();
+      const details = resolveSheetDispatchDetails(sheet);
+      return (
+        customer.includes(q) ||
+        phone.includes(q) ||
+        district.includes(q) ||
+        invoiceNo.includes(q) ||
+        ref.includes(q) ||
+        details.gstNumber.toLowerCase().includes(q) ||
+        details.billOfEntryNo.toLowerCase().includes(q) ||
+        details.motorVehicleNo.toLowerCase().includes(q) ||
+        details.containerNo.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => getCreatedMs(b) - getCreatedMs(a));
 
   const formatPrimarySheetVolume = (sheet: MeasurementSheet): { label: string; formatted: string } => {
     if (isRoundLogSheet(sheet)) {

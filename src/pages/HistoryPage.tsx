@@ -574,12 +574,18 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       return true;
     });
 
+    const getCreatedMs = (s: MeasurementSheet) => {
+      const raw = s.invoiceStartedAt || s.createdAt || s.updatedAt || '';
+      const ms = raw ? new Date(raw).getTime() : 0;
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
     return [...filtered].sort((a, b) => {
       if (sortBy === 'newest') {
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        return getCreatedMs(b) - getCreatedMs(a);
       }
       if (sortBy === 'oldest') {
-        return new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+        return getCreatedMs(a) - getCreatedMs(b);
       }
       if (sortBy === 'cft_desc') {
         return (b.totalCft || 0) - (a.totalCft || 0);

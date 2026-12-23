@@ -7,6 +7,7 @@ import { formatIndianCurrency } from '../utils/indianNumberWords';
 import { generateId } from '../services/db';
 import { useIsMobile, useKeyboardViewportOffsetVar } from '../utils/mobileViewport';
 import { attachPageHideFlush, loadCutQuickDraft, saveCutQuickDraft } from '../utils/sessionDraft';
+import { ConfirmModal } from './ConfirmModal';
 
 export const CUT_LOG_WOOD_OPTIONS = [
   'Silver Wood',
@@ -68,6 +69,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
   const [priceModalUnit, setPriceModalUnit] = useState<'CFT' | 'SQFT' | 'PCS' | 'RFT'>('CFT');
   const [priceModalRate, setPriceModalRate] = useState<string>('');
   const [priceModalAmount, setPriceModalAmount] = useState<string>('');
+  const [deleteRowIndex, setDeleteRowIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (editPriceRowIndex !== null) {
@@ -639,10 +641,16 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
     onChange(reindexed);
   };
 
-  // Delete a row
+  // Delete a row (asks for confirmation first)
   const handleDeleteRow = (index: number) => {
-    const updated = items.filter((_, idx) => idx !== index);
+    setDeleteRowIndex(index);
+  };
+
+  const confirmDeleteRow = () => {
+    if (deleteRowIndex === null) return;
+    const updated = items.filter((_, idx) => idx !== deleteRowIndex);
     const reindexed = updated.map((it, idx) => ({ ...it, serialNumber: idx + 1 }));
+    setDeleteRowIndex(null);
     onChange(reindexed);
   };
 
@@ -2624,6 +2632,27 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
         })(),
         document.body
       )}
+
+      {/* Delete Row Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteRowIndex !== null && Boolean(items[deleteRowIndex])}
+        title="Delete Measurement Row?"
+        message={(() => {
+          const row = deleteRowIndex !== null ? items[deleteRowIndex] : null;
+          if (!row) return 'Are you sure you want to remove this row?';
+          const species = row.woodType || 'Timber';
+          const pcs = row.pieces || 0;
+          const isSheet = row.itemCategory === 'plywood' || row.itemCategory === 'ready_board';
+          const dimText = isSheet
+            ? row.boardSize || (row.itemCategory === 'plywood' ? '8 × 4' : '')
+            : `${row.lengthFeet}' × ${row.widthInches}" × ${row.thicknessInches}"`;
+          return `Are you sure you want to delete Row #${row.serialNumber} (${species}${dimText ? ` — ${dimText}` : ''}, ${pcs} pcs)?`;
+        })()}
+        confirmLabel="Delete Row"
+        isDestructive={true}
+        onConfirm={confirmDeleteRow}
+        onCancel={() => setDeleteRowIndex(null)}
+      />
 
       {/* Shared Wood Species Datalist */}
       <datalist id="wood-options-list">

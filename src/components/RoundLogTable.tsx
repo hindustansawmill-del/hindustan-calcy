@@ -16,6 +16,7 @@ import { generateId } from '../services/db';
 import { WOOD_SPECIES_OPTIONS } from './MeasurementTable';
 import { useIsMobile, useKeyboardViewportOffsetVar } from '../utils/mobileViewport';
 import { attachPageHideFlush, loadRoundQuickDraft, saveRoundQuickDraft } from '../utils/sessionDraft';
+import { ConfirmModal } from './ConfirmModal';
 
 interface RoundLogTableProps {
   sheetId?: string;
@@ -58,6 +59,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
 
   // Unit switcher modal
   const [isUnitModalOpen, setIsUnitModalOpen] = useState<boolean>(false);
+  const [deleteRowIndex, setDeleteRowIndex] = useState<number | null>(null);
 
   useEffect(() => {
     if (isUnitModalOpen) {
@@ -300,10 +302,16 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
     onChange(updated);
   };
 
-  // Delete a row - clean re-indexing per wood species
+  // Delete a row (asks for confirmation first) - clean re-indexing per wood species
   const handleDeleteRow = (index: number) => {
-    const updated = items.filter((_, idx) => idx !== index);
+    setDeleteRowIndex(index);
+  };
+
+  const confirmDeleteRow = () => {
+    if (deleteRowIndex === null) return;
+    const updated = items.filter((_, idx) => idx !== deleteRowIndex);
     const reindexed = reindexRoundLogsPerSpecies(updated);
+    setDeleteRowIndex(null);
     onChange(reindexed);
   };
 
@@ -1858,6 +1866,22 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
         </div>,
         document.body
       )}
+      {/* Delete Round Log Confirmation Modal */}
+      <ConfirmModal
+        isOpen={deleteRowIndex !== null && Boolean(items[deleteRowIndex])}
+        title="Delete Round Log Row?"
+        message={(() => {
+          const row = deleteRowIndex !== null ? items[deleteRowIndex] : null;
+          if (!row) return 'Are you sure you want to remove this round log entry?';
+          const species = row.woodType || 'Round Log';
+          const logLabel = formatRoundLogNo(row) || String(row.serialNumber);
+          return `Are you sure you want to delete Log #${logLabel} (${species}, ${formatValue(row.volume, 2)} ${outputUnit})?`;
+        })()}
+        confirmLabel="Delete Log"
+        isDestructive={true}
+        onConfirm={confirmDeleteRow}
+        onCancel={() => setDeleteRowIndex(null)}
+      />
     </div>
   );
 };

@@ -82,6 +82,12 @@ function setCachedLocalSheetsJson(json: string, parsed: MeasurementSheet[]): voi
   cachedLocalSheetsList = parsed;
 }
 
+function getSheetCreatedMs(s: { invoiceStartedAt?: string; createdAt?: string; updatedAt?: string }): number {
+  const raw = s.invoiceStartedAt || s.createdAt || s.updatedAt || '';
+  const ms = raw ? new Date(raw).getTime() : 0;
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 const localDb = {
   getSheets(userId: string, role?: string): MeasurementSheet[] {
     try {
@@ -95,11 +101,11 @@ const localDb = {
 
       // Admin/manager can view all; normal user views only their own
       if (role === 'admin' || role === 'manager') {
-        return enriched.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        return enriched.sort((a, b) => getSheetCreatedMs(b) - getSheetCreatedMs(a));
       }
       return enriched
         .filter((s) => s.userId === userId)
-        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+        .sort((a, b) => getSheetCreatedMs(b) - getSheetCreatedMs(a));
     } catch (e) {
       console.error('Error reading local sheets:', e);
       return [];
@@ -257,7 +263,7 @@ export const dbService = {
       let query = supabase
         .from('measurement_sheets')
         .select('*')
-        .order('updated_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
       if (role !== 'admin' && role !== 'manager' && role !== 'public' && UUID_REGEX.test(userId)) {
         query = query.eq('user_id', userId);
@@ -288,7 +294,8 @@ export const dbService = {
             mode: 'summary'
           });
         })
-        .filter((s) => hasNonEmptySheetMetrics(s));
+        .filter((s) => hasNonEmptySheetMetrics(s))
+        .sort((a, b) => getSheetCreatedMs(b) - getSheetCreatedMs(a));
     } catch (err) {
       console.error('Error fetching sheets:', err);
       return localDb.getSheets(userId, role);

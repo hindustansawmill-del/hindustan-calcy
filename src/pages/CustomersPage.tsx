@@ -181,8 +181,14 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   const profiles = useMemo<CustomerProfileRecord[]>(() => {
     const map = new Map<string, CustomerProfileRecord>();
 
+    const getCreatedMs = (s: MeasurementSheet) => {
+      const raw = s.invoiceStartedAt || s.createdAt || s.updatedAt || '';
+      const ms = raw ? new Date(raw).getTime() : 0;
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
     const sortedAll = [...sheets].sort(
-      (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+      (a, b) => getCreatedMs(b) - getCreatedMs(a)
     );
 
     for (const sheet of sortedAll) {
