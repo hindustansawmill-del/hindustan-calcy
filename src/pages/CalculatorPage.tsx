@@ -23,9 +23,6 @@ import {
   MessageCircle,
   Truck,
   ShieldCheck,
-  Sparkles,
-  ShoppingCart,
-  Receipt,
   ChevronDown,
   Eye
 } from 'lucide-react';
@@ -37,7 +34,10 @@ import type {
   LogType,
   RoundLogOutputUnit,
   RoundLogInputUnitType,
-  RoundLogItem
+  RoundLogItem,
+  PaymentModeType,
+  PaymentMethodType,
+  PaymentSplitBreakdown
 } from '../types';
 import { MeasurementTable } from '../components/MeasurementTable';
 import { RoundLogTable } from '../components/RoundLogTable';
@@ -81,8 +81,9 @@ interface CalculatorPageProps {
   sheetToEdit?: MeasurementSheet | null;
   defaultLogType?: 'cut' | 'round';
   defaultSheetMode?: 'invoice' | 'measurement';
+  defaultVoucherType?: 'sales' | 'purchase';
   initialStep?: CalcWorkflowStep;
-  onBack?: () => void;
+  onStep1StateChange?: (isStep1: boolean, voucherType: 'sales' | 'purchase') => void;
   onSaved?: (sheet: MeasurementSheet) => void;
   onNewSheet?: () => void;
   onNewMeasurementSheet?: () => void;
@@ -191,6 +192,67 @@ function formatToInvoiceDate(dateStr?: string): string {
   }
 }
 
+const EMPTY_PAYMENT_SPLIT: PaymentSplitBreakdown = { cash: 0, upi: 0, bank: 0 };
+
+function resolveInitialPaymentMode(sheet?: Partial<MeasurementSheet> | null): PaymentModeType {
+  if (sheet?.paymentMode === 'full' || sheet?.paymentMode === 'advance' || sheet?.paymentMode === 'credit') {
+    return sheet.paymentMode;
+  }
+  const total = sheet?.finalGrandTotal || 0;
+  const paid = typeof sheet?.paidAmount === 'number' ? sheet.paidAmount : (sheet?.advanceAmount || 0);
+  if (paid > 0 && total > 0 && paid >= total - 0.01) return 'full';
+  if ((sheet?.advanceAmount || 0) > 0 || paid > 0) return 'advance';
+  return 'credit';
+}
+
+function resolveInitialPaymentMethod(sheet?: Partial<MeasurementSheet> | null): PaymentMethodType {
+  if (
+    sheet?.paymentMethod === 'cash' ||
+    sheet?.paymentMethod === 'upi' ||
+    sheet?.paymentMethod === 'bank' ||
+    sheet?.paymentMethod === 'split'
+  ) {
+    return sheet.paymentMethod;
+  }
+  const split = sheet?.paymentSplit;
+  if (split && ((split.cash || 0) > 0 || (split.upi || 0) > 0 || (split.bank || 0) > 0)) {
+    return 'split';
+  }
+  return 'cash';
+}
+
+function resolveInitialPaymentSplit(sheet?: Partial<MeasurementSheet> | null): PaymentSplitBreakdown {
+  const split = sheet?.paymentSplit;
+  if (!split) return { ...EMPTY_PAYMENT_SPLIT };
+  return {
+    cash: Math.max(0, Number(split.cash) || 0),
+    upi: Math.max(0, Number(split.upi) || 0),
+    bank: Math.max(0, Number(split.bank) || 0)
+  };
+}
+
+function buildAutoPaymentNote(
+  mode: PaymentModeType,
+  method: PaymentMethodType,
+  split: PaymentSplitBreakdown,
+  existingNote?: string
+): string | undefined {
+  const trimmed = existingNote?.trim();
+  if (trimmed && !trimmed.startsWith('Paid by ') && !trimmed.startsWith('Split:')) {
+    return trimmed;
+  }
+  if (mode === 'credit') return undefined;
+  if (method === 'split') {
+    const parts: string[] = [];
+    if (split.cash > 0) parts.push(`Cash ₹${formatIndianCurrency(split.cash)}`);
+    if (split.upi > 0) parts.push(`UPI ₹${formatIndianCurrency(split.upi)}`);
+    if (split.bank > 0) parts.push(`Bank ₹${formatIndianCurrency(split.bank)}`);
+    return parts.length > 0 ? `Split: ${parts.join(', ')}` : 'Paid by Split';
+  }
+  const label = method === 'upi' ? 'UPI' : method === 'bank' ? 'Bank' : 'Cash';
+  return `Paid by ${label}`;
+}
+
 const WhatsAppLogo: React.FC<{ size?: number }> = ({ size = 24 }) => (
   <svg
     width={size}
@@ -226,8 +288,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   sheetToEdit,
   defaultLogType = 'cut',
   defaultSheetMode = 'invoice',
+  defaultVoucherType = 'sales',
   initialStep,
-  onBack,
+  onStep1StateChange,
   onSaved,
   onNewSheet,
   onNewMeasurementSheet,
@@ -291,7 +354,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const isConfirmedRef = useRef<boolean>(Boolean(seedSheet?.isConfirmed));
 
   // Step 1: Order / Voucher Type (Sales vs Purchase)
-  const [voucherType, setVoucherType] = useState<'sales' | 'purchase'>(seedSheet?.voucherType || 'sales');
+  const [voucherType, setVoucherType] = useState<'sales' | 'purchase'>(seedSheet?.voucherType || defaultVoucherType);
 
   // Step 2: Customer Type & Creator Tracking (internal office tracking, excluded from invoice)
   const [customerType, setCustomerType] = useState<'b2b' | 'b2c'>(
@@ -417,6 +480,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     seedSheet?.gstPercent && seedSheet.gstPercent > 0 ? seedSheet.gstPercent : 18
   );
   const [advanceAmount, setAdvanceAmount] = useState<number>(seedSheet?.advanceAmount || 0);
+  const [paymentMode, setPaymentMode] = useState<PaymentModeType>(() => resolveInitialPaymentMode(seedSheet));
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(() => resolveInitialPaymentMethod(seedSheet));
+  const [paymentSplit, setPaymentSplit] = useState<PaymentSplitBreakdown>(() => resolveInitialPaymentSplit(seedSheet));
+  const [splitValidationError, setSplitValidationError] = useState<string | null>(null);
 
   // Invoice & Dispatch editable fields for Final Invoice
   const [invoiceNo, setInvoiceNo] = useState<string>(
@@ -489,6 +556,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [whatsAppPhoneInput, setWhatsAppPhoneInput] = useState('');
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
+  const [isBillSavedFeedback, setIsBillSavedFeedback] = useState(false);
   const [whatsAppRedirectInfo, setWhatsAppRedirectInfo] = useState<{ url: string; phone: string; filename: string } | null>(null);
 
   // Global listener so the top header Actions button on mobile can trigger sheet actions
@@ -497,6 +565,24 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     window.addEventListener('open-sheet-actions', handleOpenActions);
     return () => window.removeEventListener('open-sheet-actions', handleOpenActions);
   }, []);
+
+  // Keep Navbar header Sales/Purchase toggle synchronized on Step 1
+  useEffect(() => {
+    onStep1StateChange?.(currentStep === 1, voucherType);
+  }, [currentStep, voucherType, onStep1StateChange]);
+
+  useEffect(() => {
+    const handleHeaderVoucherSelect = (e: Event) => {
+      const vt = (e as CustomEvent<'sales' | 'purchase'>).detail;
+      if (vt !== 'sales' && vt !== 'purchase') return;
+      if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
+        setInvoiceStartedAt(new Date().toISOString());
+      }
+      setVoucherType(vt);
+    };
+    window.addEventListener('calcy-set-voucher', handleHeaderVoucherSelect);
+    return () => window.removeEventListener('calcy-set-voucher', handleHeaderVoucherSelect);
+  }, [sheetToEdit]);
 
   const isInitialMount = useRef(true);
   // Track the ID of the sheet currently loaded in state so auto-save/onSaved never overwrites active user selections
@@ -632,6 +718,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       setCustomGstTaxableAmount(sheetToEdit.customGstTaxableAmount || 0);
       setGstPercent(sheetToEdit.gstPercent && sheetToEdit.gstPercent > 0 ? sheetToEdit.gstPercent : 18);
       setAdvanceAmount(sheetToEdit.advanceAmount || 0);
+      setPaymentMode(resolveInitialPaymentMode(sheetToEdit));
+      setPaymentMethod(resolveInitialPaymentMethod(sheetToEdit));
+      setPaymentSplit(resolveInitialPaymentSplit(sheetToEdit));
+      setSplitValidationError(null);
       setInvoiceNo(
         sheetToEdit.proformaExportData?.invoiceNo ||
         (sheetToEdit.referenceNumber ? sheetToEdit.referenceNumber.replace('REF-', '') : '8')
@@ -1100,7 +1190,28 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   // Grand Total = Total Before Discount - Discount Deducted
   const finalGrandTotal = Math.max(0, Math.round((totalBeforeDiscount - discountAmount) * 100) / 100);
-  const remainingPayableAmount = Math.max(0, Math.round((finalGrandTotal - Math.max(0, advanceAmount)) * 100) / 100);
+  const splitEnteredTotal = useMemo(
+    () =>
+      Math.max(
+        0,
+        Math.round(((paymentSplit.cash || 0) + (paymentSplit.upi || 0) + (paymentSplit.bank || 0)) * 100) / 100
+      ),
+    [paymentSplit]
+  );
+  const effectiveAdvanceAmount =
+    paymentMode === 'advance'
+      ? paymentMethod === 'split'
+        ? splitEnteredTotal
+        : Math.max(0, advanceAmount)
+      : 0;
+  const displayedReceivedAmount =
+    paymentMode === 'full'
+      ? finalGrandTotal
+      : paymentMode === 'advance'
+        ? effectiveAdvanceAmount
+        : 0;
+  const remainingPayableAmount = Math.max(0, Math.round((finalGrandTotal - displayedReceivedAmount) * 100) / 100);
+  const splitRemainingDiff = Math.round((finalGrandTotal - splitEnteredTotal) * 100) / 100;
 
   // Sorted timber entries according to strict sawmill specifications:
   // Wood Species Grouping -> Width (IN) Ascending -> Length (FT) Descending -> Thickness (IN) Descending
@@ -1134,51 +1245,51 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
     const syncedExportData = existingMeta?.proformaExportData
       ? {
-          ...existingMeta.proformaExportData,
-          voucherType,
-          customerName: customerName || undefined,
-          buyerName: customerName || consigneeName || '',
-          buyerPhone: customerPhone || consigneePhone || '',
-          buyerAddress: customerAddress || consigneeAddress || '',
-          buyerGstin: customerGstin || consigneeGstin || '',
-          buyerState: resolvedCustomerState,
-          buyerStateCode: customerStateCode || consigneeStateCode || '29',
-          consigneeName: consigneeName || customerName || '',
-          consigneePhone: consigneePhone || customerPhone || '',
-          consigneeAddress: consigneeAddress || customerAddress || '',
-          consigneeGstin: consigneeGstin || customerGstin || '',
-          consigneeState: resolvedConsigneeState,
-          consigneeStateCode: consigneeStateCode || customerStateCode || '29',
-          destination: resolvedDestination,
-          invoiceNo: liveInvoiceNo,
-          eWayBillNo,
-          invoiceDate: liveInvoiceDate,
-          motorVehicleNo: motorVehicleNo || existingMeta.proformaExportData.motorVehicleNo || existingMeta.motorVehicleNo || '',
-          gstNumber: gstNumber || existingMeta.proformaExportData.gstNumber || existingMeta.gstNumber || '',
-          billOfEntryNo: billOfEntryNo || existingMeta.proformaExportData.billOfEntryNo || existingMeta.billOfEntryNo || '',
-          boeDate: boeDate || existingMeta.proformaExportData.boeDate || existingMeta.boeDate || '',
-          containerNo: containerNo || existingMeta.proformaExportData.containerNo || existingMeta.containerNo || '',
-          termsOfDelivery: termsOfDelivery || existingMeta.proformaExportData.termsOfDelivery,
-          paymentTerms: paymentTerms || existingMeta.proformaExportData.paymentTerms,
-          buyerOrderNo: buyerOrderNo || existingMeta.proformaExportData.buyerOrderNo || '',
-          buyerOrderDate: buyerOrderDate || existingMeta.proformaExportData.buyerOrderDate || '',
-          logType,
-          roundLogOutputUnit,
-          roundLogInputUnit,
-          roundLogItems,
-          roundLogSlabRates: isMeasurementMode ? {} : roundLogSlabRates,
-          finalGrandTotal: isMeasurementMode ? 0 : existingMeta.proformaExportData.finalGrandTotal,
-          items: undefined
-        }
+        ...existingMeta.proformaExportData,
+        voucherType,
+        customerName: customerName || undefined,
+        buyerName: customerName || consigneeName || '',
+        buyerPhone: customerPhone || consigneePhone || '',
+        buyerAddress: customerAddress || consigneeAddress || '',
+        buyerGstin: customerGstin || consigneeGstin || '',
+        buyerState: resolvedCustomerState,
+        buyerStateCode: customerStateCode || consigneeStateCode || '29',
+        consigneeName: consigneeName || customerName || '',
+        consigneePhone: consigneePhone || customerPhone || '',
+        consigneeAddress: consigneeAddress || customerAddress || '',
+        consigneeGstin: consigneeGstin || customerGstin || '',
+        consigneeState: resolvedConsigneeState,
+        consigneeStateCode: consigneeStateCode || customerStateCode || '29',
+        destination: resolvedDestination,
+        invoiceNo: liveInvoiceNo,
+        eWayBillNo,
+        invoiceDate: liveInvoiceDate,
+        motorVehicleNo: motorVehicleNo || existingMeta.proformaExportData.motorVehicleNo || existingMeta.motorVehicleNo || '',
+        gstNumber: gstNumber || existingMeta.proformaExportData.gstNumber || existingMeta.gstNumber || '',
+        billOfEntryNo: billOfEntryNo || existingMeta.proformaExportData.billOfEntryNo || existingMeta.billOfEntryNo || '',
+        boeDate: boeDate || existingMeta.proformaExportData.boeDate || existingMeta.boeDate || '',
+        containerNo: containerNo || existingMeta.proformaExportData.containerNo || existingMeta.containerNo || '',
+        termsOfDelivery: termsOfDelivery || existingMeta.proformaExportData.termsOfDelivery,
+        paymentTerms: paymentTerms || existingMeta.proformaExportData.paymentTerms,
+        buyerOrderNo: buyerOrderNo || existingMeta.proformaExportData.buyerOrderNo || '',
+        buyerOrderDate: buyerOrderDate || existingMeta.proformaExportData.buyerOrderDate || '',
+        logType,
+        roundLogOutputUnit,
+        roundLogInputUnit,
+        roundLogItems,
+        roundLogSlabRates: isMeasurementMode ? {} : roundLogSlabRates,
+        finalGrandTotal: isMeasurementMode ? 0 : existingMeta.proformaExportData.finalGrandTotal,
+        items: undefined
+      }
       : {
-          eWayBillNo,
-          invoiceNo: liveInvoiceNo,
-          invoiceDate: liveInvoiceDate,
-          gstNumber: gstNumber || '',
-          billOfEntryNo: billOfEntryNo || '',
-          boeDate: boeDate || '',
-          containerNo: containerNo || ''
-        };
+        eWayBillNo,
+        invoiceNo: liveInvoiceNo,
+        invoiceDate: liveInvoiceDate,
+        gstNumber: gstNumber || '',
+        billOfEntryNo: billOfEntryNo || '',
+        boeDate: boeDate || '',
+        containerNo: containerNo || ''
+      };
 
     return {
       id: sheetId,
@@ -1224,39 +1335,55 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       additionalCharges: isMeasurementMode
         ? undefined
         : {
-            carpentry: carpentryCharges,
-            transportation: transportationCharges,
-            planing: planingCharges,
-            planingRatePerCft,
-            sawing: sawingCharges,
-            other: otherCharges,
-            otherLabel: otherChargesLabel
-          },
+          carpentry: carpentryCharges,
+          transportation: transportationCharges,
+          planing: planingCharges,
+          planingRatePerCft,
+          sawing: sawingCharges,
+          other: otherCharges,
+          otherLabel: otherChargesLabel
+        },
       discount: isMeasurementMode
         ? undefined
         : {
-            type: discountMode === 'percentage' ? 'percentage' : 'rupees',
-            value: discountMode === 'percentage' ? discountValue : discountAmount,
-            amount: discountAmount
-          },
+          type: discountMode === 'percentage' ? 'percentage' : 'rupees',
+          value: discountMode === 'percentage' ? discountValue : discountAmount,
+          amount: discountAmount
+        },
       customGstTaxableAmount: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? customGstTaxableAmount : 0),
       gstPercent: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? gstPercent : 0),
       finalGrandTotal: isMeasurementMode
         ? undefined
         : ((finalGrandTotal && finalGrandTotal > 0) ? finalGrandTotal : totalBeforeDiscount),
-      advanceAmount: isMeasurementMode ? undefined : (advanceAmount > 0 ? advanceAmount : undefined),
+      advanceAmount: isMeasurementMode ? undefined : (paymentMode === 'advance' && effectiveAdvanceAmount > 0 ? effectiveAdvanceAmount : undefined),
+      paymentMode: isMeasurementMode ? undefined : paymentMode,
+      paymentMethod: isMeasurementMode || paymentMode === 'credit' ? undefined : paymentMethod,
+      paymentSplit:
+        isMeasurementMode || paymentMode === 'credit' || paymentMethod !== 'split'
+          ? undefined
+          : paymentSplit,
       isConfirmed: isMeasurementMode ? false : isConfirmedRef.current,
       attachedFiles,
       pageOrder,
       isImported: isImportedSheet,
       proformaExportData: syncedExportData,
-      ...(existingMeta
-        ? {
-            paidAmount: isMeasurementMode ? undefined : existingMeta.paidAmount,
-            paymentUpdatedAt: isMeasurementMode ? undefined : existingMeta.paymentUpdatedAt,
-            paymentNote: isMeasurementMode ? undefined : existingMeta.paymentNote
-          }
-        : {})
+      ...(isMeasurementMode
+        ? {}
+        : {
+          paidAmount:
+            paymentMode === 'full'
+              ? ((finalGrandTotal && finalGrandTotal > 0) ? finalGrandTotal : totalBeforeDiscount)
+              : paymentMode === 'advance'
+                ? effectiveAdvanceAmount
+                : 0,
+          paymentUpdatedAt: existingMeta?.paymentUpdatedAt,
+          paymentNote: buildAutoPaymentNote(
+            paymentMode,
+            paymentMethod,
+            paymentSplit,
+            existingMeta?.paymentNote
+          )
+        })
     };
   };
 
@@ -1389,6 +1516,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     gstPercent,
     finalGrandTotal,
     advanceAmount,
+    paymentMode,
+    paymentMethod,
+    paymentSplit,
     invoiceNo,
     eWayBillNo,
     invoiceDate,
@@ -1426,7 +1556,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       scrollY: includeScroll && typeof window !== 'undefined' ? Math.round(window.scrollY) : 0
     });
   };
-  const persistSessionRef = useRef<() => void>(() => {});
+  const persistSessionRef = useRef<() => void>(() => { });
   persistSessionRef.current = () => persistCurrentCalcSession(true);
 
   useEffect(() => {
@@ -1574,6 +1704,39 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     }
   };
 
+  const handleSaveConfirmedBill = async () => {
+    if (isFinalizingStatus) return;
+    if (paymentMode === 'full' && paymentMethod === 'split' && finalGrandTotal > 0 && Math.abs(splitRemainingDiff) > 0.01) {
+      setSplitValidationError(
+        `Cash + UPI + Bank must equal ₹${formatIndianCurrency(finalGrandTotal)} before saving.`
+      );
+      return;
+    }
+    if (paymentMode === 'advance' && paymentMethod === 'split' && splitEnteredTotal > finalGrandTotal + 0.01) {
+      setSplitValidationError(
+        `Advance split cannot exceed ₹${formatIndianCurrency(finalGrandTotal)}.`
+      );
+      return;
+    }
+    setSplitValidationError(null);
+    setIsFinalizingStatus(true);
+    try {
+      isConfirmedRef.current = true;
+      setSaveStatus('saving');
+      const { sheetObj, uid } = prepareSheetSaveSnapshot();
+      dbService.saveDraft(sheetObj);
+      const result = await persistSheetInBackground(sheetObj, uid);
+      if (activeSheetIdRef.current === sheetObj.id) {
+        dbService.saveDraft(result.sheet);
+        persistCurrentCalcSession(true);
+      }
+      setIsBillSavedFeedback(true);
+      setTimeout(() => setIsBillSavedFeedback(false), 2200);
+    } finally {
+      setIsFinalizingStatus(false);
+    }
+  };
+
   // Clear all measurement rows
   const handleClearAll = () => {
     setItems([]);
@@ -1709,11 +1872,16 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setCustomGstTaxableAmount(0);
     setGstPercent(18);
     setAdvanceAmount(0);
+    setPaymentMode('credit');
+    setPaymentMethod('cash');
+    setPaymentSplit({ ...EMPTY_PAYMENT_SPLIT });
+    setSplitValidationError(null);
     setVoucherType('sales');
     setWhatsAppPhoneInput('');
     setWhatsAppRedirectInfo(null);
     setIsProformaModalOpen(false);
     setIsConfirmSectionOpen(false);
+    setIsBillSavedFeedback(false);
     setBillToPhoneError(null);
     setIsExtraBillToOpen(false);
     setErrorMessage(null);
@@ -1881,20 +2049,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       additionalCharges: isMeasurementMode
         ? undefined
         : {
-            carpentry: carpentryCharges,
-            transportation: transportationCharges,
-            planing: planingCharges,
-            planingRatePerCft,
-            sawing: sawingCharges,
-            other: otherCharges,
-            otherLabel: otherChargesLabel
-          },
+          carpentry: carpentryCharges,
+          transportation: transportationCharges,
+          planing: planingCharges,
+          planingRatePerCft,
+          sawing: sawingCharges,
+          other: otherCharges,
+          otherLabel: otherChargesLabel
+        },
       discountAmount: isMeasurementMode ? 0 : discountAmount,
       discountDesc: isMeasurementMode ? undefined : (discountMode === 'percentage' ? `${discountValue}%` : undefined),
       gstPercent: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? gstPercent : 0),
       gstTaxableBase: isMeasurementMode ? 0 : (customGstTaxableAmount > 0 ? gstTaxableBase : 0),
       finalGrandTotal: isMeasurementMode ? 0 : finalGrandTotal,
-      advanceAmount: isMeasurementMode ? undefined : (advanceAmount > 0 ? advanceAmount : undefined),
+      advanceAmount: isMeasurementMode ? undefined : (effectiveAdvanceAmount > 0 ? effectiveAdvanceAmount : undefined),
       gstAmount: isMeasurementMode ? 0 : gstAmount,
       bankHolder: businessSettings?.bankAccountHolder,
       bankName: businessSettings?.bankName,
@@ -2187,7 +2355,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </span>
               )}
               {saveStatus === 'unsaved' && (
-                <span className="badge" style={{ backgroundColor: 'rgba(245, 158, 11, 0.15)', color: '#b45309' }}>
+                <span className="badge" style={{ backgroundColor: '#f4efe6', color: '#462f20', border: '1px solid #dfd5c7' }}>
                   <Clock size={11} /> Saving...
                 </span>
               )}
@@ -2238,69 +2406,17 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         )}
 
         {/* =========================================================================
-            STEP 1: UNIFIED ORDER SETUP (Order Type + Bill To + Timber Type + Date)
+            STEP 1: UNIFIED BILL TO SETUP (Top Header holds Sales/Purchase; Bottom Dock holds Sawn/Round)
             ========================================================================= */}
         {currentStep === 1 && (
-          <div className="calc-unified-setup-wrap">
-            {/* Top Bar: BILL TO (B2C/B2B) pill & Enter GST hint */}
-            <div className="calc-unified-top-bar">
-              <button
-                type="button"
-                className={`calc-billto-pill ${customerType === 'b2b' ? 'is-b2b' : ''}`}
-                onClick={() => setIsExtraBillToOpen((prev) => !prev)}
-                title="Click to edit Ref Number"
-              >
-                <span>BILL TO ({customerType.toUpperCase()})</span>
-                <ChevronDown
-                  size={15}
-                  style={{
-                    transform: isExtraBillToOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.15s ease'
-                  }}
-                />
-              </button>
-              <span className={`calc-b2b-hint-pill ${customerType === 'b2b' ? 'is-b2b' : ''}`}>
-                {customerType === 'b2b' ? '✓ B2B GST Mode Active' : 'Enter GST below for B2B'}
-              </span>
-            </div>
-
+          <div className="calc-unified-setup-wrap calc-step1-wrap">
             {/* Unified White Form Card */}
-            <div className="calc-unified-card">
-              {/* 1. Order Type Toggle Row: Sales vs Purchase */}
-              <div className="calc-toggle-pair">
-                <button
-                  type="button"
-                  className={`calc-toggle-btn ${voucherType === 'sales' ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
-                      setInvoiceStartedAt(new Date().toISOString());
-                    }
-                    setVoucherType('sales');
-                  }}
-                >
-                  <ShoppingCart size={20} strokeWidth={2.2} />
-                  <span>Sales</span>
-                </button>
-                <button
-                  type="button"
-                  className={`calc-toggle-btn ${voucherType === 'purchase' ? 'active' : ''}`}
-                  onClick={() => {
-                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
-                      setInvoiceStartedAt(new Date().toISOString());
-                    }
-                    setVoucherType('purchase');
-                  }}
-                >
-                  <Receipt size={20} strokeWidth={2.2} />
-                  <span>Purchase</span>
-                </button>
-              </div>
-
-              {/* 2. Phone Number (Top, Compulsory) */}
+            <div className="calc-unified-card" style={{ borderRadius: '20px', gap: '0.52rem' }}>
+              {/* 1. Phone Number (Top, Compulsory) */}
               <div style={{ position: 'relative' }}>
-                <div className={`calc-icon-field ${billToPhoneError ? 'has-error' : ''}`}>
+                <div className={`calc-icon-field is-soft ${billToPhoneError ? 'has-error' : ''}`}>
                   <span className="calc-icon-field-icon">
-                    <Phone size={18} strokeWidth={2.2} />
+                    <Phone size={17} strokeWidth={2.2} />
                   </span>
                   <input
                     ref={billToPhoneInputRef}
@@ -2338,7 +2454,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       right: 0,
                       zIndex: 9999,
                       backgroundColor: '#ffffff',
-                      border: '1.5px solid #94a3b8',
+                      border: '1.5px solid #b8a693',
                       borderRadius: '10px',
                       boxShadow: '0 12px 28px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12)',
                       maxHeight: '220px',
@@ -2346,27 +2462,27 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       marginTop: '4px'
                     }}
                   >
-                    <div style={{ padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 800, color: '#475569', backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                    <div style={{ padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 800, color: '#6b5b4c', backgroundColor: '#faf7f2', borderBottom: '1px solid #e8dfd3' }}>
                       Saved Contacts (Click to auto-fill)
                     </div>
                     {phoneSuggestions.map((c, i) => (
                       <div
                         key={i}
                         onMouseDown={() => handleSelectCustomer(c)}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f1f5f9')}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4efe6')}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#ffffff')}
                         style={{
                           padding: '0.5rem 0.65rem',
                           cursor: 'pointer',
                           backgroundColor: '#ffffff',
-                          borderBottom: i < phoneSuggestions.length - 1 ? '1px solid #e2e8f0' : 'none',
+                          borderBottom: i < phoneSuggestions.length - 1 ? '1px solid #e8dfd3' : 'none',
                           transition: 'background 0.15s ease'
                         }}
                       >
-                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0f172a' }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#231710' }}>
                           {c.name}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748b', display: 'flex', gap: '0.65rem', marginTop: '0.1rem', flexWrap: 'wrap', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.74rem', color: '#8a7969', display: 'flex', gap: '0.65rem', marginTop: '0.1rem', flexWrap: 'wrap', fontWeight: 600 }}>
                           {c.phone && <span>📞 {c.phone}</span>}
                           {c.gstin && <span style={{ fontWeight: 700, color: 'var(--primary-700)' }}>GST: {c.gstin}</span>}
                         </div>
@@ -2376,51 +2492,51 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 )}
               </div>
 
-              {/* 3. GST Number (Optional — Auto B2B & Live Fetch) */}
+              {/* 2. GST Number (15-digit) + Separate Side Fetch Button */}
               <div>
-                <div className="calc-icon-field">
-                  <span className="calc-icon-field-icon">
-                    <ShieldCheck size={18} strokeWidth={2.2} />
-                  </span>
-                  <input
-                    type="text"
-                    value={customerGstin}
-                    onChange={(e) => handleCustomerGstinChange(e.target.value)}
-                    onBlur={persistCurrentCustomer}
-                    maxLength={15}
-                    placeholder={customerType === 'b2b' ? '15-Digit GST Number' : 'GST Number (Optional – Auto B2B)'}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        void handleSearchGst();
-                      }
-                    }}
-                  />
-                  {customerGstin.trim().length > 0 && (
-                    <button
-                      type="button"
-                      className="calc-gst-inline-fetch"
-                      onClick={() => void handleSearchGst()}
-                      disabled={isGstSearching}
-                      title="Fetch GSTIN details"
-                    >
-                      <Search size={13} />
-                      <span>{isGstSearching ? 'Fetching...' : 'Fetch'}</span>
-                    </button>
-                  )}
+                <div className="calc-gst-row-split">
+                  <div className="calc-icon-field is-soft">
+                    <span className="calc-icon-field-icon">
+                      <ShieldCheck size={17} strokeWidth={2.2} />
+                    </span>
+                    <input
+                      type="text"
+                      value={customerGstin}
+                      onChange={(e) => handleCustomerGstinChange(e.target.value)}
+                      onBlur={persistCurrentCustomer}
+                      maxLength={15}
+                      placeholder={customerType === 'b2b' ? '15-Digit GST Number (B2B)' : 'GST Number (15-digit)'}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void handleSearchGst();
+                        }
+                      }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="calc-gst-fetch-side-btn"
+                    onClick={() => void handleSearchGst()}
+                    disabled={isGstSearching || !customerGstin.trim()}
+                    title="Fetch GSTIN details"
+                  >
+                    <Search size={14} />
+                    <span>{isGstSearching ? 'Fetching...' : 'Fetch'}</span>
+                  </button>
                 </div>
                 {gstSearchNotice && (
-                  <div style={{ marginTop: '0.3rem', paddingLeft: '0.25rem', fontSize: '0.78rem', fontWeight: 800, color: gstSearchNotice.startsWith('✓') ? '#15803d' : '#b45309' }}>
+                  <div style={{ marginTop: '0.3rem', paddingLeft: '0.25rem', fontSize: '0.76rem', fontWeight: 800, color: gstSearchNotice.startsWith('✓') ? '#15803d' : '#b45309' }}>
                     {gstSearchNotice}
                   </div>
                 )}
               </div>
 
-              {/* 4. Customer / Company Name */}
+              {/* 3. Customer / Company Name */}
               <div style={{ position: 'relative' }}>
-                <div className="calc-icon-field">
+                <div className="calc-icon-field is-soft">
                   <span className="calc-icon-field-icon">
-                    <User size={18} strokeWidth={2.2} />
+                    <User size={17} strokeWidth={2.2} />
                   </span>
                   <input
                     type="text"
@@ -2452,7 +2568,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       right: 0,
                       zIndex: 9999,
                       backgroundColor: '#ffffff',
-                      border: '1.5px solid #94a3b8',
+                      border: '1.5px solid #b8a693',
                       borderRadius: '10px',
                       boxShadow: '0 12px 28px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12)',
                       maxHeight: '220px',
@@ -2460,27 +2576,27 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       marginTop: '4px'
                     }}
                   >
-                    <div style={{ padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 800, color: '#475569', backgroundColor: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                    <div style={{ padding: '0.35rem 0.65rem', fontSize: '0.72rem', fontWeight: 800, color: '#6b5b4c', backgroundColor: '#faf7f2', borderBottom: '1px solid #e8dfd3' }}>
                       {customerType === 'b2b' ? 'Saved Companies (Click to auto-fill)' : 'Saved Customers (Click to auto-fill)'}
                     </div>
                     {customerSuggestions.map((c, i) => (
                       <div
                         key={i}
                         onMouseDown={() => handleSelectCustomer(c)}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f1f5f9')}
+                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f4efe6')}
                         onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#ffffff')}
                         style={{
                           padding: '0.5rem 0.65rem',
                           cursor: 'pointer',
                           backgroundColor: '#ffffff',
-                          borderBottom: i < customerSuggestions.length - 1 ? '1px solid #e2e8f0' : 'none',
+                          borderBottom: i < customerSuggestions.length - 1 ? '1px solid #e8dfd3' : 'none',
                           transition: 'background 0.15s ease'
                         }}
                       >
-                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0f172a' }}>
+                        <div style={{ fontWeight: 800, fontSize: '0.85rem', color: '#231710' }}>
                           {c.name}
                         </div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748b', display: 'flex', gap: '0.65rem', marginTop: '0.1rem', flexWrap: 'wrap', fontWeight: 600 }}>
+                        <div style={{ fontSize: '0.74rem', color: '#8a7969', display: 'flex', gap: '0.65rem', marginTop: '0.1rem', flexWrap: 'wrap', fontWeight: 600 }}>
                           {c.phone && <span>📞 {c.phone}</span>}
                           {c.gstin && <span style={{ fontWeight: 700, color: 'var(--primary-700)' }}>GST: {c.gstin}</span>}
                         </div>
@@ -2490,10 +2606,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 )}
               </div>
 
-              {/* 5. Address / Delivery Site */}
-              <div className="calc-icon-field is-textarea">
+              {/* 4. Address / Delivery Site + Inline Edit Ship To Pill */}
+              <div className="calc-icon-field is-soft is-textarea" style={{ position: 'relative' }}>
                 <span className="calc-icon-field-icon">
-                  <MapPin size={18} strokeWidth={2.2} />
+                  <MapPin size={17} strokeWidth={2.2} />
                 </span>
                 <textarea
                   rows={2}
@@ -2501,14 +2617,35 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   onChange={(e) => setCustomerAddress(e.target.value)}
                   onBlur={persistCurrentCustomer}
                   placeholder="Address / Delivery Site"
+                  style={{ paddingRight: '5.1rem' }}
                 />
+                <button
+                  type="button"
+                  className="calc-inline-shipto-pill"
+                  onClick={() => {
+                    if (!validateBillToPhone()) return;
+                    persistCurrentCustomer();
+                    if (!isShipToTouched) {
+                      syncShipToFromBillTo();
+                    }
+                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
+                      setInvoiceStartedAt(new Date().toISOString());
+                    }
+                    hasProceededPastStep1Ref.current = true;
+                    setCurrentStep(4);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <Edit3 size={11} />
+                  <span>Ship To</span>
+                </button>
               </div>
 
-              {/* 5b. District & State (2 Columns below Address) */}
+              {/* 5. District & State (2 Columns below Address) */}
               <div className="calc-toggle-pair">
-                <div className="calc-icon-field">
+                <div className="calc-icon-field is-soft">
                   <span className="calc-icon-field-icon">
-                    <Building size={17} strokeWidth={2.2} />
+                    <Building size={16} strokeWidth={2.2} />
                   </span>
                   <input
                     type="text"
@@ -2530,9 +2667,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   />
                 </div>
 
-                <div className="calc-icon-field">
+                <div className="calc-icon-field is-soft">
                   <span className="calc-icon-field-icon">
-                    <Truck size={17} strokeWidth={2.2} />
+                    <Truck size={16} strokeWidth={2.2} />
                   </span>
                   <input
                     type="text"
@@ -2557,9 +2694,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
 
               {/* 6. Date Input */}
-              <div className="calc-icon-field">
+              <div className="calc-icon-field is-soft">
                 <span className="calc-icon-field-icon">
-                  <Calendar size={18} strokeWidth={2.2} />
+                  <Calendar size={17} strokeWidth={2.2} />
                 </span>
                 <input
                   type="date"
@@ -2569,71 +2706,51 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 />
               </div>
 
-              {/* 7. Timber Log Type Toggle Row: Sawn Sizes vs Round Logs */}
-              <div className="calc-toggle-pair">
+              {/* Subtle B2C / B2B & Optional Ref Number Toggle Strip */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.05rem 0.2rem 0' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800, color: customerType === 'b2b' ? '#231710' : '#8a7969' }}>
+                  {customerType === 'b2b' ? '✓ BILL TO (B2B GST)' : 'BILL TO (B2C)'}
+                </span>
                 <button
                   type="button"
-                  className={`calc-toggle-btn ${logType === 'cut' ? 'active' : ''}`}
-                  onClick={() => setLogType('cut')}
+                  onClick={() => setIsExtraBillToOpen((prev) => !prev)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    fontSize: '0.7rem',
+                    fontWeight: 800,
+                    color: '#6b5b4c',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    cursor: 'pointer'
+                  }}
                 >
-                  <svg width="24" height="22" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <ellipse cx="7" cy="14" rx="4.5" ry="6" transform="rotate(-12 7 14)" />
-                    <path d="M5.5 8.5 L20 4.5 C22.5 4 25 6.8 25.5 10.2 C26 13.4 24.4 16.2 22 16.8 L8.5 20" />
-                    <ellipse cx="7" cy="14" rx="2.1" ry="3.1" transform="rotate(-12 7 14)" />
-                    <path d="M12 9.5 L22.5 6.8 M13 13 L23.5 10.2 M12.5 16.2 L23 13.5" strokeWidth="1.3" opacity="0.85" />
-                  </svg>
-                  <span>Sawn Sizes</span>
-                </button>
-                <button
-                  type="button"
-                  className={`calc-toggle-btn ${logType === 'round' ? 'active' : ''}`}
-                  onClick={() => setLogType('round')}
-                >
-                  <svg width="24" height="22" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <ellipse cx="7" cy="14" rx="4.5" ry="6" transform="rotate(-12 7 14)" />
-                    <path d="M5.5 8.5 L20 4.5 C22.5 4 25 6.8 25.5 10.2 C26 13.4 24.4 16.2 22 16.8 L8.5 20" />
-                    <circle cx="7" cy="14" r="1.4" />
-                    <path d="M12.5 8.5 L16 7.5 M16.5 12.2 L22 10.6 M12 15.8 L17.5 14.3" strokeWidth="1.3" opacity="0.85" />
-                  </svg>
-                  <span>Round Logs</span>
+                  <span>{referenceNumber}</span>
+                  <ChevronDown
+                    size={13}
+                    style={{
+                      transform: isExtraBillToOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                      transition: 'transform 0.15s ease'
+                    }}
+                  />
                 </button>
               </div>
 
-              {/* Round Logs Output Unit Selector (shown when Round Logs is selected) */}
-              {logType === 'round' && (
-                <div className="calc-round-unit-bar">
-                  <button
-                    type="button"
-                    className={`calc-round-unit-btn ${roundLogOutputUnit === 'CFT' ? 'active' : ''}`}
-                    onClick={() => handleSwitchRoundLogOutputUnit('CFT')}
-                  >
-                    <span>CFT</span>
-                    <span style={{ fontWeight: 600, fontSize: '0.75rem', opacity: 0.8 }}>(Cubic Feet)</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`calc-round-unit-btn ${roundLogOutputUnit === 'CBM' ? 'active' : ''}`}
-                    onClick={() => handleSwitchRoundLogOutputUnit('CBM')}
-                  >
-                    <span>CBM</span>
-                    <span style={{ fontWeight: 600, fontSize: '0.75rem', opacity: 0.8 }}>(Cubic Meters)</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Optional Collapsible Ref Number Details (toggled by BILL TO pill) */}
               {isExtraBillToOpen && (
-                <div style={{ paddingTop: '0.25rem', borderTop: '1px dashed #cbd5e1' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', fontWeight: 800, color: '#475569', marginBottom: '0.2rem' }}>
-                    <Hash size={13} color="var(--primary-600)" /> Ref Number
-                  </label>
-                  <input
-                    type="text"
-                    value={referenceNumber}
-                    onChange={(e) => setReferenceNumber(e.target.value)}
-                    placeholder="REF-"
-                    style={{ fontWeight: 700, fontSize: '0.86rem', color: 'var(--text-main)', width: '100%', boxSizing: 'border-box' }}
-                  />
+                <div style={{ paddingTop: '0.25rem', borderTop: '1px dashed #dfd5c7' }}>
+                  <div className="calc-icon-field is-soft" style={{ minHeight: '38px' }}>
+                    <span className="calc-icon-field-icon">
+                      <Hash size={14} />
+                    </span>
+                    <input
+                      type="text"
+                      value={referenceNumber}
+                      onChange={(e) => setReferenceNumber(e.target.value)}
+                      placeholder="REF-"
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -2983,45 +3100,36 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         )}
 
         {/* =========================================================================
-            STEP 7: CHARGES, ACTIONS, CONFIRM / ENQUIRY & INLINE DISCOUNT/ADVANCE
+            STEP 7: CHARGES, CONFIRM / ENQUIRY, INLINE DISCOUNT/ADVANCE & ACTION STRIP
             ========================================================================= */}
         {currentStep === 7 && (
           <div className="calc-unified-setup-wrap">
-            {/* Top Bar */}
-            <div className="calc-unified-top-bar">
-              <span className="calc-billto-pill" style={{ cursor: 'default' }}>
-                CHARGES &amp; TAX
-              </span>
-              <span className="calc-b2b-hint-pill">
-                Timber: ₹{formatIndianCurrency(activeTimberSubtotal)}
-              </span>
-            </div>
-
-            {/* Unified Compact Charges Card */}
-            <div className="calc-unified-card is-compact">
-              {/* 1. Plaining & Milling Charges */}
-              <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '0.5rem 0.6rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
-                    <Sparkles size={14} color="var(--primary-800)" /> Plaining &amp; Milling
+            {/* Compact Horizontal Charges List + GST Row */}
+            <div className="calc-charge-list-card">
+              {/* 1. Planing & Milling */}
+              <div className="calc-charge-row">
+                <div className="calc-charge-row-label">
+                  <span className="calc-charge-row-title">Plaining &amp; Milling</span>
+                  <span className="calc-charge-row-sub">
+                    {activeTotalVolume > 0 ? activeTotalVolume.toFixed(3) : '0.000'} {activeVolumeUnit}
+                    {planingCharges > 0 ? ` = ₹${formatIndianCurrency(planingCharges)}` : ''}
                   </span>
-                  <button
-                    type="button"
-                    className="calc-gst-inline-fetch"
-                    onClick={() => setPlaningInputMode((prev) => (prev === 'rate' ? 'total' : 'rate'))}
-                    style={{ fontSize: '0.72rem', padding: '0.24rem 0.6rem' }}
-                  >
-                    {planingInputMode === 'rate' ? `Rate / ${activeVolumeUnit} ⇄` : 'Total ₹ ⇄'}
-                  </button>
                 </div>
-
-                {planingInputMode === 'rate' ? (
-                  <div className="calc-icon-field">
-                    <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
+                <button
+                  type="button"
+                  className="calc-charge-unit-pill"
+                  onClick={() => setPlaningInputMode((prev) => (prev === 'rate' ? 'total' : 'rate'))}
+                  title="Switch between Rate per unit and Total amount"
+                >
+                  {planingInputMode === 'rate' ? `${activeVolumeUnit} ⇄` : '₹ Total ⇄'}
+                </button>
+                <div className="calc-charge-input-pill">
+                  <span>₹</span>
+                  {planingInputMode === 'rate' ? (
                     <input
                       type="number"
                       step="any"
-                      placeholder={`Rate per ${activeVolumeUnit}`}
+                      placeholder="0"
                       value={planingRatePerCft === 0 ? '' : planingRatePerCft}
                       onChange={(e) => {
                         const rate = Math.max(0, parseFloat(e.target.value) || 0);
@@ -3029,16 +3137,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         setPlaningCharges(Math.round(activeTotalVolume * rate * 100) / 100);
                       }}
                     />
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569', whiteSpace: 'nowrap' }}>
-                      / {activeVolumeUnit}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="calc-icon-field">
-                    <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
+                  ) : (
                     <input
                       type="number"
-                      placeholder="Total Planing Charges"
+                      placeholder="0"
                       value={planingCharges === 0 ? '' : planingCharges}
                       onChange={(e) => {
                         const val = Math.max(0, Number(e.target.value) || 0);
@@ -3050,405 +3152,478 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         }
                       }}
                     />
-                  </div>
-                )}
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#475569', fontWeight: 700, padding: '0 0.15rem' }}>
-                  <span>Timber Volume: {activeTotalVolume > 0 ? activeTotalVolume.toFixed(3) : '0.000'} {activeVolumeUnit}</span>
-                  {planingCharges > 0 && <span style={{ color: '#0f172a', fontWeight: 800 }}>₹{formatIndianCurrency(planingCharges)}</span>}
+                  )}
                 </div>
               </div>
 
-              {/* 2. Carpentry Charges */}
-              <div className="calc-icon-field">
-                <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
-                <input
-                  type="number"
-                  placeholder="Carpentry Charges"
-                  value={carpentryCharges === 0 ? '' : carpentryCharges}
-                  onChange={(e) => setCarpentryCharges(Math.max(0, Number(e.target.value) || 0))}
-                />
-              </div>
-
-              {/* 3. Transportation Charges */}
-              <div className="calc-icon-field">
-                <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
-                <input
-                  type="number"
-                  placeholder="Transportation Charges"
-                  value={transportationCharges === 0 ? '' : transportationCharges}
-                  onChange={(e) => setTransportationCharges(Math.max(0, Number(e.target.value) || 0))}
-                />
-              </div>
-
-              {/* 4. Other Charges */}
-              <div className="calc-icon-field">
-                <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
-                <input
-                  type="number"
-                  placeholder="Other Charges Amount"
-                  value={otherCharges === 0 ? '' : otherCharges}
-                  onChange={(e) => setOtherCharges(Math.max(0, Number(e.target.value) || 0))}
-                />
-              </div>
-
-              {/* 5. GST Taxable Base & Summary */}
-              <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '0.5rem 0.6rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                <div className="calc-icon-field">
-                  <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
+              {/* 2. Carpentry */}
+              <div className="calc-charge-row">
+                <div className="calc-charge-row-label">
+                  <span className="calc-charge-row-title">Carpentry</span>
+                </div>
+                <div className="calc-charge-input-pill">
+                  <span>₹</span>
                   <input
                     type="number"
-                    placeholder="GST Taxable Base (0.00)"
+                    placeholder="0"
+                    value={carpentryCharges === 0 ? '' : carpentryCharges}
+                    onChange={(e) => setCarpentryCharges(Math.max(0, Number(e.target.value) || 0))}
+                  />
+                </div>
+              </div>
+
+              {/* 3. Transportation */}
+              <div className="calc-charge-row">
+                <div className="calc-charge-row-label">
+                  <span className="calc-charge-row-title">Transportation</span>
+                </div>
+                <div className="calc-charge-input-pill">
+                  <span>₹</span>
+                  <input
+                    type="number"
+                    placeholder="0"
+                    value={transportationCharges === 0 ? '' : transportationCharges}
+                    onChange={(e) => setTransportationCharges(Math.max(0, Number(e.target.value) || 0))}
+                  />
+                </div>
+              </div>
+
+              {/* 4. Other charges */}
+              <div className="calc-charge-row">
+                <div className="calc-charge-row-label">
+                  <span className="calc-charge-row-title">Other charges</span>
+                </div>
+                <div className="calc-charge-input-pill">
+                  <span>₹</span>
+                  <input
+                    type="number"
+                    placeholder="0"
+                    value={otherCharges === 0 ? '' : otherCharges}
+                    onChange={(e) => setOtherCharges(Math.max(0, Number(e.target.value) || 0))}
+                  />
+                </div>
+              </div>
+
+              {/* 5. GST Taxable Base | GST % | Running Total */}
+              <div className="calc-gst-summary-row">
+                <div className="calc-charge-input-pill" style={{ width: '100%', height: 'auto', minHeight: '44px' }}>
+                  <span>₹</span>
+                  <input
+                    type="number"
+                    placeholder="Taxable Base"
                     value={customGstTaxableAmount === 0 ? '' : customGstTaxableAmount}
                     onChange={(e) => setCustomGstTaxableAmount(Math.max(0, Number(e.target.value) || 0))}
                   />
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.75rem', fontWeight: 700, color: '#475569', padding: '0 0.15rem' }}>
-                  <span>Taxable Base: <strong style={{ color: '#0f172a' }}>₹{formatIndianCurrency(gstTaxableBase)}</strong></span>
-                  <span style={{ color: '#0f172a', fontWeight: 800 }}>GST ({gstPercent}%): +₹{formatIndianCurrency(gstAmount)}</span>
+
+                <div className="calc-gst-badge" title={`GST Rate: ${gstPercent}%`}>
+                  {gstPercent}%
+                </div>
+
+                <div className="calc-gst-total-box">
+                  <span style={{ fontSize: '0.88rem', fontWeight: 900, color: '#231710', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
+                    ₹{formatIndianCurrency(totalBeforeDiscount)}
+                  </span>
+                  <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#8a7969', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
+                    +{gstPercent}% GST ₹{formatIndianCurrency(gstAmount)}
+                  </span>
                 </div>
               </div>
+            </div>
 
-              {/* Compact Running Total Banner */}
-              <div style={{ background: '#f1f5f9', padding: '0.45rem 0.7rem', borderRadius: '10px', border: '1px dashed #94a3b8', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
-                <span style={{ fontSize: '0.78rem', color: '#475569', fontWeight: 700 }}>
-                  Timber: <strong style={{ color: '#0f172a' }}>₹{formatIndianCurrency(activeTimberSubtotal)}</strong>
-                  {additionalChargesTotal > 0 ? (
-                    <> + Charges: <strong style={{ color: '#0f172a' }}>₹{formatIndianCurrency(additionalChargesTotal)}</strong></>
-                  ) : null}
-                </span>
-                <strong style={{ fontSize: '0.88rem', color: '#0f172a', fontWeight: 800 }}>
-                  Total (with Tax): ₹{formatIndianCurrency(totalBeforeDiscount)}
-                </strong>
-              </div>
+            {/* Enquiry & Confirm / Confirmed Buttons Row */}
+            <div className="calc-toggle-pair">
+              <button
+                type="button"
+                disabled={isFinalizingStatus}
+                className="calc-toggle-btn"
+                style={{ minHeight: '44px', fontSize: '0.94rem' }}
+                onClick={() => void handleFinalizeSheetStatus(false)}
+              >
+                <Clock size={16} />
+                <span>Enquiry</span>
+              </button>
 
-              {/* Action Buttons Row: WhatsApp | Share | Print | Preview */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
-                <button
-                  type="button"
-                  onClick={handleShareWhatsApp}
-                  disabled={isSendingWhatsApp}
-                  title="Sends direct Invoice link to customer's WhatsApp number"
-                  style={{
-                    backgroundColor: '#25D366',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '10px',
-                    minHeight: '44px',
-                    padding: '0.32rem 0.2rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    cursor: isSendingWhatsApp ? 'wait' : 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.1rem',
-                    lineHeight: 1.15
-                  }}
-                >
-                  <WhatsAppLogo size={15} />
-                  <span>{isSendingWhatsApp ? 'Opening...' : 'WhatsApp'}</span>
-                  {(customerPhone || consigneePhone) && (
-                    <span style={{ fontSize: '0.54rem', fontWeight: 700, opacity: 0.92, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {(customerPhone || consigneePhone).trim()}
-                    </span>
-                  )}
-                </button>
+              <button
+                type="button"
+                disabled={isFinalizingStatus}
+                className={`calc-toggle-btn ${isConfirmSectionOpen ? 'active' : ''}`}
+                style={{ minHeight: '44px', fontSize: '0.94rem' }}
+                onClick={() => void handleFinalizeSheetStatus(true)}
+              >
+                <CheckCircle size={16} />
+                <span>{isConfirmSectionOpen ? 'Confirmed' : 'Confirm'}</span>
+              </button>
+            </div>
 
-                <button
-                  type="button"
-                  onClick={handleSharePdf}
-                  disabled={isSharingPdf}
-                  title="Share Proforma Invoice PDF"
-                  style={{
-                    backgroundColor: '#ffffff',
-                    color: '#0f172a',
-                    border: '1.5px solid #cbd5e1',
-                    borderRadius: '10px',
-                    minHeight: '44px',
-                    padding: '0.32rem 0.2rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    cursor: isSharingPdf ? 'wait' : 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.14rem',
-                    lineHeight: 1.15
-                  }}
-                >
-                  <Share2 size={15} />
-                  <span>{isSharingPdf ? 'Sharing...' : 'Share'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handlePrint}
-                  title="Sends official Proforma Invoice directly to printer"
-                  style={{
-                    background: 'linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%)',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
-                    borderRadius: '10px',
-                    minHeight: '44px',
-                    padding: '0.32rem 0.2rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.14rem',
-                    lineHeight: 1.15
-                  }}
-                >
-                  <Printer size={15} />
-                  <span>Print</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsProformaModalOpen(true)}
-                  title="Preview full Proforma Invoice"
-                  style={{
-                    backgroundColor: '#ffffff',
-                    color: '#0f172a',
-                    border: '1.5px solid #cbd5e1',
-                    borderRadius: '10px',
-                    minHeight: '44px',
-                    padding: '0.32rem 0.2rem',
-                    fontSize: '0.72rem',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.14rem',
-                    lineHeight: 1.15
-                  }}
-                >
-                  <FileText size={15} />
-                  <span>Preview</span>
-                </button>
-              </div>
-
-              {renderWhatsAppRedirectBanner()}
-
-              {/* Confirm & Enquiry Action Row right below buttons */}
-              <div className="calc-toggle-pair" style={{ marginTop: '0.1rem' }}>
-                <button
-                  type="button"
-                  disabled={isFinalizingStatus}
-                  className="calc-toggle-btn active"
-                  onClick={() => void handleFinalizeSheetStatus(true)}
-                >
-                  <CheckCircle size={17} />
-                  <span>{isConfirmSectionOpen ? 'Confirmed ✓' : 'Confirm'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={isFinalizingStatus}
-                  className="calc-toggle-btn"
-                  onClick={() => void handleFinalizeSheetStatus(false)}
-                >
-                  <Clock size={17} />
-                  <span>Enquiry</span>
-                </button>
-              </div>
-
-              {/* Inline Confirmed Section (Discount, Advance, PDF & New Sheet — expands right below Confirm/Enquiry) */}
-              {isConfirmSectionOpen && (
-                <div
-                  ref={confirmSectionRef}
-                  style={{
-                    marginTop: '0.25rem',
-                    paddingTop: '0.55rem',
-                    borderTop: '1.5px solid #cbd5e1',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.45rem'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
-                    <span style={{ fontSize: '0.76rem', fontWeight: 900, color: '#0f172a', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      Discount &amp; Advance
-                    </span>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
-                      Bill Total: ₹{formatIndianCurrency(totalBeforeDiscount)}
-                    </span>
+            {/* Expanded Confirmed Panel: To Pay / Discount, Advance & Balance Due, Save Bill */}
+            {isConfirmSectionOpen && (
+              <div ref={confirmSectionRef} className="calc-confirmed-panel">
+                {/* Discount Toggle + Amount Input */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem' }}>
+                  <div style={{ display: 'inline-flex', borderRadius: '9px', border: '1px solid #dfd5c7', overflow: 'hidden', background: '#faf7f2', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiscountMode('target_payable');
+                        setDiscountType('rupees');
+                        if (discountAmount > 0) {
+                          setTargetPayableAmount(String(Math.max(0, Math.round((totalBeforeDiscount - discountAmount) * 100) / 100)));
+                        }
+                      }}
+                      style={{
+                        padding: '0.3rem 0.65rem',
+                        fontSize: '0.76rem',
+                        fontWeight: 800,
+                        background: discountMode === 'target_payable' ? 'linear-gradient(180deg, #462f20 0%, #231710 100%)' : 'transparent',
+                        color: discountMode === 'target_payable' ? '#ffffff' : '#462f20',
+                        border: 'none',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      To Pay
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDiscountMode('rupees');
+                        setDiscountType('rupees');
+                        setDiscountValue(discountAmount);
+                      }}
+                      style={{
+                        padding: '0.3rem 0.65rem',
+                        fontSize: '0.76rem',
+                        fontWeight: 800,
+                        background: discountMode === 'rupees' ? 'linear-gradient(180deg, #462f20 0%, #231710 100%)' : 'transparent',
+                        color: discountMode === 'rupees' ? '#ffffff' : '#462f20',
+                        border: 'none',
+                        borderLeft: '1px solid #dfd5c7',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      Discount
+                    </button>
                   </div>
 
-                  {/* Discount Input Box */}
-                  <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '0.5rem 0.6rem', display: 'flex', flexDirection: 'column', gap: '0.38rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
-                      <div style={{ display: 'inline-flex', borderRadius: '8px', border: '1px solid #cbd5e1', overflow: 'hidden', background: '#ffffff' }}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDiscountMode('target_payable');
-                            setDiscountType('rupees');
-                            if (discountAmount > 0) {
-                              setTargetPayableAmount(String(Math.max(0, Math.round((totalBeforeDiscount - discountAmount) * 100) / 100)));
-                            }
-                          }}
-                          style={{
-                            padding: '0.26rem 0.65rem',
-                            fontSize: '0.74rem',
-                            fontWeight: 800,
-                            background: discountMode === 'target_payable' ? 'linear-gradient(180deg, #334155 0%, #0f172a 100%)' : '#ffffff',
-                            color: discountMode === 'target_payable' ? '#ffffff' : '#1e293b',
-                            border: 'none',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Total to Pay (₹)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDiscountMode('rupees');
-                            setDiscountType('rupees');
-                            setDiscountValue(discountAmount);
-                          }}
-                          style={{
-                            padding: '0.26rem 0.65rem',
-                            fontSize: '0.74rem',
-                            fontWeight: 800,
-                            background: discountMode === 'rupees' ? 'linear-gradient(180deg, #334155 0%, #0f172a 100%)' : '#ffffff',
-                            color: discountMode === 'rupees' ? '#ffffff' : '#1e293b',
-                            border: 'none',
-                            borderLeft: '1px solid #cbd5e1',
-                            cursor: 'pointer'
-                          }}
-                        >
-                          Flat Discount ₹
-                        </button>
-                      </div>
-
-                      {((discountMode === 'target_payable' && (targetPayableAmount !== '' || discountAmount > 0)) ||
-                        (discountMode !== 'target_payable' && discountValue > 0)) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTargetPayableAmount('');
-                            setDiscountValue(0);
-                          }}
-                          style={{ background: 'none', border: 'none', fontSize: '0.72rem', fontWeight: 800, color: '#dc2626', cursor: 'pointer' }}
-                        >
-                          Clear
-                        </button>
-                      )}
-                    </div>
-
+                  <div className="calc-charge-input-pill" style={{ flex: 1, maxWidth: '175px' }}>
+                    <span>₹</span>
                     {discountMode === 'target_payable' ? (
-                      <div className="calc-icon-field">
-                        <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
-                        <input
-                          type="number"
-                          value={targetPayableAmount}
-                          placeholder={totalBeforeDiscount > 0 ? `Total customer will pay (e.g. ${Math.floor(totalBeforeDiscount)})` : 'Total customer will pay'}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setTargetPayableAmount(val);
-                            if (val && !isNaN(Number(val))) {
-                              const num = Number(val);
-                              if (num < totalBeforeDiscount) {
-                                setDiscountValue(Math.max(0, Math.round((totalBeforeDiscount - num) * 100) / 100));
-                              } else {
-                                setDiscountValue(0);
-                              }
+                      <input
+                        type="number"
+                        value={targetPayableAmount}
+                        placeholder="Final amount"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setTargetPayableAmount(val);
+                          if (val && !isNaN(Number(val))) {
+                            const num = Number(val);
+                            if (num < totalBeforeDiscount) {
+                              setDiscountValue(Math.max(0, Math.round((totalBeforeDiscount - num) * 100) / 100));
                             } else {
                               setDiscountValue(0);
                             }
-                          }}
-                        />
-                      </div>
+                          } else {
+                            setDiscountValue(0);
+                          }
+                        }}
+                      />
                     ) : (
-                      <div className="calc-icon-field">
-                        <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
-                        <input
-                          type="number"
-                          value={discountValue === 0 ? '' : discountValue}
-                          placeholder="Direct discount amount (₹)"
-                          onChange={(e) => setDiscountValue(Math.max(0, Number(e.target.value) || 0))}
-                        />
-                      </div>
+                      <input
+                        type="number"
+                        value={discountValue === 0 ? '' : discountValue}
+                        placeholder="Discount ₹"
+                        onChange={(e) => setDiscountValue(Math.max(0, Number(e.target.value) || 0))}
+                      />
                     )}
+                  </div>
+                </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 700, color: '#475569', padding: '0 0.15rem' }}>
-                      <span>
-                        Discount: <strong style={{ color: discountAmount > 0 ? '#15803d' : '#475569' }}>-₹{formatIndianCurrency(discountAmount)}</strong>
-                        {discountAmount > 0 && totalBeforeDiscount > 0 && (
-                          <span style={{ fontSize: '0.72rem', fontWeight: 800, marginLeft: '0.25rem', color: '#16a34a' }}>
-                            ({Math.round((discountAmount / totalBeforeDiscount) * 1000) / 10}%)
-                          </span>
-                        )}
+                {/* Payable Summary Row */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem', padding: '0.1rem 0.15rem' }}>
+                  <span style={{ color: '#6b5b4c', fontWeight: 700 }}>
+                    Payable
+                    {discountAmount > 0 && (
+                      <span style={{ fontSize: '0.72rem', color: '#15803d', fontWeight: 800, marginLeft: '0.35rem' }}>
+                        (-₹{formatIndianCurrency(discountAmount)})
                       </span>
-                      <span>
-                        Payable: <strong style={{ color: '#0f172a', fontSize: '0.88rem' }}>₹{formatIndianCurrency(finalGrandTotal)}</strong>
-                      </span>
+                    )}
+                  </span>
+                  <strong style={{ fontSize: '0.98rem', fontWeight: 900, color: '#231710' }}>
+                    ₹{formatIndianCurrency(finalGrandTotal)}
+                  </strong>
+                </div>
+
+                {/* 3-Card Payment Status Selector: Full Paid | Advance | Credit */}
+                <div className="calc-pay-mode-grid">
+                  <button
+                    type="button"
+                    className={`calc-pay-mode-card is-full ${paymentMode === 'full' ? 'active' : ''}`}
+                    onClick={() => {
+                      setPaymentMode('full');
+                      setAdvanceAmount(0);
+                      setSplitValidationError(null);
+                    }}
+                  >
+                    <span className="calc-pay-mode-dot" />
+                    <strong>Full Paid</strong>
+                    <span>Cash / UPI</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`calc-pay-mode-card is-advance ${paymentMode === 'advance' ? 'active' : ''}`}
+                    onClick={() => {
+                      setPaymentMode('advance');
+                      setSplitValidationError(null);
+                    }}
+                  >
+                    <span className="calc-pay-mode-dot" />
+                    <strong>Advance</strong>
+                    <span>Part paid</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`calc-pay-mode-card is-credit ${paymentMode === 'credit' ? 'active' : ''}`}
+                    onClick={() => {
+                      setPaymentMode('credit');
+                      setAdvanceAmount(0);
+                      setPaymentSplit({ ...EMPTY_PAYMENT_SPLIT });
+                      setSplitValidationError(null);
+                    }}
+                  >
+                    <span className="calc-pay-mode-dot" />
+                    <strong>Credit</strong>
+                    <span>Pay later</span>
+                  </button>
+                </div>
+
+                {/* Paid By Method Pills (Cash | UPI | Bank | Split) when Full Paid or Advance */}
+                {(paymentMode === 'full' || paymentMode === 'advance') && (
+                  <div className="calc-paid-by-row">
+                    <span className="calc-paid-by-label">Paid by</span>
+                    <div className="calc-paid-by-pills">
+                      {([
+                        { key: 'cash', label: 'Cash' },
+                        { key: 'upi', label: 'UPI' },
+                        { key: 'bank', label: 'Bank' },
+                        { key: 'split', label: 'Split' }
+                      ] as const).map(({ key, label }) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`calc-paid-by-pill ${paymentMethod === key ? 'active' : ''}`}
+                          onClick={() => {
+                            if (paymentMode === 'advance' && paymentMethod === 'split' && key !== 'split' && splitEnteredTotal > 0) {
+                              setAdvanceAmount(splitEnteredTotal);
+                            }
+                            setPaymentMethod(key);
+                            setSplitValidationError(null);
+                          }}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
                   </div>
+                )}
 
-                  {/* Advance Paid Box */}
-                  <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '0.5rem 0.6rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a' }}>Advance Paid (₹)</span>
+                {/* Split Payment Breakdown Card (Cash + UPI + Bank) */}
+                {(paymentMode === 'full' || paymentMode === 'advance') && paymentMethod === 'split' && (
+                  <div className="calc-split-card">
+                    {([
+                      { key: 'cash', label: 'Cash', dotClass: 'is-cash' },
+                      { key: 'upi', label: 'UPI', dotClass: 'is-upi' },
+                      { key: 'bank', label: 'Bank', dotClass: 'is-bank' }
+                    ] as const).map(({ key, label, dotClass }) => {
+                      const val = paymentSplit[key] || 0;
+                      return (
+                        <div key={key} className="calc-split-row">
+                          <span className="calc-split-label">
+                            <span className={`calc-split-dot ${dotClass}`} />
+                            {label}
+                          </span>
+                          <div className="calc-split-input-pill">
+                            <span>₹</span>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="any"
+                              value={val === 0 ? '' : val}
+                              placeholder="0"
+                              onChange={(e) => {
+                                const parsed = Math.max(0, Number(e.target.value) || 0);
+                                const nextSplit = { ...paymentSplit, [key]: parsed };
+                                setPaymentSplit(nextSplit);
+                                if (paymentMode === 'advance') {
+                                  const nextSum = Math.round(((nextSplit.cash || 0) + (nextSplit.upi || 0) + (nextSplit.bank || 0)) * 100) / 100;
+                                  setAdvanceAmount(nextSum);
+                                }
+                                setSplitValidationError(null);
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {/* Live Split Match / Difference Notice */}
+                    {paymentMode === 'full' ? (
+                      splitRemainingDiff > 0.01 ? (
+                        <div className="calc-split-notice is-warn">
+                          ₹{formatIndianCurrency(splitRemainingDiff)} still to enter (Cash + UPI + Bank must equal ₹{formatIndianCurrency(finalGrandTotal)})
+                        </div>
+                      ) : splitRemainingDiff < -0.01 ? (
+                        <div className="calc-split-notice is-error">
+                          ₹{formatIndianCurrency(Math.abs(splitRemainingDiff))} extra entered (Cash + UPI + Bank must equal ₹{formatIndianCurrency(finalGrandTotal)})
+                        </div>
+                      ) : finalGrandTotal > 0 ? (
+                        <div className="calc-split-notice is-ok">
+                          ✓ Split matched (Cash + UPI + Bank = ₹{formatIndianCurrency(finalGrandTotal)})
+                        </div>
+                      ) : null
+                    ) : splitEnteredTotal > finalGrandTotal + 0.01 ? (
+                      <div className="calc-split-notice is-error">
+                        ₹{formatIndianCurrency(splitEnteredTotal - finalGrandTotal)} over Payable (Advance split cannot exceed ₹{formatIndianCurrency(finalGrandTotal)})
+                      </div>
+                    ) : splitEnteredTotal > 0 ? (
+                      <div className="calc-split-notice is-ok">
+                        ✓ Advance split: ₹{formatIndianCurrency(splitEnteredTotal)} • Balance due ₹{formatIndianCurrency(remainingPayableAmount)}
+                      </div>
+                    ) : (
+                      <div className="calc-split-notice is-warn">
+                        Enter Cash, UPI &amp; Bank amounts received for Advance
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Advance Paid Input (shown when Advance / Part paid is active with single payment method) */}
+                {paymentMode === 'advance' && paymentMethod !== 'split' && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#231710' }}>
+                      Advance Paid
                       {advanceAmount > 0 && (
                         <button
                           type="button"
                           onClick={() => setAdvanceAmount(0)}
-                          style={{ background: 'none', border: 'none', fontSize: '0.72rem', fontWeight: 800, color: '#dc2626', cursor: 'pointer' }}
+                          style={{ background: 'none', border: 'none', color: '#dc2626', fontSize: '0.7rem', fontWeight: 800, marginLeft: '0.4rem', cursor: 'pointer' }}
                         >
                           Clear
                         </button>
                       )}
-                    </div>
-                    <div className="calc-icon-field">
-                      <span className="calc-icon-field-icon" style={{ fontWeight: 800, fontSize: '0.95rem' }}>₹</span>
+                    </span>
+                    <div className="calc-charge-input-pill" style={{ width: '145px' }}>
+                      <span>₹</span>
                       <input
                         type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
                         value={advanceAmount === 0 ? '' : advanceAmount}
-                        placeholder="Enter advance amount (if any)"
+                        placeholder="0"
                         onChange={(e) => setAdvanceAmount(Math.max(0, Number(e.target.value) || 0))}
                       />
                     </div>
-                    {advanceAmount > 0 && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.76rem', fontWeight: 700, color: '#475569', padding: '0 0.15rem' }}>
-                        <span>Advance: <strong style={{ color: '#15803d' }}>-₹{formatIndianCurrency(advanceAmount)}</strong></span>
-                        <span>Remaining: <strong style={{ color: '#0f172a', fontSize: '0.88rem' }}>₹{formatIndianCurrency(remainingPayableAmount)}</strong></span>
-                      </div>
-                    )}
                   </div>
+                )}
 
-                  {/* Share & New Sheet Buttons */}
-                  <div className="calc-toggle-pair">
-                    <button
-                      type="button"
-                      className="calc-toggle-btn"
-                      disabled={isSharingPdf}
-                      onClick={handleSharePdf}
-                    >
-                      <Share2 size={17} />
-                      <span>{isSharingPdf ? 'Sharing...' : 'Share'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="calc-toggle-btn active"
-                      onClick={() => void handleCompleteConfirmedDiscount()}
-                    >
-                      <FilePlus size={17} />
-                      <span>New Sheet</span>
-                    </button>
+                {/* 2-Column Received & Balance Due Tiles */}
+                <div className="calc-split-metrics">
+                  <div className="calc-metric-box is-received">
+                    <span style={{ fontSize: '0.7rem', fontWeight: 700 }}>Received</span>
+                    <strong style={{ fontSize: '0.94rem', fontWeight: 900 }}>₹{formatIndianCurrency(displayedReceivedAmount)}</strong>
+                  </div>
+                  <div className="calc-metric-box is-due">
+                    <span style={{ fontSize: '0.7rem', fontWeight: 700 }}>Balance due</span>
+                    <strong style={{ fontSize: '0.94rem', fontWeight: 900 }}>₹{formatIndianCurrency(remainingPayableAmount)}</strong>
                   </div>
                 </div>
-              )}
+
+                {splitValidationError && (
+                  <div className="calc-split-notice is-error" style={{ marginTop: 0 }}>
+                    {splitValidationError}
+                  </div>
+                )}
+
+                {/* Save Bill Button (Obsidian Titanium Theme) */}
+                <button
+                  type="button"
+                  disabled={isFinalizingStatus}
+                  className="btn btn-primary"
+                  onClick={() => void handleSaveConfirmedBill()}
+                  style={{ width: '100%', justifyContent: 'center', minHeight: '42px', fontSize: '0.88rem', fontWeight: 800 }}
+                >
+                  <Save size={16} />
+                  <span>{isBillSavedFeedback ? '✓ Bill Saved' : 'Save Bill'}</span>
+                </button>
+              </div>
+            )}
+
+            {/* 4-Icon Quick Action Bar: WhatsApp | Share PDF | Print | Preview */}
+            <div className="calc-quick-icon-strip">
+              <button
+                type="button"
+                className="calc-quick-icon-btn"
+                onClick={handleShareWhatsApp}
+                disabled={isSendingWhatsApp}
+                title="Sends direct Invoice link to customer's WhatsApp number"
+              >
+                <span className="calc-quick-icon-tile is-wa">
+                  <WhatsAppLogo size={18} />
+                </span>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800 }}>
+                  {isSendingWhatsApp ? 'Opening...' : 'WhatsApp'}
+                </span>
+                {(customerPhone || consigneePhone) && (
+                  <span style={{ fontSize: '0.56rem', fontWeight: 700, color: '#8a7969', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {(customerPhone || consigneePhone).trim()}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                className="calc-quick-icon-btn"
+                onClick={handleSharePdf}
+                disabled={isSharingPdf}
+                title="Share Proforma Invoice PDF"
+              >
+                <span className="calc-quick-icon-tile is-share">
+                  <Share2 size={17} />
+                </span>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800 }}>
+                  {isSharingPdf ? 'Sharing...' : 'Share PDF'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="calc-quick-icon-btn"
+                onClick={handlePrint}
+                title="Sends official Proforma Invoice directly to printer"
+              >
+                <span className="calc-quick-icon-tile is-print">
+                  <Printer size={17} />
+                </span>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800 }}>Print</span>
+              </button>
+
+              <button
+                type="button"
+                className="calc-quick-icon-btn"
+                onClick={() => setIsProformaModalOpen(true)}
+                title="Preview full Proforma Invoice"
+              >
+                <span className="calc-quick-icon-tile is-preview">
+                  <Eye size={17} />
+                </span>
+                <span style={{ fontSize: '0.7rem', fontWeight: 800 }}>Preview</span>
+              </button>
             </div>
+
+            {renderWhatsAppRedirectBanner()}
           </div>
         )}
 
@@ -3483,18 +3658,82 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         )}
 
         {/* Sticky Step Dock Bar (Persistent bottom navigation across all viewports) */}
-        <div className="calc-mobile-docked-nav no-print">
-          <div className="calc-dock-inner">
-            {(currentStep !== 1 || onBack) && (
+        <div className={`calc-mobile-docked-nav no-print ${currentStep === 1 ? 'is-continue-dock' : ''}`}>
+          {currentStep === 1 ? (
+            <div className="calc-dock-inner" style={{ flexDirection: 'column', alignItems: 'stretch', gap: '0.32rem' }}>
+              <div className="calc-continue-heading" style={{ marginTop: 0 }}>Continue With</div>
+              <div className="calc-continue-grid">
+                <button
+                  type="button"
+                  className={`calc-continue-card ${logType === 'cut' ? 'active' : ''}`}
+                  onClick={() => {
+                    if (!validateBillToPhone()) return;
+                    persistCurrentCustomer();
+                    if (!isShipToTouched) {
+                      syncShipToFromBillTo();
+                    }
+                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
+                      setInvoiceStartedAt(new Date().toISOString());
+                    }
+                    hasProceededPastStep1Ref.current = true;
+                    setLogType('cut');
+                    setCurrentStep(6);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <span className="calc-continue-card-icon">
+                    <svg width="20" height="18" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <ellipse cx="7" cy="14" rx="4.5" ry="6" transform="rotate(-12 7 14)" />
+                      <path d="M5.5 8.5 L20 4.5 C22.5 4 25 6.8 25.5 10.2 C26 13.4 24.4 16.2 22 16.8 L8.5 20" />
+                      <ellipse cx="7" cy="14" rx="2.1" ry="3.1" transform="rotate(-12 7 14)" />
+                      <path d="M12 9.5 L22.5 6.8 M13 13 L23.5 10.2 M12.5 16.2 L23 13.5" strokeWidth="1.3" opacity="0.85" />
+                    </svg>
+                  </span>
+                  <span className="calc-continue-card-text">
+                    <strong>Sawn Sizes</strong>
+                    <span>L &times; W &times; T</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`calc-continue-card ${logType === 'round' ? 'active' : ''}`}
+                  onClick={() => {
+                    if (!validateBillToPhone()) return;
+                    persistCurrentCustomer();
+                    if (!isShipToTouched) {
+                      syncShipToFromBillTo();
+                    }
+                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
+                      setInvoiceStartedAt(new Date().toISOString());
+                    }
+                    hasProceededPastStep1Ref.current = true;
+                    setLogType('round');
+                    setCurrentStep(6);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                >
+                  <span className="calc-continue-card-icon">
+                    <svg width="20" height="18" viewBox="0 0 28 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <ellipse cx="7" cy="14" rx="4.5" ry="6" transform="rotate(-12 7 14)" />
+                      <path d="M5.5 8.5 L20 4.5 C22.5 4 25 6.8 25.5 10.2 C26 13.4 24.4 16.2 22 16.8 L8.5 20" />
+                      <circle cx="7" cy="14" r="1.4" />
+                      <path d="M12.5 8.5 L16 7.5 M16.5 12.2 L22 10.6 M12 15.8 L17.5 14.3" strokeWidth="1.3" opacity="0.85" />
+                    </svg>
+                  </span>
+                  <span className="calc-continue-card-text">
+                    <strong>Round Logs</strong>
+                    <span>Girth &times; Length</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="calc-dock-inner">
               <button
                 type="button"
                 className="btn btn-secondary calc-dock-btn calc-dock-prev"
                 onClick={() => {
-                  if (currentStep === 1) {
-                    onBack?.();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    return;
-                  }
                   if (currentStep === 8) {
                     if (logType === 'round') {
                       setCurrentStep(6);
@@ -3546,37 +3785,6 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               >
                 <ArrowLeft size={15} /> Back
               </button>
-            )}
-
-            {currentStep === 1 && (
-              <button
-                type="button"
-                className="btn btn-secondary calc-dock-btn"
-                onClick={() => {
-                  if (!validateBillToPhone()) return;
-                  persistCurrentCustomer();
-                  if (!isShipToTouched) {
-                    syncShipToFromBillTo();
-                  }
-                  if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
-                    setInvoiceStartedAt(new Date().toISOString());
-                  }
-                  hasProceededPastStep1Ref.current = true;
-                  setCurrentStep(4);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                style={{
-                  flex: 1,
-                  padding: '0.45rem 0.75rem',
-                  fontSize: '0.84rem',
-                  background: 'rgba(255, 255, 255, 0.94)',
-                  border: '1px solid #94a3b8',
-                  color: '#0f172a'
-                }}
-              >
-                <MapPin size={15} /> Edit Ship To
-              </button>
-            )}
 
             {currentStep === 8 ? (
               <>
@@ -3596,9 +3804,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     flex: 1,
                     padding: '0.45rem 0.75rem',
                     fontSize: '0.82rem',
-                    backgroundColor: '#0f172a',
+                    backgroundColor: '#231710',
                     color: '#ffffff',
-                    borderColor: '#0f172a'
+                    borderColor: '#231710'
                   }}
                 >
                   <FilePlus size={14} /> New Measurement Sheet
@@ -3608,23 +3816,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               <button
                 type="button"
                 className="btn btn-primary calc-dock-btn calc-dock-next"
-                style={currentStep === 1 ? { flex: '0 0 auto', padding: '0.45rem 1.05rem' } : { flex: 1 }}
+                style={{ flex: 1 }}
                 onClick={() => {
-                  if (currentStep === 1) {
-                    if (!validateBillToPhone()) return;
-                    persistCurrentCustomer();
-                    if (!isShipToTouched) {
-                      syncShipToFromBillTo();
-                    }
-                    if (!sheetToEdit && !isSheetPersistedRef.current && !hasProceededPastStep1Ref.current) {
-                      setInvoiceStartedAt(new Date().toISOString());
-                    }
-                    hasProceededPastStep1Ref.current = true;
-                    setCurrentStep(6);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                    return;
-                  }
-
                   if (currentStep === 12) {
                     void handleCompleteConfirmedDiscount();
                     return;
@@ -3672,19 +3865,27 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 <span>{currentStep === 6 && isMeasurementMode && (logType !== 'round' || roundLogStage === 'sorting') ? 'Preview Measurement →' : 'Next →'}</span>
               </button>
             ) : (
-              isConfirmSectionOpen ? (
-                <button
-                  type="button"
-                  disabled={isFinalizingStatus}
-                  className="btn btn-primary calc-dock-btn calc-dock-next"
-                  onClick={() => void handleCompleteConfirmedDiscount()}
-                >
-                  <FilePlus size={15} />
-                  <span>Save &amp; New Sheet →</span>
-                </button>
-              ) : null
+              <button
+                type="button"
+                disabled={isFinalizingStatus}
+                className="btn btn-primary calc-dock-btn calc-dock-next"
+                onClick={() => {
+                  if (isConfirmSectionOpen) {
+                    void handleCompleteConfirmedDiscount();
+                  } else {
+                    if ((items.length > 0 || roundLogItems.length > 0) && !window.confirm('Start a new clean sheet?')) {
+                      return;
+                    }
+                    handleNewCleanSheet();
+                  }
+                }}
+              >
+                <FilePlus size={15} />
+                <span>+ New Sheet</span>
+              </button>
             )}
           </div>
+          )}
         </div>
 
         {/* Quick Actions Drawer / Modal */}
@@ -3905,7 +4106,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               </div>
 
               {/* Tab switchers */}
-              <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.65rem', backgroundColor: '#f1f5f9', padding: '3px', borderRadius: '7px' }}>
+              <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.65rem', backgroundColor: '#f4efe6', padding: '3px', borderRadius: '7px' }}>
                 <button
                   type="button"
                   onClick={() => setEditModalTarget('bill_to')}
@@ -3918,7 +4119,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     border: 'none',
                     cursor: 'pointer',
                     backgroundColor: editModalTarget === 'bill_to' ? '#1d4ed8' : 'transparent',
-                    color: editModalTarget === 'bill_to' ? '#ffffff' : '#475569',
+                    color: editModalTarget === 'bill_to' ? '#ffffff' : '#6b5b4c',
                     transition: 'all 0.15s ease'
                   }}
                 >
@@ -3936,7 +4137,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     border: 'none',
                     cursor: 'pointer',
                     backgroundColor: editModalTarget === 'ship_to' ? '#0284c7' : 'transparent',
-                    color: editModalTarget === 'ship_to' ? '#ffffff' : '#475569',
+                    color: editModalTarget === 'ship_to' ? '#ffffff' : '#6b5b4c',
                     transition: 'all 0.15s ease'
                   }}
                 >
@@ -3948,7 +4149,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               {editModalTarget === 'bill_to' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem' }}>
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       Customer / Company Name:
                     </label>
                     <input
@@ -3962,7 +4163,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       Phone Number:
                     </label>
                     <input
@@ -3976,7 +4177,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       Address / Delivery Site:
                     </label>
                     <textarea
@@ -3990,7 +4191,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       GSTIN Number (Auto B2B &amp; Fetch):
                     </label>
                     <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
@@ -4021,7 +4222,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       State:
                     </label>
                     <input
@@ -4045,7 +4246,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.42rem' }}>
                     <div>
-                      <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                      <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                         Ref Number:
                       </label>
                       <input
@@ -4058,7 +4259,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                      <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                         Invoice Date:
                       </label>
                       <input
@@ -4099,7 +4300,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       Receiving Person / Customer Name:
                     </label>
                     <input
@@ -4116,7 +4317,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       Contact Phone:
                     </label>
                     <input
@@ -4133,7 +4334,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       Delivery Site / Shipping Address:
                     </label>
                     <textarea
@@ -4150,7 +4351,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       GSTIN Number (Optional):
                     </label>
                     <input
@@ -4167,7 +4368,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       District:
                     </label>
                     <input
@@ -4185,7 +4386,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                   </div>
 
                   <div>
-                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '0.12rem' }}>
+                    <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#6b5b4c', display: 'block', marginBottom: '0.12rem' }}>
                       State:
                     </label>
                     <input
@@ -4376,7 +4577,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               gstTaxableBase={customGstTaxableAmount > 0 ? gstTaxableBase : 0}
               gstAmount={gstAmount}
               finalGrandTotal={finalGrandTotal}
-              advanceAmount={advanceAmount}
+              advanceAmount={effectiveAdvanceAmount}
             />
           </Suspense>
         </div>

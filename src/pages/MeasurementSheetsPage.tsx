@@ -1019,9 +1019,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           gap: '0.3rem',
           fontWeight: 700,
           whiteSpace: 'nowrap',
-          backgroundColor: hasLetter ? '#fef3c7' : '#ffffff',
-          color: hasLetter ? '#92400e' : 'var(--text-main)',
-          border: hasLetter ? '1.5px solid #d97706' : '1px solid var(--border-medium)',
+          backgroundColor: hasLetter ? '#231710' : '#ffffff',
+          color: hasLetter ? '#ffffff' : 'var(--text-main)',
+          border: hasLetter ? '1.5px solid #231710' : '1px solid var(--border-medium)',
           ...extraStyle
         }}
       >
@@ -1098,38 +1098,16 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
           <div
             role="tablist"
             aria-label="Measurement Sheet Category"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              padding: '0.25rem',
-              borderRadius: '10px',
-              backgroundColor: 'var(--bg-subtle, #f1f5f9)',
-              border: '1px solid var(--border-medium, #cbd5e1)'
-            }}
+            className="history-log-tabs"
           >
             <button
               type="button"
               role="tab"
               aria-selected={sheetLogType === 'cut'}
-              className="btn btn-sm"
+              className={`history-log-tab-btn ${sheetLogType === 'cut' ? 'active' : ''}`}
               onClick={() => setSheetLogType('cut')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.38rem 0.75rem',
-                fontSize: '0.8rem',
-                fontWeight: 800,
-                borderRadius: '7px',
-                border: 'none',
-                backgroundColor: sheetLogType === 'cut' ? '#0f172a' : 'transparent',
-                color: sheetLogType === 'cut' ? '#ffffff' : '#475569',
-                boxShadow: sheetLogType === 'cut' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
-                cursor: 'pointer'
-              }}
             >
-              <Scissors size={14} />
+              <Scissors size={13} style={{ flexShrink: 0 }} />
               <span>Sawn Sizes ({sawnSheets.length})</span>
             </button>
 
@@ -1137,24 +1115,10 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
               type="button"
               role="tab"
               aria-selected={sheetLogType === 'round'}
-              className="btn btn-sm"
+              className={`history-log-tab-btn ${sheetLogType === 'round' ? 'active' : ''}`}
               onClick={() => setSheetLogType('round')}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.38rem 0.75rem',
-                fontSize: '0.8rem',
-                fontWeight: 800,
-                borderRadius: '7px',
-                border: 'none',
-                backgroundColor: sheetLogType === 'round' ? '#78350f' : 'transparent',
-                color: sheetLogType === 'round' ? '#ffffff' : '#475569',
-                boxShadow: sheetLogType === 'round' ? '0 2px 6px rgba(120, 53, 15, 0.25)' : 'none',
-                cursor: 'pointer'
-              }}
             >
-              <CircleDot size={14} />
+              <CircleDot size={13} style={{ flexShrink: 0 }} />
               <span>Round Logs ({roundSheets.length})</span>
             </button>
           </div>
@@ -1289,7 +1253,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           <td style={{ fontWeight: 700, color: 'var(--text-main)' }}>
                             <div>{sheet.customerName || 'Direct Customer'}</div>
                             {customerMeta && (
-                              <div style={{ fontSize: '0.73rem', fontWeight: 600, color: '#475569', marginTop: '0.12rem' }}>
+                              <div style={{ fontSize: '0.73rem', fontWeight: 600, color: '#6b5b4c', marginTop: '0.12rem' }}>
                                 {customerMeta}
                               </div>
                             )}
@@ -1301,7 +1265,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             {(isImported || hasLetter || attachedCount > 0 || hasSubSplit) && (
                               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginTop: '0.15rem', fontSize: '0.72rem', fontWeight: 600 }}>
                                 {hasLetter && (
-                                  <span style={{ color: '#b45309' }}>
+                                  <span style={{ color: '#231710' }}>
                                     Form 29 Letter attached
                                   </span>
                                 )}
@@ -1316,7 +1280,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                   </span>
                                 )}
                                 {hasSubSplit && (
-                                  <span style={{ color: '#92400e' }}>
+                                  <span style={{ color: '#462f20' }}>
                                     2 Sub Invoices Ready
                                   </span>
                                 )}
@@ -1394,9 +1358,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                   alignItems: 'center',
                                   gap: '0.3rem',
                                   fontWeight: 700,
-                                  color: hasSubSplit ? '#92400e' : 'var(--text-main)',
-                                  backgroundColor: hasSubSplit ? '#fffbeb' : undefined,
-                                  borderColor: hasSubSplit ? '#fcd34d' : undefined
+                                  color: hasSubSplit ? '#ffffff' : 'var(--text-main)',
+                                  backgroundColor: hasSubSplit ? '#462f20' : undefined,
+                                  borderColor: hasSubSplit ? '#462f20' : undefined
                                 }}
                               >
                                 {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
@@ -1490,7 +1454,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           {sheet.customerName || 'Direct Customer'}
                         </div>
                         {customerMeta && (
-                          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#475569', marginTop: '0.14rem', wordBreak: 'break-word' }}>
+                          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#6b5b4c', marginTop: '0.14rem', wordBreak: 'break-word' }}>
                             {customerMeta}
                           </div>
                         )}
@@ -1619,9 +1583,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           fontSize: '0.76rem',
                           fontWeight: 700,
                           whiteSpace: 'nowrap',
-                          color: hasSubSplit ? '#92400e' : 'var(--text-main)',
-                          backgroundColor: hasSubSplit ? '#fffbeb' : undefined,
-                          borderColor: hasSubSplit ? '#fcd34d' : undefined
+                          color: hasSubSplit ? '#ffffff' : 'var(--text-main)',
+                          backgroundColor: hasSubSplit ? '#462f20' : undefined,
+                          borderColor: hasSubSplit ? '#462f20' : undefined
                         }}
                       >
                         {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
@@ -1667,7 +1631,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         alignItems: 'center',
                         flexWrap: 'wrap',
                         gap: '0.5rem',
-                        backgroundColor: 'var(--bg-subtle, #f8fafc)',
+                        backgroundColor: 'var(--bg-subtle, #faf7f2)',
                         borderRadius: '8px',
                         padding: '0.5rem 0.65rem'
                       }}
@@ -1832,7 +1796,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                     onClick={() => setDetailForm((prev) => ({ ...prev, boeDate: formatTodayShort() }))}
                     style={{
                       border: '1px solid var(--border-medium)',
-                      background: 'var(--bg-subtle, #f8fafc)',
+                      background: 'var(--bg-subtle, #faf7f2)',
                       borderRadius: '6px',
                       padding: '0.12rem 0.45rem',
                       fontSize: '0.72rem',
@@ -1936,7 +1900,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
               width: 'min(96vw, 960px)',
               height: '92vh',
               maxHeight: '92vh',
-              backgroundColor: '#f1f5f9',
+              backgroundColor: '#f4efe6',
               boxShadow: '0 24px 60px rgba(0, 0, 0, 0.35)',
               display: 'flex',
               flexDirection: 'column',
@@ -2176,10 +2140,10 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                     page.kind === 'attachment'
                       ? { backgroundColor: '#dbeafe', color: '#1e40af', border: '1px solid #93c5fd' }
                       : page.kind === 'letter'
-                        ? { backgroundColor: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }
+                        ? { backgroundColor: '#e8dfd3', color: '#231710', border: '1px solid #b8a693' }
                         : page.kind === 'forest'
                           ? { backgroundColor: '#dcfce7', color: '#166534', border: '1px solid #86efac' }
-                          : { backgroundColor: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1' };
+                          : { backgroundColor: '#f4efe6', color: '#462f20', border: '1px solid #dfd5c7' };
 
                   return (
                     <div
@@ -2190,7 +2154,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         scrollSnapAlign: 'start',
                         backgroundColor: '#fff',
                         borderRadius: '10px',
-                        border: isAdded ? '1.5px solid #93c5fd' : '1px solid #cbd5e1',
+                        border: isAdded ? '1.5px solid #93c5fd' : '1px solid #dfd5c7',
                         boxShadow: '0 4px 16px rgba(15, 23, 42, 0.1)',
                         display: 'flex',
                         flexDirection: 'column',
@@ -2206,8 +2170,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           flexWrap: 'wrap',
                           gap: '0.5rem',
                           padding: '0.55rem 0.8rem',
-                          backgroundColor: '#f8fafc',
-                          borderBottom: '1px solid #e2e8f0'
+                          backgroundColor: '#faf7f2',
+                          borderBottom: '1px solid #e8dfd3'
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem', minWidth: 0 }}>
@@ -2215,8 +2179,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             style={{
                               fontSize: '0.75rem',
                               fontWeight: 800,
-                              color: '#0f172a',
-                              backgroundColor: '#e2e8f0',
+                              color: '#231710',
+                              backgroundColor: '#e8dfd3',
                               borderRadius: '6px',
                               padding: '0.15rem 0.45rem'
                             }}
@@ -2238,7 +2202,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             <span
                               style={{
                                 fontSize: '0.76rem',
-                                color: '#475569',
+                                color: '#6b5b4c',
                                 fontWeight: 600,
                                 overflow: 'hidden',
                                 textOverflow: 'ellipsis',
@@ -2265,9 +2229,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: '0.15rem',
-                                  backgroundColor: canMoveLeft ? '#ffffff' : '#f1f5f9',
-                                  color: canMoveLeft ? '#0f172a' : '#94a3b8',
-                                  border: '1px solid #cbd5e1',
+                                  backgroundColor: canMoveLeft ? '#ffffff' : '#f4efe6',
+                                  color: canMoveLeft ? '#231710' : '#b8a693',
+                                  border: '1px solid #dfd5c7',
                                   borderRadius: '6px',
                                   padding: '0.24rem 0.42rem',
                                   fontSize: '0.73rem',
@@ -2287,9 +2251,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                   display: 'inline-flex',
                                   alignItems: 'center',
                                   gap: '0.15rem',
-                                  backgroundColor: canMoveRight ? '#ffffff' : '#f1f5f9',
-                                  color: canMoveRight ? '#0f172a' : '#94a3b8',
-                                  border: '1px solid #cbd5e1',
+                                  backgroundColor: canMoveRight ? '#ffffff' : '#f4efe6',
+                                  color: canMoveRight ? '#231710' : '#b8a693',
+                                  border: '1px solid #dfd5c7',
                                   borderRadius: '6px',
                                   padding: '0.24rem 0.42rem',
                                   fontSize: '0.73rem',
@@ -2311,9 +2275,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '0.25rem',
-                                backgroundColor: '#fffbeb',
-                                color: '#92400e',
-                                border: '1px solid #fcd34d',
+                                backgroundColor: '#f4efe6',
+                                color: '#231710',
+                                border: '1px solid #dfd5c7',
                                 borderRadius: '6px',
                                 padding: '0.24rem 0.5rem',
                                 fontSize: '0.73rem',
@@ -2362,7 +2326,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             flex: 1,
                             minHeight: 0,
                             overflowY: 'auto',
-                            backgroundColor: '#f8fafc',
+                            backgroundColor: '#faf7f2',
                             padding: '0.6rem'
                           }}
                         >
@@ -2374,7 +2338,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                               height: 'auto',
                               display: 'block',
                               backgroundColor: '#fff',
-                              border: '1px solid #cbd5e1',
+                              border: '1px solid #dfd5c7',
                               borderRadius: '4px'
                             }}
                           />

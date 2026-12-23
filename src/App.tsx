@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
 import { Navbar } from './components/Navbar';
 import { PinLoginScreen } from './components/PinLoginScreen';
@@ -78,8 +78,24 @@ const MainApp: React.FC<{
   const [activeSheet, setActiveSheet] = useState<MeasurementSheet | null>(null);
   const [defaultLogType, setDefaultLogType] = useState<'cut' | 'round'>('cut');
   const [defaultSheetMode, setDefaultSheetMode] = useState<'invoice' | 'measurement'>('invoice');
+  const [defaultVoucherType, setDefaultVoucherType] = useState<'sales' | 'purchase'>('sales');
   const [initialCalcStep, setInitialCalcStep] = useState<6 | 8 | undefined>(undefined);
   const [calcInstanceKey, setCalcInstanceKey] = useState<number>(0);
+  const [calcHeaderStep1, setCalcHeaderStep1] = useState<{
+    isStep1: boolean;
+    voucherType: 'sales' | 'purchase';
+  }>({ isStep1: false, voucherType: 'sales' });
+
+  const handleCalcStep1StateChange = useCallback(
+    (isStep1: boolean, voucherType: 'sales' | 'purchase') => {
+      setCalcHeaderStep1((prev) =>
+        prev.isStep1 === isStep1 && prev.voucherType === voucherType
+          ? prev
+          : { isStep1, voucherType }
+      );
+    },
+    []
+  );
 
   useEffect(() => {
     saveActiveView(currentView);
@@ -155,6 +171,7 @@ const MainApp: React.FC<{
     });
     setDefaultLogType(sheet.logType || 'cut');
     setDefaultSheetMode(mode);
+    setDefaultVoucherType(sheet.voucherType === 'purchase' ? 'purchase' : 'sales');
     setInitialCalcStep(resolvedStep);
     setCalcInstanceKey((k) => k + 1);
     setActiveSheet(sheet);
@@ -164,12 +181,17 @@ const MainApp: React.FC<{
     }
   };
 
-  const handleNewSheet = (logTypeParam: 'cut' | 'round' = 'cut') => {
+  const handleNewSheet = (
+    logTypeParam: 'cut' | 'round' = 'cut',
+    voucherTypeParam: 'sales' | 'purchase' = 'sales'
+  ) => {
     const safeLogType: 'cut' | 'round' = logTypeParam === 'round' ? 'round' : 'cut';
+    const safeVoucher: 'sales' | 'purchase' = voucherTypeParam === 'purchase' ? 'purchase' : 'sales';
     dbService.clearDraft();
     clearAllCalculatorSession();
     setDefaultLogType(safeLogType);
     setDefaultSheetMode('invoice');
+    setDefaultVoucherType(safeVoucher);
     setInitialCalcStep(undefined);
     setCalcInstanceKey((k) => k + 1);
     setActiveSheet(null);
@@ -179,12 +201,17 @@ const MainApp: React.FC<{
     }
   };
 
-  const handleNewMeasurementSheet = (logTypeParam: 'cut' | 'round' = 'cut') => {
+  const handleNewMeasurementSheet = (
+    logTypeParam: 'cut' | 'round' = 'cut',
+    voucherTypeParam: 'sales' | 'purchase' = 'sales'
+  ) => {
     const safeLogType: 'cut' | 'round' = logTypeParam === 'round' ? 'round' : 'cut';
+    const safeVoucher: 'sales' | 'purchase' = voucherTypeParam === 'purchase' ? 'purchase' : 'sales';
     dbService.clearDraft();
     clearAllCalculatorSession();
     setDefaultLogType(safeLogType);
     setDefaultSheetMode('measurement');
+    setDefaultVoucherType(safeVoucher);
     setInitialCalcStep(undefined);
     setCalcInstanceKey((k) => k + 1);
     setActiveSheet(null);
@@ -208,6 +235,12 @@ const MainApp: React.FC<{
         onPinLogout={onPinLogout}
         activeSheetName={activeSheet?.sheetName}
         businessSettings={settings}
+        showStep1VoucherToggle={currentView === 'calculator' && calcHeaderStep1.isStep1}
+        step1VoucherType={calcHeaderStep1.voucherType}
+        onSelectStep1Voucher={(vt) => {
+          setCalcHeaderStep1((prev) => ({ ...prev, voucherType: vt }));
+          window.dispatchEvent(new CustomEvent('calcy-set-voucher', { detail: vt }));
+        }}
       />
 
       <main className="main-content">
@@ -217,7 +250,7 @@ const MainApp: React.FC<{
               onNewSheet={() => handleNewSheet('cut')}
               onNewMeasurementSheet={() => handleNewMeasurementSheet('cut')}
               onOpenSheet={handleOpenSheet}
-              onViewAllSheets={() => setCurrentView('history')}
+              onViewAllSheets={() => setCurrentView('sales')}
               businessSettings={settings}
             />
           )}
@@ -228,20 +261,23 @@ const MainApp: React.FC<{
               sheetToEdit={activeSheet}
               defaultLogType={defaultLogType}
               defaultSheetMode={defaultSheetMode}
+              defaultVoucherType={defaultVoucherType}
               initialStep={initialCalcStep}
-              onBack={() => setCurrentView('dashboard')}
+              onStep1StateChange={handleCalcStep1StateChange}
               onSaved={(savedSheet) => {
                 setActiveSheet(savedSheet);
               }}
               onNewSheet={() => {
                 setDefaultLogType('cut');
                 setDefaultSheetMode('invoice');
+                setDefaultVoucherType('sales');
                 setInitialCalcStep(undefined);
                 setActiveSheet(null);
               }}
               onNewMeasurementSheet={() => {
                 setDefaultLogType('cut');
                 setDefaultSheetMode('measurement');
+                setDefaultVoucherType('sales');
                 setInitialCalcStep(undefined);
                 setActiveSheet(null);
               }}
@@ -250,11 +286,13 @@ const MainApp: React.FC<{
             />
           )}
 
-          {currentView === 'history' && (
+          {(currentView === 'sales' || currentView === 'purchase') && (
             <HistoryPage
+              activeVoucherView={currentView}
+              onSwitchVoucherView={(vt) => setCurrentView(vt)}
               onOpenSheet={handleOpenSheet}
-              onNewSheet={(logType) => handleNewSheet(logType || 'cut')}
-              onNewMeasurementSheet={(logType) => handleNewMeasurementSheet(logType || 'cut')}
+              onNewSheet={(logType, voucher) => handleNewSheet(logType || 'cut', voucher || currentView)}
+              onNewMeasurementSheet={(logType, voucher) => handleNewMeasurementSheet(logType || 'cut', voucher || currentView)}
               onSheetUpdated={(updatedSheet) => {
                 setActiveSheet((prev) => (prev?.id === updatedSheet.id ? updatedSheet : prev));
               }}

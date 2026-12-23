@@ -48,9 +48,11 @@ import {
 } from '../utils/businessSettings';
 
 interface HistoryPageProps {
+  activeVoucherView?: 'sales' | 'purchase';
+  onSwitchVoucherView?: (voucherType: 'sales' | 'purchase') => void;
   onOpenSheet: (sheet: MeasurementSheet, initialStep?: 6 | 8) => void;
-  onNewSheet: (logType?: 'cut' | 'round') => void;
-  onNewMeasurementSheet?: (logType?: 'cut' | 'round') => void;
+  onNewSheet: (logType?: 'cut' | 'round', voucherType?: 'sales' | 'purchase') => void;
+  onNewMeasurementSheet?: (logType?: 'cut' | 'round', voucherType?: 'sales' | 'purchase') => void;
   onSheetUpdated?: (sheet: MeasurementSheet) => void;
   businessSettings?: BusinessSettings;
   onUpdateSettings?: (settings: BusinessSettings) => void;
@@ -71,6 +73,8 @@ interface PaymentConfirmPromptState {
 }
 
 export const HistoryPage: React.FC<HistoryPageProps> = ({
+  activeVoucherView,
+  onSwitchVoucherView,
   onOpenSheet,
   onNewSheet,
   onNewMeasurementSheet,
@@ -99,10 +103,18 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       ? initialFilters.voucherFilter
       : 'all'
   );
+  const effectiveVoucherFilter: 'all' | 'sales' | 'purchase' = activeVoucherView || voucherFilter;
 
   useEffect(() => {
-    saveHistoryFilterDraft({ searchQuery: '', filterOption, sortBy, visibleLimit, sheetLogType, voucherFilter });
-  }, [filterOption, sortBy, visibleLimit, sheetLogType, voucherFilter]);
+    saveHistoryFilterDraft({
+      searchQuery: '',
+      filterOption,
+      sortBy,
+      visibleLimit,
+      sheetLogType,
+      voucherFilter: effectiveVoucherFilter
+    });
+  }, [filterOption, sortBy, visibleLimit, sheetLogType, effectiveVoucherFilter]);
 
   const [sheetToDelete, setSheetToDelete] = useState<MeasurementSheet | null>(null);
   const [sheetToUnconfirm, setSheetToUnconfirm] = useState<MeasurementSheet | null>(null);
@@ -485,15 +497,19 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     const cut: MeasurementSheet[] = [];
     const round: MeasurementSheet[] = [];
     for (const s of sheets) {
+      if (activeVoucherView) {
+        const sheetVoucher = s.voucherType === 'purchase' ? 'purchase' : 'sales';
+        if (sheetVoucher !== activeVoucherView) continue;
+      }
       if (isRoundLogSheet(s)) round.push(s);
       else cut.push(s);
     }
     return { cutSheets: cut, roundSheets: round };
-  }, [sheets]);
+  }, [sheets, activeVoucherView]);
 
   const activeCategorySheets = sheetLogType === 'round' ? roundSheets : cutSheets;
 
-  const { confirmedCount, pendingCount, salesCount, purchaseCount } = useMemo(() => {
+  const { confirmedCount, pendingCount, salesCount, purchaseCount, scopedTotalCount } = useMemo(() => {
     let confirmed = 0;
     let sales = 0;
     let purchase = 0;
@@ -501,23 +517,24 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       const isPurch = (s.voucherType || 'sales') === 'purchase';
       if (isPurch) purchase++;
       else sales++;
-      if (voucherFilter === 'all' || (voucherFilter === 'purchase' ? isPurch : !isPurch)) {
+      if (effectiveVoucherFilter === 'all' || (effectiveVoucherFilter === 'purchase' ? isPurch : !isPurch)) {
         if (s.isConfirmed) confirmed++;
       }
     }
     const scopedTotal =
-      voucherFilter === 'all'
+      effectiveVoucherFilter === 'all'
         ? activeCategorySheets.length
-        : voucherFilter === 'purchase'
+        : effectiveVoucherFilter === 'purchase'
           ? purchase
           : sales;
     return {
       confirmedCount: confirmed,
       pendingCount: scopedTotal - confirmed,
       salesCount: sales,
-      purchaseCount: purchase
+      purchaseCount: purchase,
+      scopedTotalCount: scopedTotal
     };
-  }, [activeCategorySheets, voucherFilter]);
+  }, [activeCategorySheets, effectiveVoucherFilter]);
 
   // Filter & sort sheets (memoized so typing/toggling never re-sorts unnecessarily)
   const sortedSheets = useMemo(() => {
@@ -526,9 +543,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
     const q = searchQuery.toLowerCase();
 
     const filtered = activeCategorySheets.filter((sheet) => {
-      if (voucherFilter !== 'all') {
+      if (effectiveVoucherFilter !== 'all') {
         const sheetVoucher = sheet.voucherType === 'purchase' ? 'purchase' : 'sales';
-        if (sheetVoucher !== voucherFilter) return false;
+        if (sheetVoucher !== effectiveVoucherFilter) return false;
       }
 
       if (q) {
@@ -572,7 +589,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       }
       return 0;
     });
-  }, [activeCategorySheets, searchQuery, filterOption, voucherFilter, sortBy]);
+  }, [activeCategorySheets, searchQuery, filterOption, effectiveVoucherFilter, sortBy]);
 
   const visibleSheets = useMemo(
     () => (searchQuery.trim() ? sortedSheets : sortedSheets.slice(0, visibleLimit)),
@@ -582,119 +599,82 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header and Controls Card */}
-      <div className="card" style={{ padding: '1.5rem' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '1rem',
-            marginBottom: '1.5rem',
-            paddingBottom: '1rem',
-            borderBottom: '1px solid var(--border-light)'
-          }}
-        >
-          <div>
-            <h2 style={{ fontSize: '1.4rem', margin: 0 }}>
-              {sheetLogType === 'round' ? 'Round Log Sheet Records' : 'Measurement Sheet Records'}
+      <div className="card history-header-card">
+        <div className="history-header-top">
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ fontSize: '1.35rem', margin: 0, color: 'var(--text-main)' }}>
+              {activeVoucherView === 'purchase'
+                ? (sheetLogType === 'round' ? 'Purchase — Round Log Sheets' : 'Purchase — Timber Sheets')
+                : activeVoucherView === 'sales'
+                  ? (sheetLogType === 'round' ? 'Sales — Round Log Sheets' : 'Sales — Timber Sheets')
+                  : (sheetLogType === 'round' ? 'Round Log Sheet Records' : 'Measurement Sheet Records')}
             </h2>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-              {sheetLogType === 'round'
-                ? 'Manage, search, export, and reopen your Round Log (Hoppus) sheets'
-                : 'Manage, search, export, and reopen your historical timber calculations'}
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              {activeVoucherView === 'purchase'
+                ? 'View, search, export, and reopen Purchase timber & round log entries'
+                : activeVoucherView === 'sales'
+                  ? 'View, search, export, and reopen Sales invoices & timber tally sheets'
+                  : (sheetLogType === 'round'
+                      ? 'Manage, search, export, and reopen your Round Log (Hoppus) sheets'
+                      : 'Manage, search, export, and reopen your historical timber calculations')}
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div className="history-controls-wrap">
             <div
               role="tablist"
               aria-label="Sheet Category Switcher"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.25rem',
-                borderRadius: '10px',
-                backgroundColor: 'var(--bg-subtle, #f1f5f9)',
-                border: '1px solid var(--border-medium, #cbd5e1)'
-              }}
+              className="history-log-tabs"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={sheetLogType === 'cut'}
-                className="btn btn-sm"
+                className={`history-log-tab-btn ${sheetLogType === 'cut' ? 'active' : ''}`}
                 onClick={() => {
                   setSheetLogType('cut');
                   setVisibleLimit(30);
                 }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.38rem 0.72rem',
-                  fontSize: '0.8rem',
-                  fontWeight: 800,
-                  borderRadius: '7px',
-                  border: 'none',
-                  backgroundColor: sheetLogType === 'cut' ? '#0f172a' : 'transparent',
-                  color: sheetLogType === 'cut' ? '#ffffff' : '#475569',
-                  boxShadow: sheetLogType === 'cut' ? '0 2px 6px rgba(15, 23, 42, 0.22)' : 'none',
-                  cursor: 'pointer'
-                }}
               >
-                <Scissors size={14} />
-                <span>Timber Sheets ({cutSheets.length})</span>
+                <Scissors size={13} style={{ flexShrink: 0 }} />
+                <span>Timber ({cutSheets.length})</span>
               </button>
 
               <button
                 type="button"
                 role="tab"
                 aria-selected={sheetLogType === 'round'}
-                className="btn btn-sm"
+                className={`history-log-tab-btn ${sheetLogType === 'round' ? 'active' : ''}`}
                 onClick={() => {
                   setSheetLogType('round');
                   setVisibleLimit(30);
                 }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.38rem 0.72rem',
-                  fontSize: '0.8rem',
-                  fontWeight: 800,
-                  borderRadius: '7px',
-                  border: 'none',
-                  backgroundColor: sheetLogType === 'round' ? '#78350f' : 'transparent',
-                  color: sheetLogType === 'round' ? '#ffffff' : '#475569',
-                  boxShadow: sheetLogType === 'round' ? '0 2px 6px rgba(120, 53, 15, 0.25)' : 'none',
-                  cursor: 'pointer'
-                }}
               >
-                <CircleDot size={14} />
-                <span>Round Log Sheets ({roundSheets.length})</span>
+                <CircleDot size={13} style={{ flexShrink: 0 }} />
+                <span>Round Logs ({roundSheets.length})</span>
               </button>
             </div>
 
-            {onNewMeasurementSheet && (
+            <div className="history-cta-row">
+              {onNewMeasurementSheet && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => onNewMeasurementSheet(sheetLogType, activeVoucherView || (effectiveVoucherFilter === 'purchase' ? 'purchase' : 'sales'))}
+                  style={{ fontWeight: 800 }}
+                >
+                  <Plus size={15} style={{ flexShrink: 0 }} /> <span>New Measure</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => onNewMeasurementSheet(sheetLogType)}
-                style={{ fontWeight: 800 }}
+                className="btn btn-primary btn-sm"
+                onClick={() => onNewSheet(sheetLogType, activeVoucherView || (effectiveVoucherFilter === 'purchase' ? 'purchase' : 'sales'))}
               >
-                <Plus size={16} /> New Measurement Sheet
+                <Plus size={15} style={{ flexShrink: 0 }} /> <span>{sheetLogType === 'round' ? 'New Round Log' : 'New Sheet'}</span>
               </button>
-            )}
-
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              onClick={() => onNewSheet(sheetLogType)}
-            >
-              <Plus size={16} /> {sheetLogType === 'round' ? 'New Round Log' : 'New Sheet'}
-            </button>
+            </div>
           </div>
         </div>
 
@@ -782,126 +762,135 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         </div>
 
         {/* Quick Filter Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{
-              padding: '3px 10px',
-              fontSize: '0.78rem',
-              borderRadius: '20px',
-              backgroundColor:
-                filterOption === 'all' && voucherFilter === 'all'
-                  ? 'var(--primary-100, #dbeafe)'
-                  : 'var(--bg-surface, #ffffff)',
-              color:
-                filterOption === 'all' && voucherFilter === 'all'
-                  ? 'var(--primary-800, #1e40af)'
-                  : 'var(--text-muted)',
-              borderColor:
-                filterOption === 'all' && voucherFilter === 'all'
-                  ? 'var(--primary-300, #93c5fd)'
-                  : 'var(--border-light, #e2e8f0)',
-              fontWeight: filterOption === 'all' && voucherFilter === 'all' ? 700 : 500
-            }}
-            onClick={() => {
-              setFilterOption('all');
-              setVoucherFilter('all');
-              setVisibleLimit(30);
-            }}
-          >
-            All ({activeCategorySheets.length})
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{
-              padding: '3px 10px',
-              fontSize: '0.78rem',
-              borderRadius: '20px',
-              backgroundColor: filterOption === 'confirmed' ? '#dcfce7' : 'var(--bg-surface, #ffffff)',
-              color: filterOption === 'confirmed' ? '#15803d' : 'var(--text-muted)',
-              borderColor: filterOption === 'confirmed' ? '#86efac' : 'var(--border-light, #e2e8f0)',
-              fontWeight: filterOption === 'confirmed' ? 700 : 500,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-            onClick={() => {
-              setFilterOption(filterOption === 'confirmed' ? 'all' : 'confirmed');
-              setVisibleLimit(30);
-            }}
-          >
-            <CheckSquare size={13} color={filterOption === 'confirmed' ? '#15803d' : 'var(--text-muted)'} />
-            Confirmed ({confirmedCount})
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{
-              padding: '3px 10px',
-              fontSize: '0.78rem',
-              borderRadius: '20px',
-              backgroundColor: filterOption === 'unconfirmed' ? '#fef3c7' : 'var(--bg-surface, #ffffff)',
-              color: filterOption === 'unconfirmed' ? '#b45309' : 'var(--text-muted)',
-              borderColor: filterOption === 'unconfirmed' ? '#fcd34d' : 'var(--border-light, #e2e8f0)',
-              fontWeight: filterOption === 'unconfirmed' ? 700 : 500,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px'
-            }}
-            onClick={() => {
-              setFilterOption(filterOption === 'unconfirmed' ? 'all' : 'unconfirmed');
-              setVisibleLimit(30);
-            }}
-          >
-            <Clock size={13} color={filterOption === 'unconfirmed' ? '#b45309' : 'var(--text-muted)'} />
-            Pending ({pendingCount})
-          </button>
+        <div className="history-pills-bar">
+          <div className="history-pills-group">
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{
+                padding: '3px 9px',
+                fontSize: '0.74rem',
+                borderRadius: '20px',
+                backgroundColor:
+                  filterOption === 'all' && (activeVoucherView || effectiveVoucherFilter === 'all')
+                    ? '#231710'
+                    : '#f5f0e7',
+                color:
+                  filterOption === 'all' && (activeVoucherView || effectiveVoucherFilter === 'all')
+                    ? '#ffffff'
+                    : 'var(--text-muted)',
+                borderColor:
+                  filterOption === 'all' && (activeVoucherView || effectiveVoucherFilter === 'all')
+                    ? '#231710'
+                    : 'var(--border-medium)',
+                fontWeight: filterOption === 'all' ? 800 : 600
+              }}
+              onClick={() => {
+                setFilterOption('all');
+                if (!activeVoucherView) setVoucherFilter('all');
+                setVisibleLimit(30);
+              }}
+            >
+              All ({scopedTotalCount})
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{
+                padding: '3px 9px',
+                fontSize: '0.74rem',
+                borderRadius: '20px',
+                backgroundColor: filterOption === 'confirmed' ? '#dcfce7' : '#f5f0e7',
+                color: filterOption === 'confirmed' ? '#15803d' : 'var(--text-muted)',
+                borderColor: filterOption === 'confirmed' ? '#86efac' : 'var(--border-medium)',
+                fontWeight: filterOption === 'confirmed' ? 800 : 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              onClick={() => {
+                setFilterOption(filterOption === 'confirmed' ? 'all' : 'confirmed');
+                setVisibleLimit(30);
+              }}
+            >
+              <CheckSquare size={12} color={filterOption === 'confirmed' ? '#15803d' : 'var(--text-muted)'} />
+              Confirmed ({confirmedCount})
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{
+                padding: '3px 9px',
+                fontSize: '0.74rem',
+                borderRadius: '20px',
+                backgroundColor: filterOption === 'unconfirmed' ? '#e8dfd3' : '#f5f0e7',
+                color: filterOption === 'unconfirmed' ? '#231710' : 'var(--text-muted)',
+                borderColor: filterOption === 'unconfirmed' ? '#c8b8a4' : 'var(--border-medium)',
+                fontWeight: filterOption === 'unconfirmed' ? 800 : 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              onClick={() => {
+                setFilterOption(filterOption === 'unconfirmed' ? 'all' : 'unconfirmed');
+                setVisibleLimit(30);
+              }}
+            >
+              <Clock size={12} color={filterOption === 'unconfirmed' ? '#231710' : 'var(--text-muted)'} />
+              Pending ({pendingCount})
+            </button>
+          </div>
 
-          <span
-            aria-hidden="true"
-            style={{ width: '1px', height: '18px', backgroundColor: 'var(--border-medium, #cbd5e1)', margin: '0 0.1rem' }}
-          />
-
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{
-              padding: '3px 10px',
-              fontSize: '0.78rem',
-              borderRadius: '20px',
-              backgroundColor: voucherFilter === 'sales' ? '#e0f2fe' : 'var(--bg-surface, #ffffff)',
-              color: voucherFilter === 'sales' ? '#0369a1' : 'var(--text-muted)',
-              borderColor: voucherFilter === 'sales' ? '#7dd3fc' : 'var(--border-light, #e2e8f0)',
-              fontWeight: voucherFilter === 'sales' ? 700 : 500
-            }}
-            onClick={() => {
-              setVoucherFilter(voucherFilter === 'sales' ? 'all' : 'sales');
-              setVisibleLimit(30);
-            }}
-          >
-            Sales ({salesCount})
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            style={{
-              padding: '3px 10px',
-              fontSize: '0.78rem',
-              borderRadius: '20px',
-              backgroundColor: voucherFilter === 'purchase' ? '#f3e8ff' : 'var(--bg-surface, #ffffff)',
-              color: voucherFilter === 'purchase' ? '#7e22ce' : 'var(--text-muted)',
-              borderColor: voucherFilter === 'purchase' ? '#d8b4fe' : 'var(--border-light, #e2e8f0)',
-              fontWeight: voucherFilter === 'purchase' ? 700 : 500
-            }}
-            onClick={() => {
-              setVoucherFilter(voucherFilter === 'purchase' ? 'all' : 'purchase');
-              setVisibleLimit(30);
-            }}
-          >
-            Purchase ({purchaseCount})
-          </button>
+          {!activeVoucherView && (
+            <div className="history-pills-group">
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  padding: '3px 11px',
+                  fontSize: '0.76rem',
+                  borderRadius: '20px',
+                  backgroundColor: effectiveVoucherFilter === 'sales' ? '#231710' : '#f5f0e7',
+                  color: effectiveVoucherFilter === 'sales' ? '#ffffff' : 'var(--text-muted)',
+                  borderColor: effectiveVoucherFilter === 'sales' ? '#231710' : 'var(--border-medium)',
+                  fontWeight: effectiveVoucherFilter === 'sales' ? 800 : 600
+                }}
+                onClick={() => {
+                  if (onSwitchVoucherView) {
+                    onSwitchVoucherView('sales');
+                  } else {
+                    setVoucherFilter(voucherFilter === 'sales' ? 'all' : 'sales');
+                  }
+                  setVisibleLimit(30);
+                }}
+              >
+                Sales ({salesCount})
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{
+                  padding: '3px 11px',
+                  fontSize: '0.76rem',
+                  borderRadius: '20px',
+                  backgroundColor: effectiveVoucherFilter === 'purchase' ? '#231710' : '#f5f0e7',
+                  color: effectiveVoucherFilter === 'purchase' ? '#ffffff' : 'var(--text-muted)',
+                  borderColor: effectiveVoucherFilter === 'purchase' ? '#231710' : 'var(--border-medium)',
+                  fontWeight: effectiveVoucherFilter === 'purchase' ? 800 : 600
+                }}
+                onClick={() => {
+                  if (onSwitchVoucherView) {
+                    onSwitchVoucherView('purchase');
+                  } else {
+                    setVoucherFilter(voucherFilter === 'purchase' ? 'all' : 'purchase');
+                  }
+                  setVisibleLimit(30);
+                }}
+              >
+                Purchase ({purchaseCount})
+              </button>
+            </div>
+          )}
         </div>
 
         {shareNotice && (
@@ -935,7 +924,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               {sheetLogType === 'round' ? 'No round log sheets found' : 'No measurement sheets found'}
             </h4>
             <p style={{ fontSize: '0.9rem', margin: '0 0 1.25rem' }}>
-              {searchQuery || filterOption !== 'all' || voucherFilter !== 'all'
+              {searchQuery || filterOption !== 'all' || effectiveVoucherFilter !== 'all'
                 ? (filterOption === 'confirmed'
                     ? 'No confirmed sheets found. Click the checkbox on any sheet to mark it as confirmed.'
                     : 'Try adjusting your search criteria or filters.')
@@ -945,11 +934,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
             </p>
             <div style={{ display: 'flex', justifyContent: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               {onNewMeasurementSheet && (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNewMeasurementSheet(sheetLogType)}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNewMeasurementSheet(sheetLogType, activeVoucherView || (voucherFilter === 'purchase' ? 'purchase' : 'sales'))}>
                   <Plus size={16} /> New Measurement Sheet
                 </button>
               )}
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet(sheetLogType)}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => onNewSheet(sheetLogType, activeVoucherView || (voucherFilter === 'purchase' ? 'purchase' : 'sales'))}>
                 <Plus size={16} /> {sheetLogType === 'round' ? 'Create Round Log Sheet' : 'Create Sheet'}
               </button>
             </div>
@@ -1034,9 +1023,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         style={{
                           fontSize: '0.65rem',
                           fontWeight: 800,
-                          color: '#92400e',
-                          backgroundColor: '#fef3c7',
-                          border: '1px solid #fcd34d',
+                          color: '#462f20',
+                          backgroundColor: '#f4efe6',
+                          border: '1px solid #dfd5c7',
                           padding: '1px 5px',
                           borderRadius: '3px'
                         }}
@@ -1161,9 +1150,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                             fontWeight: 800,
                             padding: '2px 7px',
                             borderRadius: '999px',
-                            backgroundColor: '#fef3c7',
-                            color: '#92400e',
-                            border: '1px solid #fcd34d'
+                            backgroundColor: '#f4efe6',
+                            color: '#231710',
+                            border: '1px solid #dfd5c7'
                           }}
                         >
                           {getRoundLogSheetVolume(sheet).unit}
@@ -1179,9 +1168,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                           style={{
                             fontSize: '0.72rem',
                             fontWeight: 700,
-                            color: '#475569',
-                            backgroundColor: '#f1f5f9',
-                            border: '1px solid #cbd5e1',
+                            color: '#6b5b4c',
+                            backgroundColor: '#f4efe6',
+                            border: '1px solid #dfd5c7',
                             padding: '2px 8px',
                             borderRadius: '999px'
                           }}
@@ -1283,8 +1272,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                               alignItems: 'center',
                               gap: '4px',
                               color: '#ffffff',
-                              backgroundColor: '#0f172a',
-                              border: '1px solid #0f172a',
+                              backgroundColor: '#231710',
+                              border: '1px solid #231710',
                               whiteSpace: 'nowrap'
                             }}
                             onClick={async () => {
@@ -1312,9 +1301,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                               display: 'inline-flex',
                               alignItems: 'center',
                               gap: '4px',
-                              color: sheet.isConfirmed ? '#ffffff' : '#334155',
-                              backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f1f5f9',
-                              border: sheet.isConfirmed ? '1px solid #15803d' : '1px solid #cbd5e1',
+                              color: sheet.isConfirmed ? '#ffffff' : '#462f20',
+                              backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
+                              border: sheet.isConfirmed ? '1px solid #15803d' : '1px solid #dfd5c7',
                               whiteSpace: 'nowrap'
                             }}
                             onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
@@ -1390,9 +1379,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         style={{
                           fontSize: '0.65rem',
                           fontWeight: 800,
-                          color: '#92400e',
-                          backgroundColor: '#fef3c7',
-                          border: '1px solid #fcd34d',
+                          color: '#462f20',
+                          backgroundColor: '#f4efe6',
+                          border: '1px solid #dfd5c7',
                           padding: '1px 5px',
                           borderRadius: '3px'
                         }}
@@ -1471,7 +1460,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.35rem',
-                backgroundColor: 'var(--bg-subtle, #f8fafc)',
+                backgroundColor: 'var(--bg-subtle, #faf7f2)',
                 borderRadius: '8px',
                 padding: '0.45rem 0.65rem',
                 fontSize: '0.78rem',
@@ -1483,7 +1472,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   </span>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     {isRoundLogSheet(sheet) ? (
-                      <span style={{ color: '#92400e', fontWeight: 800 }}>
+                      <span style={{ color: '#231710', fontWeight: 800 }}>
                         {formatValue(getRoundLogSheetVolume(sheet).value, 3)} {getRoundLogSheetVolume(sheet).unit}
                       </span>
                     ) : (
@@ -1491,7 +1480,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         <span style={{ color: 'var(--primary-800)', fontWeight: 800 }}>
                           {formatValue(sheet.totalCft, 3)} CFT
                         </span>
-                        <span style={{ color: '#b45309' }}>
+                        <span style={{ color: '#6b5b4c' }}>
                           {formatValue(sheet.totalSqft, 2)} SQFT
                         </span>
                       </>
@@ -1503,11 +1492,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   paddingTop: '0.3rem',
-                  borderTop: '1px dashed var(--border-light, #e2e8f0)'
+                  borderTop: '1px dashed var(--border-light, #e8dfd3)'
                 }}>
                   {sheet.sheetMode === 'measurement' ? (
                     <>
-                      <span style={{ fontSize: '0.75rem', color: '#475569', fontWeight: 700 }}>
+                      <span style={{ fontSize: '0.75rem', color: '#6b5b4c', fontWeight: 700 }}>
                         Measurement Sheet
                       </span>
                       <span
@@ -1630,8 +1619,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         width: 'auto',
                         flex: 1,
                         color: '#ffffff',
-                        backgroundColor: '#0f172a',
-                        border: '1.5px solid #0f172a'
+                        backgroundColor: '#231710',
+                        border: '1.5px solid #231710'
                       }}
                       onClick={async () => {
                         const full = await loadFullSheet(sheet);
@@ -1653,9 +1642,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         ...uniformCardBtnStyle,
                         width: 'auto',
                         flex: 1,
-                        color: sheet.isConfirmed ? '#ffffff' : '#1e293b',
-                        backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f1f5f9',
-                        border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #cbd5e1',
+                        color: sheet.isConfirmed ? '#ffffff' : '#332217',
+                        backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
+                        border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #dfd5c7',
                         boxShadow: sheet.isConfirmed ? '0 2px 6px rgba(22, 163, 74, 0.25)' : 'none'
                       }}
                       onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
@@ -1793,7 +1782,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     gap: '0.9rem',
                     padding: '0.75rem',
                     borderRadius: '10px',
-                    backgroundColor: 'var(--bg-subtle, #f8fafc)',
+                    backgroundColor: 'var(--bg-subtle, #faf7f2)',
                     border: '1px solid var(--border-medium)',
                     flexWrap: 'wrap'
                   }}

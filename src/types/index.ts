@@ -170,6 +170,15 @@ export interface SheetDiscount {
   amount?: number;
 }
 
+export type PaymentModeType = 'full' | 'advance' | 'credit';
+export type PaymentMethodType = 'cash' | 'upi' | 'bank' | 'split';
+
+export interface PaymentSplitBreakdown {
+  cash: number;
+  upi: number;
+  bank: number;
+}
+
 export interface MeasurementSheet {
   id: string;
   userId: string;
@@ -218,6 +227,9 @@ export interface MeasurementSheet {
   finalGrandTotal?: number;
   advanceAmount?: number;
   paidAmount?: number;
+  paymentMode?: PaymentModeType;
+  paymentMethod?: PaymentMethodType;
+  paymentSplit?: PaymentSplitBreakdown;
   paymentUpdatedAt?: string;
   paymentNote?: string;
   proformaExportData?: Record<string, any>;

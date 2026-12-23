@@ -168,8 +168,8 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
           style={{
             flexShrink: 0,
             padding: '0.9rem 1.15rem',
-            backgroundColor: '#f8fafc',
-            borderBottom: '1px solid #e2e8f0',
+            backgroundColor: '#faf7f2',
+            borderBottom: '1px solid #e8dfd3',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'flex-start',
@@ -178,8 +178,8 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
         >
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <FileText size={18} color="#78350f" />
-              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#0f172a' }}>
+              <FileText size={18} color="#231710" />
+              <h3 style={{ margin: 0, fontSize: '1.05rem', color: '#231710' }}>
                 Attach Transport Permit Letter (Form No. 29)
               </h3>
               {isAlreadyAttached && (
@@ -198,7 +198,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
                 </span>
               )}
             </div>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+            <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#8a7969' }}>
               {subtitle || `${sheet.customerName || 'Direct Customer'} • Karnataka Forest Rules—1969 [Rule 145 (4)]`}
             </p>
           </div>
@@ -229,8 +229,8 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
           {/* Manual Entry Box (Pass No. + Date — each entered once and applied in both places) */}
           <div
             style={{
-              backgroundColor: '#fffbeb',
-              border: '1.5px solid #fcd34d',
+              backgroundColor: '#faf7f2',
+              border: '1.5px solid #dfd5c7',
               borderRadius: '10px',
               padding: '0.85rem',
               display: 'flex',
@@ -238,13 +238,13 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               gap: '0.7rem'
             }}
           >
-            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#231710', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
               Manual Permit Entry Fields
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.75rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.25rem', color: '#0f172a' }}>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '0.25rem', color: '#231710' }}>
                   10. Form 27 / 28 / Imp. Pass No.
                 </label>
                 <input
@@ -258,20 +258,20 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#0f172a' }}>
+                  <label style={{ fontSize: '0.8rem', fontWeight: 700, color: '#231710' }}>
                     Date (Points 4 &amp; 10)
                   </label>
                   <button
                     type="button"
                     onClick={() => setEntryDate(formatPermitDate(new Date()))}
                     style={{
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #dfd5c7',
                       background: '#fff',
                       borderRadius: '6px',
                       padding: '0.1rem 0.45rem',
                       fontSize: '0.7rem',
                       fontWeight: 700,
-                      color: '#0f172a',
+                      color: '#231710',
                       cursor: 'pointer',
                       display: 'inline-flex',
                       alignItems: 'center',
@@ -295,8 +295,8 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
           {/* Auto-Filled & Default Fields */}
           <div
             style={{
-              backgroundColor: '#f8fafc',
-              border: '1px solid #e2e8f0',
+              backgroundColor: '#faf7f2',
+              border: '1px solid #e8dfd3',
               borderRadius: '10px',
               padding: '0.85rem',
               display: 'flex',
@@ -304,13 +304,13 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               gap: '0.65rem'
             }}
           >
-            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#334155', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#462f20', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
               Auto-Filled From Measurement Sheet &amp; Defaults
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   1. Private Depot (Default)
                 </label>
                 <input
@@ -322,7 +322,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   4. Whence Location (Default)
                 </label>
                 <input
@@ -334,7 +334,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   2. To What Place to be Removed (Ship To)
                 </label>
                 <input
@@ -347,7 +347,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   3. Name &amp; Address of Person to Whom Pass is Issued (Bill To)
                 </label>
                 <input
@@ -360,7 +360,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   6. Route (Default: Mysore to Bill To District)
                 </label>
                 <input
@@ -373,7 +373,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   7. Vehicle No. (From Measurement Sheet)
                 </label>
                 <input
@@ -386,7 +386,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   8. Check Post Enroute (Default)
                 </label>
                 <input
@@ -398,7 +398,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   9. Time Allowed (Default)
                 </label>
                 <input
@@ -410,7 +410,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   Kind of Timber / Produce Description
                 </label>
                 <input
@@ -422,7 +422,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   Permit Created Date
                 </label>
                 <input
@@ -434,7 +434,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   Permit Attached Time
                 </label>
                 <input
@@ -446,7 +446,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#334155' }}>
+                <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.2rem', color: '#462f20' }}>
                   Station (Default: Mysore)
                 </label>
                 <input
@@ -467,7 +467,7 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
                 flexWrap: 'wrap',
                 gap: '0.75rem',
                 backgroundColor: '#ffffff',
-                border: '1px solid #cbd5e1',
+                border: '1px solid #dfd5c7',
                 borderRadius: '8px',
                 padding: '0.55rem 0.75rem',
                 marginTop: '0.15rem'
@@ -479,12 +479,12 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
                   alt="HSM Mark"
                   style={{ width: '34px', height: '34px', objectFit: 'contain' }}
                 />
-                <div style={{ fontSize: '0.75rem', lineHeight: 1.35, color: '#334155' }}>
+                <div style={{ fontSize: '0.75rem', lineHeight: 1.35, color: '#462f20' }}>
                   <div><strong>5. Marks:</strong> HSM Stamp included automatically</div>
                   <div><strong>Dimensions Col:</strong> &quot;Measurement sheet attached&quot;</div>
                 </div>
               </div>
-              <div style={{ textAlign: 'right', fontSize: '0.78rem', fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+              <div style={{ textAlign: 'right', fontSize: '0.78rem', fontWeight: 800, color: '#231710', fontFamily: 'var(--font-mono)' }}>
                 <div>Qty: {baselineAuto.quantityText}</div>
                 <div>Vol: {baselineAuto.volumeCbmText}</div>
               </div>
@@ -497,8 +497,8 @@ const AttachLetterModalInner: React.FC<AttachLetterModalInnerProps> = ({
           style={{
             flexShrink: 0,
             padding: '0.8rem 1.15rem',
-            backgroundColor: '#f8fafc',
-            borderTop: '1px solid #e2e8f0',
+            backgroundColor: '#faf7f2',
+            borderTop: '1px solid #e8dfd3',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',

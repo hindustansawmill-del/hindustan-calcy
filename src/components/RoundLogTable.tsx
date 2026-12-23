@@ -614,7 +614,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        background: 'var(--bg-subtle, #f1f5f9)',
+        background: 'var(--bg-subtle, #f4efe6)',
         border: '1px solid var(--border-medium)',
         borderRadius: '8px',
         padding: '0.4rem 0.65rem',
@@ -848,8 +848,8 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '0.24rem',
-                      backgroundColor: '#fffbeb',
-                      border: '1px solid #fcd34d',
+                      backgroundColor: '#faf7f2',
+                      border: '1px solid #dfd5c7',
                       borderRadius: '8px',
                       padding: '0.26rem 0.38rem'
                     }}
@@ -859,7 +859,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         style={{
                           fontSize: '0.7rem',
                           fontWeight: 900,
-                          color: '#92400e',
+                          color: '#231710',
                           fontFamily: 'var(--font-mono)',
                           minWidth: '54px',
                           whiteSpace: 'nowrap'
@@ -971,7 +971,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                           style={{
                             fontSize: '0.68rem',
                             fontWeight: 800,
-                            color: '#92400e',
+                            color: '#462f20',
                             fontFamily: 'var(--font-mono)',
                             whiteSpace: 'nowrap'
                           }}
@@ -989,7 +989,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         style={{
                           border: 'none',
                           background: 'transparent',
-                          color: '#b45309',
+                          color: '#8a7969',
                           cursor: 'pointer',
                           padding: '2px',
                           display: 'inline-flex',
@@ -1002,11 +1002,11 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                     </div>
                     {isSubAbove48 && (
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.3rem', paddingLeft: '54px' }}>
-                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#92400e', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#462f20', whiteSpace: 'nowrap' }}>
                           Custom Slab ({formatInchClean(subComp!.girthInches)}&quot;):
                         </span>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.22rem' }}>
-                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#92400e' }}>Above</span>
+                          <span style={{ fontSize: '0.68rem', fontWeight: 800, color: '#462f20' }}>Above</span>
                           <input
                             type="number"
                             inputMode="decimal"
@@ -1027,12 +1027,12 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                               fontWeight: 800,
                               fontSize: '0.76rem',
                               borderRadius: '5px',
-                              border: '1.5px solid #d97706',
+                              border: '1.5px solid #462f20',
                               backgroundColor: '#ffffff',
-                              color: '#78350f'
+                              color: '#231710'
                             }}
                           />
-                          <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#92400e' }}>&quot;</span>
+                          <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#462f20' }}>&quot;</span>
                         </div>
                       </div>
                     )}
@@ -1131,9 +1131,9 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
               style={{
                 padding: '0.45rem 0.55rem',
                 borderRadius: '8px',
-                border: '1.5px solid #f59e0b',
-                backgroundColor: '#fef3c7',
-                color: '#92400e',
+                border: '1.5px solid #dfd5c7',
+                backgroundColor: '#f4efe6',
+                color: '#231710',
                 fontWeight: 800,
                 fontSize: '0.8rem',
                 cursor: 'pointer',
@@ -1251,7 +1251,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                           textAlign: 'center',
                           fontFamily: 'var(--font-mono)',
                           fontWeight: 800,
-                          color: item.isSubLog ? '#b45309' : 'var(--primary-700)',
+                          color: item.isSubLog ? '#231710' : 'var(--primary-700)',
                           padding: '0.25rem 0.1rem'
                         }}
                       >
@@ -1393,7 +1393,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                         {(() => {
                           const rowGIn = item.girthInches !== undefined ? item.girthInches : g;
                           if (rowGIn > 48) {
-                            return <span style={{ color: '#64748b', fontSize: '0.74rem' }}>{item.slabLabel || `Above ${rowGIn >= 60 ? 60 : 48}"`}</span>;
+                            return <span style={{ color: '#8a7969', fontSize: '0.74rem' }}>{item.slabLabel || `Above ${rowGIn >= 60 ? 60 : 48}"`}</span>;
                           }
                           return formatValue(item.cbm !== undefined ? item.cbm : (outputUnit === 'CBM' ? item.volume : item.volume / 35.3147), 4);
                         })()}
@@ -1427,7 +1427,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
 
             {items.length > 0 && (
               <tfoot>
-                <tr style={{ backgroundColor: 'var(--bg-subtle, #f1f5f9)', fontWeight: 800, borderTop: '2px solid var(--border-medium)' }}>
+                <tr style={{ backgroundColor: 'var(--bg-subtle, #f4efe6)', fontWeight: 800, borderTop: '2px solid var(--border-medium)' }}>
                   <td colSpan={5} style={{ textAlign: 'right', padding: '0.5rem 0.5rem', color: 'var(--text-main)', fontSize: '0.85rem', textTransform: 'uppercase' }}>
                     Total Round Logs:
                   </td>
@@ -1476,7 +1476,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: 'var(--bg-subtle, #f1f5f9)',
+              backgroundColor: 'var(--bg-subtle, #f4efe6)',
               padding: '0.22rem 0.35rem',
               borderRadius: '6px',
               fontSize: '0.64rem',
@@ -1515,7 +1515,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                 >
                   {/* Log No & Tree Name ONLY */}
                   <div style={{ width: '64px', minWidth: '64px', overflow: 'hidden', lineHeight: 1.15 }}>
-                    <span style={{ fontSize: '0.65rem', fontWeight: 900, color: item.isSubLog ? '#b45309' : 'var(--primary-700)', display: 'block' }}>
+                    <span style={{ fontSize: '0.65rem', fontWeight: 900, color: item.isSubLog ? '#231710' : 'var(--primary-700)', display: 'block' }}>
                       Log {formatRoundLogNo(item)}
                     </span>
                     <span
@@ -1665,7 +1665,7 @@ export const RoundLogTable: React.FC<RoundLogTableProps> = ({
                             <span style={{ fontSize: '0.74rem', fontWeight: 900, color: '#1d4ed8', fontFamily: 'var(--font-mono)' }}>
                               {formatInchClean(rowGIn)}&quot;
                             </span>
-                            <span style={{ fontSize: '0.54rem', fontWeight: 800, color: '#475569', whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: '0.54rem', fontWeight: 800, color: '#6b5b4c', whiteSpace: 'nowrap' }}>
                               {item.slabLabel || `Above ${rowGIn >= 60 ? 60 : 48}"`}
                             </span>
                           </>

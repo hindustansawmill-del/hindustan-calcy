@@ -54,7 +54,7 @@ const TIMEFRAME_OPTIONS: Array<{ id: AnalyticsTimeframe; label: string }> = [
 ];
 
 const CATEGORY_BADGE_MAP: Record<ProductCategoryKey, { label: string; bg: string; color: string; border: string }> = {
-  timber: { label: 'Cut Timber', bg: 'rgba(217, 119, 6, 0.1)', color: '#92400e', border: 'rgba(217, 119, 6, 0.25)' },
+  timber: { label: 'Cut Timber', bg: 'rgba(15, 23, 42, 0.08)', color: '#231710', border: 'rgba(51, 65, 85, 0.25)' },
   ready_board: { label: 'ReadyBoard', bg: 'rgba(14, 165, 233, 0.1)', color: '#0369a1', border: 'rgba(14, 165, 233, 0.25)' },
   plywood: { label: 'Plywood', bg: 'rgba(139, 92, 246, 0.1)', color: '#5b21b6', border: 'rgba(139, 92, 246, 0.25)' },
   round_log: { label: 'Round Log', bg: 'rgba(16, 185, 129, 0.1)', color: '#065f46', border: 'rgba(16, 185, 129, 0.25)' }
@@ -349,7 +349,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)',
+                  background: 'linear-gradient(135deg, #231710 0%, #462f20 100%)',
                   color: '#ffffff',
                   display: 'flex',
                   alignItems: 'center',
@@ -360,7 +360,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 <BarChart3 size={18} />
               </div>
               <div>
-                <h1 style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                <h1 style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                   Business Analytics &amp; Ledger
                 </h1>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
@@ -418,9 +418,9 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     borderRadius: '999px',
                     fontSize: '0.78rem',
                     fontWeight: 700,
-                    border: active ? '1px solid #0f172a' : '1px solid rgba(148,163,184,0.35)',
-                    background: active ? '#0f172a' : 'rgba(255,255,255,0.75)',
-                    color: active ? '#ffffff' : '#334155',
+                    border: active ? '1px solid #231710' : '1px solid rgba(148,163,184,0.35)',
+                    background: active ? '#231710' : 'rgba(255,255,255,0.75)',
+                    color: active ? '#ffffff' : '#462f20',
                     cursor: 'pointer'
                   }}
                 >
@@ -443,8 +443,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     fontSize: '0.75rem',
                     fontWeight: 700,
                     border: 'none',
-                    background: voucherFilter === vt ? '#1e293b' : 'transparent',
-                    color: voucherFilter === vt ? '#ffffff' : '#475569',
+                    background: voucherFilter === vt ? '#332217' : 'transparent',
+                    color: voucherFilter === vt ? '#ffffff' : '#6b5b4c',
                     cursor: 'pointer',
                     textTransform: 'capitalize'
                   }}
@@ -457,7 +457,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             <div style={{ position: 'relative', flex: isMobile ? '1 1 180px' : '0 0 220px' }}>
               <Search
                 size={14}
-                style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: '#64748b' }}
+                style={{ position: 'absolute', left: '0.65rem', top: '50%', transform: 'translateY(-50%)', color: '#8a7969' }}
               />
               <input
                 type="text"
@@ -480,7 +480,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     background: 'none',
                     border: 'none',
                     cursor: 'pointer',
-                    color: '#64748b',
+                    color: '#8a7969',
                     padding: 0,
                     display: 'flex'
                   }}
@@ -567,9 +567,9 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#991b1b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                   Confirmed Due
                 </span>
-                <AlertCircle size={16} color={summary.confirmedDueAmount > 0 ? '#dc2626' : '#64748b'} />
+                <AlertCircle size={16} color={summary.confirmedDueAmount > 0 ? '#dc2626' : '#8a7969'} />
               </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: summary.confirmedDueAmount > 0 ? '#b91c1c' : '#334155', lineHeight: 1.15 }}>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: summary.confirmedDueAmount > 0 ? '#b91c1c' : '#462f20', lineHeight: 1.15 }}>
                 ₹{formatIndianCurrency(summary.confirmedDueAmount)}
               </div>
               <div style={{ fontSize: '0.75rem', color: '#7f1d1d', marginTop: '0.4rem', fontWeight: 600 }}>
@@ -615,23 +615,23 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
               style={{
                 padding: '1rem 1.15rem',
                 cursor: 'pointer',
-                background: 'linear-gradient(135deg, rgba(255, 251, 235, 0.92), rgba(255, 255, 255, 0.85))',
-                borderColor: 'rgba(217, 119, 6, 0.35)'
+                background: 'linear-gradient(135deg, #faf7f2 0%, #ffffff 100%)',
+                borderColor: '#dfd5c7'
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#92400e', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                <span style={{ fontSize: '0.74rem', fontWeight: 800, color: '#462f20', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
                   Order Conversion
                 </span>
-                <TrendingUp size={16} color="#b45309" />
+                <TrendingUp size={16} color="#231710" />
               </div>
-              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#78350f', lineHeight: 1.15 }}>
+              <div style={{ fontSize: '1.45rem', fontWeight: 900, color: '#231710', lineHeight: 1.15 }}>
                 {summary.confirmedCount} / {summary.totalSheets}
-                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#b45309', marginLeft: '0.4rem' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#6b5b4c', marginLeft: '0.4rem' }}>
                   ({summary.confirmationRatePercent}%)
                 </span>
               </div>
-              <div style={{ fontSize: '0.75rem', color: '#92400e', marginTop: '0.4rem', fontWeight: 600 }}>
+              <div style={{ fontSize: '0.75rem', color: '#6b5b4c', marginTop: '0.4rem', fontWeight: 600 }}>
                 Avg Confirmed Bill: ₹{formatIndianCurrency(summary.avgConfirmedOrderValue)}
               </div>
             </div>
@@ -640,10 +640,10 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           {/* Confirmed Collection Progress Meter */}
           <div className="card" style={{ padding: '0.95rem 1.2rem' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#231710' }}>
                 Confirmed Payment Recovery Progress
               </span>
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#475569' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#6b5b4c' }}>
                 Paid ₹{formatIndianCurrency(summary.confirmedPaidAmount)} + Due ₹{formatIndianCurrency(summary.confirmedDueAmount)} = Total ₹{formatIndianCurrency(summary.confirmedTotalAmount)}
               </span>
             </div>
@@ -652,7 +652,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 width: '100%',
                 height: '12px',
                 borderRadius: '999px',
-                background: summary.confirmedTotalAmount > 0 ? '#fee2e2' : '#e2e8f0',
+                background: summary.confirmedTotalAmount > 0 ? '#fee2e2' : '#e8dfd3',
                 overflow: 'hidden',
                 display: 'flex'
               }}
@@ -699,9 +699,9 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     fontWeight: 700,
                     whiteSpace: 'nowrap',
                     cursor: 'pointer',
-                    border: isActive ? '1px solid #0f172a' : '1px solid rgba(255,255,255,0.75)',
-                    background: isActive ? '#0f172a' : 'rgba(255,255,255,0.7)',
-                    color: isActive ? '#ffffff' : '#334155',
+                    border: isActive ? '1px solid #231710' : '1px solid rgba(255,255,255,0.75)',
+                    background: isActive ? '#231710' : 'rgba(255,255,255,0.7)',
+                    color: isActive ? '#ffffff' : '#462f20',
                     boxShadow: isActive ? '0 4px 12px rgba(15, 23, 42, 0.2)' : 'none'
                   }}
                 >
@@ -734,7 +734,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     <div className="card" style={{ padding: '1.15rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                         <div>
-                          <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                          <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                             {summary.timelineMode === 'daily' ? 'Daily Activity Breakdown' : 'Monthly Revenue Trend'}
                           </h2>
                           <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)' }}>
@@ -767,7 +767,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                             const unconfW = maxTimelineTotal > 0 ? (bucket.unconfirmedAmount / maxTimelineTotal) * 100 : 0;
                             return (
                               <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontWeight: 700, color: '#334155' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', fontWeight: 700, color: '#462f20' }}>
                                   <span>{bucket.label} ({bucket.ordersCount})</span>
                                   <span>₹{formatIndianCurrency(bucketTotal)}</span>
                                 </div>
@@ -794,7 +794,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
 
                     {/* Product Category Mix + Voucher Split */}
                     <div className="card" style={{ padding: '1.15rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-                      <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                      <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                         Category Breakdown
                       </h2>
                       {summary.categoryBreakdown.length === 0 ? (
@@ -815,11 +815,11 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                               >
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                   <span style={{ fontSize: '0.82rem', fontWeight: 800, color: badge.color }}>{cat.label}</span>
-                                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
+                                  <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#231710' }}>
                                     ₹{formatIndianCurrency(cat.amount)}
                                   </span>
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: '#475569', marginTop: '0.2rem', flexWrap: 'wrap', gap: '0.35rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.73rem', color: '#6b5b4c', marginTop: '0.2rem', flexWrap: 'wrap', gap: '0.35rem' }}>
                                   <span>
                                     {cat.pieces} pcs
                                     {cat.cft > 0 ? ` • ${formatValue(cat.cft)} CFT` : ''}
@@ -838,14 +838,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                       {/* Sales vs Purchase & B2B vs B2C */}
                       <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.55rem' }}>
                         <div style={{ padding: '0.55rem 0.65rem', borderRadius: '10px', background: 'rgba(241,245,249,0.85)' }}>
-                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>Sales ({summary.salesCount})</div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>₹{formatIndianCurrency(summary.salesAmount)}</div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b5b4c' }}>Sales ({summary.salesCount})</div>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#231710' }}>₹{formatIndianCurrency(summary.salesAmount)}</div>
                           <div style={{ fontSize: '0.68rem', color: '#b91c1c', fontWeight: 700 }}>Due: ₹{formatIndianCurrency(summary.salesDueAmount)}</div>
                         </div>
                         <div style={{ padding: '0.55rem 0.65rem', borderRadius: '10px', background: 'rgba(241,245,249,0.85)' }}>
-                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#475569' }}>Purchase ({summary.purchaseCount})</div>
-                          <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>₹{formatIndianCurrency(summary.purchaseAmount)}</div>
-                          <div style={{ fontSize: '0.68rem', color: '#475569', fontWeight: 600 }}>B2B {summary.b2bCount} &bull; B2C {summary.b2cCount}</div>
+                          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: '#6b5b4c' }}>Purchase ({summary.purchaseCount})</div>
+                          <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#231710' }}>₹{formatIndianCurrency(summary.purchaseAmount)}</div>
+                          <div style={{ fontSize: '0.68rem', color: '#6b5b4c', fontWeight: 600 }}>B2B {summary.b2bCount} &bull; B2C {summary.b2cCount}</div>
                         </div>
                       </div>
                     </div>
@@ -861,7 +861,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                   >
                     {/* Tax, Charges & Discounts Card */}
                     <div className="card" style={{ padding: '1.1rem' }}>
-                      <h3 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.7rem 0' }}>
+                      <h3 style={{ fontSize: '0.9rem', fontWeight: 800, color: '#231710', margin: '0 0 0.7rem 0' }}>
                         Confirmed Billing Breakdown
                       </h3>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.42rem', fontSize: '0.8rem' }}>
@@ -887,7 +887,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                         </div>
                         <div style={{ borderTop: '1px solid var(--border-light)', paddingTop: '0.45rem', marginTop: '0.2rem', display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem' }}>
                           <span style={{ fontWeight: 800 }}>Total Confirmed Billed</span>
-                          <strong style={{ color: '#0f172a' }}>₹{formatIndianCurrency(summary.confirmedTotalAmount)}</strong>
+                          <strong style={{ color: '#231710' }}>₹{formatIndianCurrency(summary.confirmedTotalAmount)}</strong>
                         </div>
                       </div>
                     </div>
@@ -931,10 +931,10 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                               }}
                             >
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#231710', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                   {ord.sheet.customerName || ord.sheet.sheetName}
                                 </div>
-                                <div style={{ fontSize: '0.68rem', color: '#64748b' }}>
+                                <div style={{ fontSize: '0.68rem', color: '#8a7969' }}>
                                   {ord.dateKey} &bull; Paid ₹{formatIndianCurrency(ord.payment.paidAmount)}
                                 </div>
                               </div>
@@ -996,7 +996,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                               }}
                             >
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontSize: '0.77rem', fontWeight: 800, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                <div style={{ fontSize: '0.77rem', fontWeight: 800, color: '#231710', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                   {prod.productName}
                                 </div>
                                 <div style={{ fontSize: '0.68rem', color: '#4f46e5', fontWeight: 600 }}>
@@ -1020,7 +1020,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 <div className="card" style={{ padding: isMobile ? '0.95rem' : '1.25rem' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
                     <div>
-                      <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                      <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                         Confirmed Orders Payment Ledger
                       </h2>
                       <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
@@ -1047,9 +1047,9 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                               fontSize: '0.75rem',
                               fontWeight: 700,
                               cursor: 'pointer',
-                              border: active ? '1px solid #0f172a' : '1px solid rgba(148,163,184,0.35)',
-                              background: active ? '#0f172a' : 'rgba(255,255,255,0.75)',
-                              color: active ? '#ffffff' : '#334155'
+                              border: active ? '1px solid #231710' : '1px solid rgba(148,163,184,0.35)',
+                              background: active ? '#231710' : 'rgba(255,255,255,0.75)',
+                              color: active ? '#ffffff' : '#462f20'
                             }}
                           >
                             {f.label}
@@ -1091,7 +1091,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
                               <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                  <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0f172a' }}>
+                                  <span style={{ fontSize: '0.92rem', fontWeight: 800, color: '#231710' }}>
                                     {sheet.customerName || 'Direct Cash Customer'}
                                   </span>
                                   <span
@@ -1112,27 +1112,27 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                                       fontWeight: 700,
                                       padding: '0.12rem 0.4rem',
                                       borderRadius: '6px',
-                                      background: '#f1f5f9',
-                                      color: '#475569',
+                                      background: '#f4efe6',
+                                      color: '#6b5b4c',
                                       textTransform: 'uppercase'
                                     }}
                                   >
                                     {sheet.voucherType || 'sales'}
                                   </span>
                                 </div>
-                                <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.18rem' }}>
+                                <div style={{ fontSize: '0.75rem', color: '#6b5b4c', marginTop: '0.18rem' }}>
                                   <strong>{sheet.sheetName}</strong> &bull; {ord.dateKey}
                                   {sheet.referenceNumber ? ` • ${sheet.referenceNumber}` : ''}
                                   {sheet.createdByName ? ` • By ${sheet.createdByName}` : ''}
                                 </div>
-                                <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.12rem' }}>
+                                <div style={{ fontSize: '0.72rem', color: '#8a7969', marginTop: '0.12rem' }}>
                                   {ord.itemsSummary}
                                 </div>
                               </div>
 
                               <div style={{ textAlign: isMobile ? 'left' : 'right' }}>
-                                <div style={{ fontSize: '0.73rem', color: '#64748b' }}>
-                                  Bill: <strong style={{ color: '#0f172a' }}>₹{formatIndianCurrency(payment.billTotal)}</strong>
+                                <div style={{ fontSize: '0.73rem', color: '#8a7969' }}>
+                                  Bill: <strong style={{ color: '#231710' }}>₹{formatIndianCurrency(payment.billTotal)}</strong>
                                   {' • '}
                                   Paid: <strong style={{ color: '#047857' }}>₹{formatIndianCurrency(payment.paidAmount)}</strong>
                                 </div>
@@ -1154,10 +1154,10 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                             </div>
 
                             {(payment.paymentNote || payment.paymentUpdatedAt) && (
-                              <div style={{ fontSize: '0.72rem', color: '#475569', background: '#f8fafc', padding: '0.35rem 0.55rem', borderRadius: '8px' }}>
+                              <div style={{ fontSize: '0.72rem', color: '#6b5b4c', background: '#faf7f2', padding: '0.35rem 0.55rem', borderRadius: '8px' }}>
                                 {payment.paymentNote && <span><strong>Note:</strong> {payment.paymentNote} </span>}
                                 {payment.paymentUpdatedAt && (
-                                  <span style={{ color: '#64748b' }}>
+                                  <span style={{ color: '#8a7969' }}>
                                     (Updated: {formatInvoiceTimestamp(payment.paymentUpdatedAt)})
                                   </span>
                                 )}
@@ -1220,7 +1220,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 <div className="card" style={{ padding: isMobile ? '0.95rem' : '1.25rem' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem', marginBottom: '1rem' }}>
                     <div>
-                      <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                      <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                         Unconfirmed (Pending) Products &amp; Orders
                       </h2>
                       <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
@@ -1240,7 +1240,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                           cursor: 'pointer',
                           border: unconfirmedSubTab === 'products' ? '1px solid #312e81' : '1px solid rgba(148,163,184,0.35)',
                           background: unconfirmedSubTab === 'products' ? '#312e81' : 'rgba(255,255,255,0.75)',
-                          color: unconfirmedSubTab === 'products' ? '#ffffff' : '#334155'
+                          color: unconfirmedSubTab === 'products' ? '#ffffff' : '#462f20'
                         }}
                       >
                         By Product ({summary.unconfirmedProducts.length})
@@ -1256,7 +1256,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                           cursor: 'pointer',
                           border: unconfirmedSubTab === 'orders' ? '1px solid #312e81' : '1px solid rgba(148,163,184,0.35)',
                           background: unconfirmedSubTab === 'orders' ? '#312e81' : 'rgba(255,255,255,0.75)',
-                          color: unconfirmedSubTab === 'orders' ? '#ffffff' : '#334155'
+                          color: unconfirmedSubTab === 'orders' ? '#ffffff' : '#462f20'
                         }}
                       >
                         Pending Sheets ({summary.unconfirmedOrders.length})
@@ -1310,11 +1310,11 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                                     >
                                       {catStyle.label}
                                     </span>
-                                    <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>
+                                    <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#231710' }}>
                                       {prod.productName}
                                     </span>
                                   </div>
-                                  <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '0.2rem' }}>
+                                  <div style={{ fontSize: '0.74rem', color: '#6b5b4c', marginTop: '0.2rem' }}>
                                     <strong>{prod.pieces} pcs</strong>
                                     {prod.cft > 0 ? ` • ${formatValue(prod.cft)} CFT` : ''}
                                     {prod.cbm > 0 ? ` • ${formatValue(prod.cbm)} CBM` : ''}
@@ -1322,7 +1322,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                                     {` • ${prod.rowCount} rows in ${prod.ordersCount} pending sheet(s)`}
                                   </div>
                                   {prod.sampleSizes.length > 0 && (
-                                    <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.15rem' }}>
+                                    <div style={{ fontSize: '0.7rem', color: '#8a7969', marginTop: '0.15rem' }}>
                                       Sizes: {prod.sampleSizes.join(', ')}
                                     </div>
                                   )}
@@ -1350,7 +1350,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                                           justifyContent: 'space-between',
                                           alignItems: 'center',
                                           fontSize: '0.75rem',
-                                          background: '#f8fafc',
+                                          background: '#faf7f2',
                                           padding: '0.38rem 0.55rem',
                                           borderRadius: '8px'
                                         }}
@@ -1414,7 +1414,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                           >
                             <div style={{ flex: '1 1 240px' }}>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>
+                                <span style={{ fontSize: '0.9rem', fontWeight: 800, color: '#231710' }}>
                                   {ord.sheet.customerName || 'Direct Cash Customer'}
                                 </span>
                                 <span
@@ -1434,12 +1434,12 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                                   {ord.ageDays === 0 ? 'Today' : `${ord.ageDays}d pending`}
                                 </span>
                               </div>
-                              <div style={{ fontSize: '0.74rem', color: '#475569', marginTop: '0.15rem' }}>
+                              <div style={{ fontSize: '0.74rem', color: '#6b5b4c', marginTop: '0.15rem' }}>
                                 <strong>{ord.sheet.sheetName}</strong> &bull; {ord.dateKey} &bull; {ord.pieces} pcs
                                 {ord.cft > 0 ? ` • ${formatValue(ord.cft)} CFT` : ''}
                                 {ord.sqft > 0 ? ` • ${formatValue(ord.sqft, 2)} SQFT` : ''}
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '0.12rem' }}>
+                              <div style={{ fontSize: '0.72rem', color: '#8a7969', marginTop: '0.12rem' }}>
                                 {ord.productsPreview}
                               </div>
                             </div>
@@ -1495,8 +1495,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                   {/* Wood Species Breakdown */}
                   <div className="card" style={{ padding: isMobile ? '0.95rem' : '1.25rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.85rem' }}>
-                      <Layers size={17} color="#0f172a" />
-                      <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                      <Layers size={17} color="#231710" />
+                      <h2 style={{ fontSize: '1rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                         Wood Species &amp; Product Grades Breakdown
                       </h2>
                     </div>
@@ -1516,17 +1516,17 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                              <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a' }}>
+                              <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#231710' }}>
                                 {sp.species}
                               </span>
-                              <span style={{ fontSize: '0.86rem', fontWeight: 900, color: '#0f172a' }}>
+                              <span style={{ fontSize: '0.86rem', fontWeight: 900, color: '#231710' }}>
                                 ₹{formatIndianCurrency(sp.amount)} ({sp.sharePercent}%)
                               </span>
                             </div>
-                            <div style={{ width: '100%', height: '5px', background: '#e2e8f0', borderRadius: '999px', margin: '0.35rem 0', overflow: 'hidden' }}>
-                              <div style={{ width: `${Math.min(100, sp.sharePercent)}%`, height: '100%', background: '#0f172a' }} />
+                            <div style={{ width: '100%', height: '5px', background: '#e8dfd3', borderRadius: '999px', margin: '0.35rem 0', overflow: 'hidden' }}>
+                              <div style={{ width: `${Math.min(100, sp.sharePercent)}%`, height: '100%', background: '#231710' }} />
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#475569' }}>
+                            <div style={{ fontSize: '0.72rem', color: '#6b5b4c' }}>
                               {sp.ordersCount} sheets ({sp.confirmedCount} confirmed, {sp.unconfirmedCount} pending) &bull; {sp.pieces} pcs
                               {sp.cft > 0 ? ` • ${formatValue(sp.cft)} CFT` : ''}
                               {sp.sqft > 0 ? ` • ${formatValue(sp.sqft, 2)} SQFT` : ''}
@@ -1548,8 +1548,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     {/* Customer Ledger */}
                     <div className="card" style={{ padding: isMobile ? '0.95rem' : '1.25rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.8rem' }}>
-                        <Users size={17} color="#0f172a" />
-                        <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                        <Users size={17} color="#231710" />
+                        <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                           Customer Payment Ledger ({summary.customerLedger.length})
                         </h2>
                       </div>
@@ -1570,13 +1570,13 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                             }}
                           >
                             <div>
-                              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>
+                              <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#231710' }}>
                                 {cust.customerName}
-                                <span style={{ marginLeft: '0.4rem', fontSize: '0.65rem', padding: '0.1rem 0.35rem', borderRadius: '4px', background: '#f1f5f9', color: '#475569', textTransform: 'uppercase' }}>
+                                <span style={{ marginLeft: '0.4rem', fontSize: '0.65rem', padding: '0.1rem 0.35rem', borderRadius: '4px', background: '#f4efe6', color: '#6b5b4c', textTransform: 'uppercase' }}>
                                   {cust.customerType}
                                 </span>
                               </div>
-                              <div style={{ fontSize: '0.72rem', color: '#475569' }}>
+                              <div style={{ fontSize: '0.72rem', color: '#6b5b4c' }}>
                                 {cust.customerPhone ? `${cust.customerPhone} • ` : ''}
                                 {cust.confirmedOrders} confirmed &bull; {cust.unconfirmedOrders} pending &bull; Last: {cust.lastDateKey}
                               </div>
@@ -1600,8 +1600,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                     {/* Staff Performance */}
                     <div className="card" style={{ padding: isMobile ? '0.95rem' : '1.25rem' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.8rem' }}>
-                        <UserCheck size={17} color="#0f172a" />
-                        <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>
+                        <UserCheck size={17} color="#231710" />
+                        <h2 style={{ fontSize: '0.98rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                           Staff / Prepared By Performance
                         </h2>
                       </div>
@@ -1617,12 +1617,12 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                             }}
                           >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#0f172a' }}>{st.staffName}</span>
-                              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
+                              <span style={{ fontSize: '0.84rem', fontWeight: 800, color: '#231710' }}>{st.staffName}</span>
+                              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#231710' }}>
                                 ₹{formatIndianCurrency(st.confirmedAmount)}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.72rem', color: '#475569', marginTop: '0.18rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem' }}>
+                            <div style={{ fontSize: '0.72rem', color: '#6b5b4c', marginTop: '0.18rem', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem' }}>
                               <span>{st.totalSheets} sheets ({st.confirmedCount} conf / {st.unconfirmedCount} pend)</span>
                               <span>
                                 Paid ₹{formatIndianCurrency(st.collectedAmount)} &bull;{' '}
@@ -1672,10 +1672,10 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#231710' }}>
                   Record Payment Received
                 </h3>
-                <div style={{ fontSize: '0.76rem', color: '#475569' }}>
+                <div style={{ fontSize: '0.76rem', color: '#6b5b4c' }}>
                   {paymentModalOrder.sheet.customerName || paymentModalOrder.sheet.sheetName} ({paymentModalOrder.sheet.referenceNumber || paymentModalOrder.dateKey})
                 </div>
               </div>
@@ -1696,25 +1696,25 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 gap: '0.45rem',
                 padding: '0.65rem',
                 borderRadius: '10px',
-                background: '#f8fafc',
+                background: '#faf7f2',
                 marginBottom: '0.85rem',
                 textAlign: 'center'
               }}
             >
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 700 }}>Bill Total</div>
-                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#0f172a' }}>
+                <div style={{ fontSize: '0.68rem', color: '#8a7969', fontWeight: 700 }}>Bill Total</div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#231710' }}>
                   ₹{formatIndianCurrency(paymentModalOrder.payment.billTotal)}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 700 }}>Current Paid</div>
+                <div style={{ fontSize: '0.68rem', color: '#8a7969', fontWeight: 700 }}>Current Paid</div>
                 <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#047857' }}>
                   ₹{formatIndianCurrency(paymentModalOrder.payment.paidAmount)}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 700 }}>Current Due</div>
+                <div style={{ fontSize: '0.68rem', color: '#8a7969', fontWeight: 700 }}>Current Due</div>
                 <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#b91c1c' }}>
                   ₹{formatIndianCurrency(paymentModalOrder.payment.dueAmount)}
                 </div>
@@ -1775,8 +1775,8 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
               </div>
 
               {/* Quick Installment Adder */}
-              <div style={{ padding: '0.6rem', borderRadius: '10px', background: '#f1f5f9' }}>
-                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#334155', marginBottom: '0.3rem' }}>
+              <div style={{ padding: '0.6rem', borderRadius: '10px', background: '#f4efe6' }}>
+                <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 700, color: '#462f20', marginBottom: '0.3rem' }}>
                   + Add New Payment Received Today (optional)
                 </label>
                 <div style={{ display: 'flex', gap: '0.4rem' }}>

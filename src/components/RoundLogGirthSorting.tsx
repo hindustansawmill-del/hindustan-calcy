@@ -78,7 +78,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        background: 'var(--bg-subtle, #f1f5f9)',
+        background: 'var(--bg-subtle, #f4efe6)',
         border: '1px solid var(--border-medium)',
         borderRadius: '8px',
         padding: '0.45rem 0.65rem',
@@ -134,7 +134,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
             {/* Species Header */}
             <div
               style={{
-                backgroundColor: 'var(--primary-50, #fcf7ee)',
+                backgroundColor: 'var(--primary-50, #faf7f2)',
                 borderBottom: '1.5px solid var(--border-medium)',
                 padding: '0.5rem 0.75rem',
                 display: 'flex',
@@ -161,7 +161,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
             <div className="mobile-hide" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <table className="calc-table" style={{ width: '100%', minWidth: '780px', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr style={{ backgroundColor: '#f8fafc', fontSize: '0.74rem', borderBottom: '1px solid var(--border-medium)' }}>
+                  <tr style={{ backgroundColor: '#faf7f2', fontSize: '0.74rem', borderBottom: '1px solid var(--border-medium)' }}>
                     <th style={{ width: '55px', textAlign: 'center', padding: '0.4rem 0.2rem' }}>Log No.</th>
                     <th style={{ textAlign: 'center', width: '60px', padding: '0.4rem 0.2rem' }}>Length</th>
                     <th style={{ textAlign: 'center', width: '75px', padding: '0.4rem 0.2rem' }}>Girth (ft | in)</th>
@@ -176,7 +176,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                           textAlign: 'right',
                           width: '78px',
                           padding: '0.4rem 0.3rem',
-                          backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                          backgroundColor: 'rgba(51, 65, 85, 0.06)',
                           color: 'var(--primary-900)',
                           fontWeight: 800
                         }}
@@ -229,7 +229,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                                 padding: '0.3rem 0.3rem',
                                 fontWeight: isMatch ? 800 : 400,
                                 color: isMatch ? 'var(--primary-900)' : 'var(--text-muted)',
-                                backgroundColor: isMatch ? 'rgba(245, 158, 11, 0.12)' : 'transparent'
+                                backgroundColor: isMatch ? 'rgba(15, 23, 42, 0.06)' : 'transparent'
                               }}
                             >
                               {isMatch ? formatValue(activeVol, 4) : '-'}
@@ -243,7 +243,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
 
                 {/* Species Subtotal Footer */}
                 <tfoot>
-                  <tr style={{ backgroundColor: 'var(--bg-subtle, #f1f5f9)', borderTop: '2px solid var(--border-medium)', fontWeight: 800, fontSize: '0.8rem' }}>
+                  <tr style={{ backgroundColor: 'var(--bg-subtle, #f4efe6)', borderTop: '2px solid var(--border-medium)', fontWeight: 800, fontSize: '0.8rem' }}>
                     <td colSpan={4} style={{ textAlign: 'right', padding: '0.45rem 0.4rem', textTransform: 'uppercase', color: 'var(--text-main)' }}>
                       Subtotal ({sp.woodType}):
                     </td>
@@ -269,7 +269,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                             padding: '0.45rem 0.3rem',
                             fontWeight: 800,
                             color: slabData.volume > 0 ? 'var(--primary-900)' : 'var(--text-muted)',
-                            backgroundColor: 'rgba(245, 158, 11, 0.14)'
+                            backgroundColor: 'rgba(51, 65, 85, 0.08)'
                           }}
                         >
                           {slabData.volume > 0 ? (
@@ -308,7 +308,7 @@ export const RoundLogGirthSorting: React.FC<RoundLogGirthSortingProps> = ({
                     {/* Slab Box Header */}
                     <div
                       style={{
-                        backgroundColor: 'var(--primary-100, #fef3c7)',
+                        backgroundColor: 'var(--primary-100, #f4efe6)',
                         borderBottom: '1px solid var(--primary-200)',
                         padding: '0.35rem 0.55rem',
                         display: 'flex',

@@ -297,11 +297,11 @@ CREATE POLICY "Allow all on measurement_items" ON public.measurement_items FOR A
                   fontSize: '0.72rem',
                   fontWeight: 700,
                   textTransform: 'uppercase',
-                  backgroundColor: formData.logoDataUrl ? 'rgba(22, 163, 74, 0.14)' : 'rgba(217, 155, 38, 0.2)',
-                  color: formData.logoDataUrl ? '#15803d' : '#92400e',
+                  backgroundColor: formData.logoDataUrl ? 'rgba(22, 163, 74, 0.14)' : '#f4efe6',
+                  color: formData.logoDataUrl ? '#15803d' : '#462f20',
                   padding: '2px 6px',
                   borderRadius: '4px',
-                  border: `1px solid ${formData.logoDataUrl ? 'rgba(22, 163, 74, 0.35)' : 'rgba(217, 155, 38, 0.35)'}`
+                  border: `1px solid ${formData.logoDataUrl ? 'rgba(22, 163, 74, 0.35)' : '#dfd5c7'}`
                 }}
               >
                 {formData.logoDataUrl ? 'Custom Logo Active' : 'Default Logo Active'}
@@ -619,7 +619,7 @@ CREATE POLICY "Allow all on measurement_items" ON public.measurement_items FOR A
       <div className="card">
         <div className="card-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <Calculator size={20} color="var(--amber-400)" />
+            <Calculator size={20} color="var(--primary-800)" />
             <h3 style={{ fontSize: '1.2rem', margin: 0 }}>Calculation Rules &amp; Formulas</h3>
           </div>
           <span className="badge badge-connected">Configurable Business Rules</span>
@@ -641,7 +641,7 @@ CREATE POLICY "Allow all on measurement_items" ON public.measurement_items FOR A
 
           {/* SQFT Rule Display */}
           <div style={{ backgroundColor: 'var(--bg-surface)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-light)' }}>
-            <h4 style={{ fontSize: '0.95rem', margin: '0 0 0.35rem', color: '#f59e0b' }}>
+            <h4 style={{ fontSize: '0.95rem', margin: '0 0 0.35rem', color: 'var(--primary-800)' }}>
               SQFT (Square Feet) Calculation Rule
             </h4>
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', color: 'var(--text-main)', padding: '0.5rem', backgroundColor: 'var(--bg-input)', borderRadius: '4px', marginBottom: '0.5rem' }}>
@@ -671,8 +671,8 @@ CREATE POLICY "Allow all on measurement_items" ON public.measurement_items FOR A
             style={{
               padding: '0.85rem 1rem',
               borderRadius: 'var(--radius-sm)',
-              backgroundColor: isSupabaseConnected ? 'rgba(59, 135, 94, 0.15)' : 'rgba(245, 158, 11, 0.12)',
-              border: `1px solid ${isSupabaseConnected ? 'rgba(59, 135, 94, 0.3)' : 'rgba(245, 158, 11, 0.3)'}`,
+              backgroundColor: isSupabaseConnected ? 'rgba(22, 163, 74, 0.1)' : '#faf7f2',
+              border: `1px solid ${isSupabaseConnected ? 'rgba(22, 163, 74, 0.28)' : '#dfd5c7'}`,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -682,9 +682,9 @@ CREATE POLICY "Allow all on measurement_items" ON public.measurement_items FOR A
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               {isSupabaseConnected ? (
-                <CheckCircle2 size={18} color="var(--primary-400)" />
+                <CheckCircle2 size={18} color="#15803d" />
               ) : (
-                <Info size={18} color="var(--amber-400)" />
+                <Info size={18} color="var(--primary-700)" />
               )}
               <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>
                 {isSupabaseConnected

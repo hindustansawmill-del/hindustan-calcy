@@ -1470,7 +1470,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '0.45rem',
-              backgroundColor: 'var(--primary-50, #fcf9f2)',
+              backgroundColor: 'var(--primary-50, #faf7f2)',
               border: '1px solid var(--primary-200)',
               borderRadius: '6px',
               padding: '0.3rem 0.6rem',
@@ -1880,7 +1880,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
 
           {items.length > 0 && (
             <tfoot>
-              <tr style={{ backgroundColor: 'var(--bg-subtle, #f1f5f9)', fontWeight: 800, borderTop: '2px solid var(--border-medium)' }}>
+              <tr style={{ backgroundColor: 'var(--bg-subtle, #f4efe6)', fontWeight: 800, borderTop: '2px solid var(--border-medium)' }}>
                 <td className="mobile-show" colSpan={4} style={{ textAlign: 'right', padding: '0.35rem 0.2rem', color: 'var(--text-main)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
                   Total:
                 </td>
@@ -1955,7 +1955,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              backgroundColor: 'var(--bg-subtle, #f1f5f9)',
+              backgroundColor: 'var(--bg-subtle, #f4efe6)',
               padding: '0.28rem 0.4rem',
               borderRadius: '6px',
               fontSize: '0.66rem',
@@ -2119,7 +2119,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                     <span style={{
                       fontSize: '0.72rem',
                       fontWeight: 800,
-                      color: (isSheet || isSqft || isRowRft) ? '#b45309' : 'var(--primary-800)',
+                      color: (isSheet || isSqft || isRowRft) ? '#462f20' : 'var(--primary-800)',
                       fontFamily: 'var(--font-mono, monospace)',
                       whiteSpace: 'nowrap'
                     }}>
@@ -2128,7 +2128,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                     <span style={{
                       fontSize: '0.58rem',
                       fontWeight: 800,
-                      color: (isSheet || isSqft || isRowRft) ? '#b45309' : 'var(--text-muted)',
+                      color: (isSheet || isSqft || isRowRft) ? '#6b5b4c' : 'var(--text-muted)',
                       marginLeft: '2px',
                       textTransform: 'uppercase'
                     }}>
@@ -2238,7 +2238,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              backgroundColor: 'var(--bg-subtle, #f8fafc)',
+              backgroundColor: 'var(--bg-subtle, #faf7f2)',
               border: '1.5px solid var(--border-medium)',
               borderRadius: '8px',
               padding: '0.45rem 0.65rem',
@@ -2268,7 +2268,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            backgroundColor: 'var(--bg-subtle, #f8fafc)',
+            backgroundColor: 'var(--bg-subtle, #faf7f2)',
             border: '1.5px solid var(--border-medium)',
             padding: '0.45rem 0.75rem',
             fontSize: '0.82rem',
@@ -2349,8 +2349,8 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
 
                 {/* Row Specs summary banner */}
                 <div style={{
-                  backgroundColor: 'var(--bg-subtle, #f8fafc)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
+                  backgroundColor: 'var(--bg-subtle, #faf7f2)',
+                  border: '1px solid var(--border-light, #e8dfd3)',
                   borderRadius: '8px',
                   padding: '0.6rem 0.75rem',
                   marginBottom: '1rem',
@@ -2589,7 +2589,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                         fontSize: '1.05rem',
                         fontWeight: 900,
                         color: 'var(--primary-900)',
-                        backgroundColor: 'var(--bg-subtle, #fcf9f2)',
+                        backgroundColor: 'var(--bg-subtle, #faf7f2)',
                         textAlign: 'left'
                       }}
                     />

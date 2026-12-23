@@ -406,7 +406,7 @@ export const MeasurementSheetPreviewPanel: React.FC<MeasurementSheetPreviewPanel
                 Total Logs: {sheet.totalPieces || 0} pcs
               </span>
               <span style={{ color: 'var(--text-subtle)' }}>&bull;</span>
-              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#92400e' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a' }}>
                 Volume: {formatValue(roundVol.value, 3)} {roundVol.unit}
               </span>
             </>
@@ -430,7 +430,7 @@ export const MeasurementSheetPreviewPanel: React.FC<MeasurementSheetPreviewPanel
               {sheet.totalSqft > 0 && (
                 <>
                   <span style={{ color: 'var(--text-subtle)' }}>&bull;</span>
-                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#b45309' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#334155' }}>
                     Total SQFT: {formatValue(sheet.totalSqft, 2)}
                   </span>
                 </>

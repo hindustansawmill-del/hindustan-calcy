@@ -1,6 +1,6 @@
 import type { ReadyBoardSize, SheetBrand } from '../types';
 
-export type AppNavView = 'dashboard' | 'calculator' | 'history' | 'measurement_sheets' | 'analytics' | 'settings';
+export type AppNavView = 'dashboard' | 'calculator' | 'sales' | 'purchase' | 'measurement_sheets' | 'analytics' | 'settings';
 
 export type CalcStepValue = 1 | 3 | 4 | 5 | 6 | 7 | 8 | 12 | 15;
 
@@ -66,7 +66,8 @@ const MEASUREMENT_LOG_TYPE_KEY = 'timberpro_measurement_log_type';
 const VALID_VIEWS: ReadonlySet<string> = new Set([
   'dashboard',
   'calculator',
-  'history',
+  'sales',
+  'purchase',
   'measurement_sheets',
   'analytics',
   'settings'
@@ -108,6 +109,7 @@ export function loadActiveView(): AppNavView | null {
   try {
     if (typeof localStorage === 'undefined') return null;
     const raw = localStorage.getItem(ACTIVE_VIEW_KEY);
+    if (raw === 'history') return 'sales';
     return raw && VALID_VIEWS.has(raw) ? (raw as AppNavView) : null;
   } catch {
     return null;

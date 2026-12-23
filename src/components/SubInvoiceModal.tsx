@@ -337,8 +337,8 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 padding: '2px 8px',
                 borderRadius: '999px',
                 backgroundColor: '#ffffff',
-                color: '#0f172a',
-                border: '1px solid #cbd5e1',
+                color: '#231710',
+                border: '1px solid #dfd5c7',
                 flexShrink: 0
               }}
             >
@@ -355,7 +355,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
               flexWrap: 'wrap'
             }}
           >
-            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', fontFamily: 'var(--font-mono)' }}>
+            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#231710', fontFamily: 'var(--font-mono)' }}>
               {rowsList.length} {isRound ? (rowsList.length === 1 ? 'log' : 'logs') : 'rows'} &bull; {volText}
             </span>
             <button
@@ -372,8 +372,8 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 padding: '3px 9px',
                 borderRadius: '999px',
                 border: '1px solid rgba(15, 23, 42, 0.16)',
-                backgroundColor: isLogsExpanded ? '#0f172a' : 'rgba(255, 255, 255, 0.9)',
-                color: isLogsExpanded ? '#ffffff' : '#0f172a',
+                backgroundColor: isLogsExpanded ? '#231710' : 'rgba(255, 255, 255, 0.9)',
+                color: isLogsExpanded ? '#ffffff' : '#231710',
                 cursor: 'pointer'
               }}
             >
@@ -389,9 +389,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
               style={{
                 fontSize: '0.73rem',
                 fontWeight: 600,
-                color: '#334155',
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                color: '#462f20',
+                backgroundColor: '#faf7f2',
+                border: '1px solid #e8dfd3',
                 borderRadius: '8px',
                 padding: '0.38rem 0.6rem',
                 lineHeight: 1.4
@@ -445,9 +445,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                     ...uniformActionBtnStyle,
                     width: 'auto',
                     flex: '1 1 115px',
-                    backgroundColor: subSheet.transportPermitLetter?.attached ? '#fef3c7' : '#ffffff',
-                    color: subSheet.transportPermitLetter?.attached ? '#92400e' : 'var(--text-main)',
-                    border: subSheet.transportPermitLetter?.attached ? '1.5px solid #d97706' : '1px solid var(--border-medium)'
+                    backgroundColor: subSheet.transportPermitLetter?.attached ? '#231710' : '#ffffff',
+                    color: subSheet.transportPermitLetter?.attached ? '#ffffff' : 'var(--text-main)',
+                    border: subSheet.transportPermitLetter?.attached ? '1.5px solid #231710' : '1px solid var(--border-medium)'
                   }}
                 >
                   {subSheet.transportPermitLetter?.attached ? <Check size={13} /> : <FileText size={13} />}
@@ -473,8 +473,8 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 onClick={() => void handlePrintOrDownloadSub(subSheet, slot, 'print')}
                 style={{
                   ...uniformActionBtnStyle,
-                  backgroundColor: '#0f172a',
-                  borderColor: '#0f172a',
+                  backgroundColor: '#231710',
+                  borderColor: '#231710',
                   color: '#ffffff',
                   fontWeight: 800
                 }}
@@ -513,8 +513,8 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
           {isEditingMeta && (
             <div
               style={{
-                backgroundColor: '#f8fafc',
-                border: '1px solid #cbd5e1',
+                backgroundColor: '#faf7f2',
+                border: '1px solid #dfd5c7',
                 borderRadius: '8px',
                 padding: '0.65rem',
                 display: 'grid',
@@ -569,7 +569,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                       fontWeight: 700,
                       padding: '0 5px',
                       borderRadius: '4px',
-                      border: '1px solid #cbd5e1',
+                      border: '1px solid #dfd5c7',
                       backgroundColor: '#fff',
                       cursor: 'pointer'
                     }}
@@ -637,9 +637,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
           {isLogsExpanded && (
             <div
               style={{
-                border: '1px solid #e2e8f0',
+                border: '1px solid #e8dfd3',
                 borderRadius: '10px',
-                backgroundColor: '#f8fafc',
+                backgroundColor: '#faf7f2',
                 padding: '0.45rem',
                 display: 'flex',
                 flexDirection: 'column',
@@ -657,7 +657,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                     padding: '0.42rem 0.55rem',
                     backgroundColor: '#ffffff',
                     borderRadius: '7px',
-                    border: '1px solid #e2e8f0'
+                    border: '1px solid #e8dfd3'
                   }}
                 >
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -665,18 +665,18 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                       style={{
                         fontSize: '0.77rem',
                         fontWeight: 800,
-                        color: '#0f172a',
+                        color: '#231710',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis'
                       }}
                     >
                       {row.primaryTitle} &bull;{' '}
-                      <span style={{ color: '#475569' }}>{row.woodSpecies}</span>
+                      <span style={{ color: '#6b5b4c' }}>{row.woodSpecies}</span>
                     </div>
                     <div
                       style={{
-                        color: '#64748b',
+                        color: '#8a7969',
                         fontFamily: 'var(--font-mono)',
                         fontSize: '0.71rem',
                         marginTop: '0.1rem'
@@ -690,9 +690,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                       fontSize: '0.74rem',
                       fontWeight: 800,
                       fontFamily: 'var(--font-mono)',
-                      color: '#0f172a',
-                      backgroundColor: '#f1f5f9',
-                      border: '1px solid #cbd5e1',
+                      color: '#231710',
+                      backgroundColor: '#f4efe6',
+                      border: '1px solid #dfd5c7',
                       borderRadius: '6px',
                       padding: '2px 7px',
                       whiteSpace: 'nowrap',
@@ -734,7 +734,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
           maxHeight: '92dvh',
           backgroundColor: '#ffffff',
           borderRadius: '16px',
-          border: '1px solid #e2e8f0',
+          border: '1px solid #e8dfd3',
           boxShadow: '0 24px 48px -12px rgba(15, 23, 42, 0.35)',
           padding: 0,
           display: 'flex',
@@ -749,7 +749,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
             flexShrink: 0,
             padding: '0.85rem 1rem',
             backgroundColor: '#ffffff',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid #e8dfd3',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
@@ -758,8 +758,8 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
         >
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-              <Layers size={18} color="#78350f" />
-              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#0f172a' }}>
+              <Layers size={18} color="#231710" />
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#231710' }}>
                 Sub Invoice
               </h3>
               <span
@@ -768,9 +768,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                   fontWeight: 800,
                   padding: '2px 8px',
                   borderRadius: '999px',
-                  backgroundColor: '#fef3c7',
-                  color: '#92400e',
-                  border: '1px solid #fcd34d'
+                  backgroundColor: '#f4efe6',
+                  color: '#231710',
+                  border: '1px solid #dfd5c7'
                 }}
               >
                 {step === 'select' ? 'Step 1: Select Logs' : '2 In-Card Invoices'}
@@ -780,7 +780,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
               style={{
                 margin: '0.2rem 0 0',
                 fontSize: '0.78rem',
-                color: '#64748b',
+                color: '#8a7969',
                 fontWeight: 600,
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -851,7 +851,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: '0.75rem',
-            backgroundColor: '#f8fafc'
+            backgroundColor: '#faf7f2'
           }}
         >
         {errorMsg && (
@@ -928,7 +928,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase' }}>
                   Invoice 1 • Selected
                 </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginTop: '0.12rem', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#231710', marginTop: '0.12rem', fontFamily: 'var(--font-mono)' }}>
                   {selectedRowsList.length} {isRound ? 'logs' : 'rows'} • {formatValue(selectedVolSum, isRound ? 2 : 3)} {isRound ? unitLabel : 'CFT'}
                 </div>
               </div>
@@ -936,14 +936,14 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                 style={{
                   padding: '0.5rem 0.65rem',
                   borderRadius: '10px',
-                  backgroundColor: '#fffbeb',
-                  border: '1px solid #fde68a'
+                  backgroundColor: '#faf7f2',
+                  border: '1px solid #dfd5c7'
                 }}
               >
-                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#92400e', textTransform: 'uppercase' }}>
+                <div style={{ fontSize: '0.7rem', fontWeight: 800, color: '#462f20', textTransform: 'uppercase' }}>
                   Invoice 2 • Remaining
                 </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#0f172a', marginTop: '0.12rem', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#231710', marginTop: '0.12rem', fontFamily: 'var(--font-mono)' }}>
                   {remainingRowsList.length} {isRound ? 'logs' : 'rows'} • {formatValue(remainingVolSum, isRound ? 2 : 3)} {isRound ? unitLabel : 'CFT'}
                 </div>
               </div>
@@ -958,11 +958,11 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
               }}
             >
               {selectableRows.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ textAlign: 'center', padding: '2rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e8dfd3' }}>
                   No logs or measurement rows found on this sheet.
                 </div>
               ) : filteredRows.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '1.5rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <div style={{ textAlign: 'center', padding: '1.5rem 1rem', color: 'var(--text-muted)', fontSize: '0.84rem', backgroundColor: '#ffffff', borderRadius: '10px', border: '1px solid #e8dfd3' }}>
                   No logs match your search.
                 </div>
               ) : (
@@ -980,7 +980,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                         borderRadius: '10px',
                         cursor: 'pointer',
                         backgroundColor: checked ? '#eff6ff' : '#ffffff',
-                        border: checked ? '1.5px solid #2563eb' : '1px solid #e2e8f0',
+                        border: checked ? '1.5px solid #2563eb' : '1px solid #e8dfd3',
                         boxShadow: checked ? '0 2px 6px rgba(37, 99, 235, 0.1)' : 'none',
                         userSelect: 'none'
                       }}
@@ -997,19 +997,19 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                             style={{
                               fontSize: '0.82rem',
                               fontWeight: 800,
-                              color: '#0f172a',
+                              color: '#231710',
                               whiteSpace: 'nowrap',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis'
                             }}
                           >
                             {row.primaryTitle} &bull;{' '}
-                            <span style={{ color: '#475569' }}>{row.woodSpecies}</span>
+                            <span style={{ color: '#6b5b4c' }}>{row.woodSpecies}</span>
                           </div>
                           <div
                             style={{
                               fontSize: '0.72rem',
-                              color: '#64748b',
+                              color: '#8a7969',
                               fontFamily: 'var(--font-mono)',
                               marginTop: '0.08rem'
                             }}
@@ -1022,9 +1022,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
                         style={{
                           fontSize: '0.75rem',
                           fontWeight: 800,
-                          color: checked ? '#1d4ed8' : '#0f172a',
-                          backgroundColor: checked ? '#dbeafe' : '#f1f5f9',
-                          border: checked ? '1px solid #93c5fd' : '1px solid #cbd5e1',
+                          color: checked ? '#1d4ed8' : '#231710',
+                          backgroundColor: checked ? '#dbeafe' : '#f4efe6',
+                          border: checked ? '1px solid #93c5fd' : '1px solid #dfd5c7',
                           borderRadius: '6px',
                           padding: '3px 8px',
                           fontFamily: 'var(--font-mono)',
@@ -1053,9 +1053,9 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
             {renderSubInvoiceCard(
               'remaining',
               'Sub Invoice 2 — Remaining Logs',
-              '#92400e',
-              '#fffbeb',
-              '#fcd34d',
+              '#231710',
+              '#faf7f2',
+              '#dfd5c7',
               remainingRowsList
             )}
           </div>
@@ -1069,7 +1069,7 @@ export const SubInvoiceModal: React.FC<SubInvoiceModalProps> = ({
               flexShrink: 0,
               padding: '0.7rem 1rem',
               backgroundColor: '#ffffff',
-              borderTop: '1px solid #e2e8f0',
+              borderTop: '1px solid #e8dfd3',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',

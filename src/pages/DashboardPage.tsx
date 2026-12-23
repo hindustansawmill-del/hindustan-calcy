@@ -116,15 +116,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-      {/* Welcome Banner Card */}
+      {/* Welcome Banner Card (Warm Walnut Wood Theme) */}
       <div
         className="dashboard-welcome-banner"
         style={{
-          background: 'linear-gradient(135deg, #f3ebe0 0%, #e6d7c3 100%)',
+          backgroundColor: '#2c1d14',
+          backgroundImage:
+            'linear-gradient(155deg, rgba(84, 57, 38, 0.86) 0%, rgba(56, 37, 25, 0.92) 55%, rgba(35, 22, 14, 0.96) 100%), url(/wood-bg.jpg)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
           borderRadius: 'var(--radius-xl)',
           padding: '1.75rem 2rem',
-          border: '1px solid var(--border-medium)',
-          boxShadow: 'var(--shadow-md)',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+          boxShadow: '0 14px 36px -6px rgba(35, 22, 14, 0.34)',
+          color: '#ffffff',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -133,41 +138,55 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flex: 1, minWidth: '240px' }}>
-          <img
-            src={biz.logoDataUrl || '/logo-icon-transparent.png'}
-            alt={`${biz.companyName} Logo`}
-            className="welcome-banner-logo"
+          <div
             style={{
-              width: '64px',
-              height: '64px',
-              objectFit: 'contain',
+              width: '66px',
+              height: '66px',
+              borderRadius: '16px',
+              backgroundColor: '#ffffff',
+              padding: '6px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 6px 18px rgba(15, 23, 42, 0.28)',
               flexShrink: 0
             }}
-          />
+          >
+            <img
+              src={biz.logoDataUrl || '/logo-icon-transparent.png'}
+              alt={`${biz.companyName} Logo`}
+              className="welcome-banner-logo"
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'contain'
+              }}
+            />
+          </div>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
               <span
                 style={{
                   fontSize: '0.75rem',
-                  fontWeight: 700,
+                  fontWeight: 800,
                   textTransform: 'uppercase',
-                  backgroundColor: 'rgba(140, 84, 43, 0.12)',
-                  color: 'var(--primary-700)',
-                  border: '1px solid var(--primary-300)',
-                  padding: '3px 8px',
-                  borderRadius: '4px'
+                  backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                  color: '#ffffff',
+                  border: '1px solid rgba(255, 255, 255, 0.22)',
+                  padding: '3px 9px',
+                  borderRadius: '9999px'
                 }}
               >
                 {biz.companyName}{biz.sinceBadge ? ` • ${biz.sinceBadge}` : ''}
               </span>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.8rem', color: '#dfd5c7' }}>
                 Logged in as {user?.id === 'hindustan-staff' ? biz.email : user?.email}
               </span>
             </div>
-            <h1 style={{ fontSize: '1.85rem', color: 'var(--text-main)', margin: 0 }}>
+            <h1 style={{ fontSize: '1.85rem', color: '#ffffff', margin: 0 }}>
               Welcome back, {user?.id === 'hindustan-staff' ? biz.companyName : (user?.fullName || biz.companyName)}
             </h1>
-            <p style={{ margin: '0.5rem 0 0', color: 'var(--text-muted)', fontSize: '0.95rem', maxWidth: '580px' }}>
+            <p style={{ margin: '0.5rem 0 0', color: '#dfd5c7', fontSize: '0.95rem', maxWidth: '580px' }}>
               Industrial CFT (Cubic Feet) &amp; SQFT (Square Feet) measurement platform.
               Manage lumber tallies, record sawing dimensions, and export certified reports.
             </p>
@@ -182,9 +201,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               className="btn btn-secondary btn-lg"
               onClick={() => onNewMeasurementSheet()}
               style={{
-                borderColor: '#0f172a',
-                color: '#0f172a',
-                backgroundColor: '#ffffff',
+                borderColor: 'rgba(255, 255, 255, 0.26)',
+                color: '#ffffff',
+                backgroundColor: 'rgba(255, 255, 255, 0.12)',
                 fontWeight: 800
               }}
             >
@@ -193,9 +212,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           )}
           <button
             type="button"
-            className="btn btn-primary btn-lg"
+            className="btn btn-lg"
             onClick={() => onNewSheet()}
-            style={{ boxShadow: '0 4px 14px rgba(140, 84, 43, 0.35)' }}
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#231710',
+              border: '1px solid #ffffff',
+              fontWeight: 800,
+              boxShadow: '0 6px 18px rgba(15, 23, 42, 0.25)'
+            }}
           >
             <Plus size={20} /> Create New Sheet
           </button>
@@ -210,8 +235,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="summary-grid">
           <div className="summary-card">
             <div className="summary-label">
-              <FileSpreadsheet size={16} color="var(--primary-400)" />
-              <span>Saved Sheets</span>
+              <FileSpreadsheet size={16} color="var(--primary-700)" />
+              <span>Total Sheets</span>
             </div>
             <div className="summary-value">
               {formatCompact(totalSheetsCount)}
@@ -221,7 +246,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
           <div className="summary-card">
             <div className="summary-label">
-              <Layers size={16} color="var(--amber-400)" />
+              <Layers size={16} color="var(--primary-700)" />
               <span>Total Pieces</span>
             </div>
             <div className="summary-value">
@@ -232,21 +257,21 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
           <div className="summary-card highlight-cft">
             <div className="summary-label">
-              <Box size={16} color="var(--primary-600)" />
+              <Box size={16} color="var(--primary-800)" />
               <span>Total Volume</span>
             </div>
-            <div className="summary-value" style={{ color: 'var(--primary-700)' }}>
+            <div className="summary-value" style={{ color: 'var(--primary-900)' }}>
               {formatValue(totalCumulativeCft, 3)}
-              <span className="summary-unit" style={{ color: 'var(--primary-600)' }}>CFT</span>
+              <span className="summary-unit" style={{ color: 'var(--primary-700)' }}>CFT</span>
             </div>
           </div>
 
           <div className="summary-card highlight">
             <div className="summary-label">
-              <Maximize2 size={16} color="var(--amber-400)" />
+              <Maximize2 size={16} color="var(--primary-700)" />
               <span>Total Area</span>
             </div>
-            <div className="summary-value" style={{ color: '#f59e0b' }}>
+            <div className="summary-value" style={{ color: 'var(--primary-900)' }}>
               {formatValue(totalCumulativeSqft, 3)}
               <span className="summary-unit">SQFT</span>
             </div>

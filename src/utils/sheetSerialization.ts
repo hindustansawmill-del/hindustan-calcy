@@ -3,6 +3,9 @@ import type {
   MeasurementSheet,
   MeasurementSheetAttachment,
   MeasurementSheetSubSplit,
+  PaymentMethodType,
+  PaymentModeType,
+  PaymentSplitBreakdown,
   SubInvoiceMeta,
   TransportPermitLetterData
 } from '../types/index.js';
@@ -26,6 +29,32 @@ export const STAFF_PINS_SENTINEL_ID = '00000000-0000-4000-8000-000000000001';
 export const STAFF_PINS_SENTINEL_NAME = '__HS_STAFF_PINS__';
 export const SYSTEM_VISITORS_SENTINEL_ID = '00000000-0000-0000-0000-000000000001';
 export const SYSTEM_VISITORS_SENTINEL_NAME = '__SYSTEM_APP_VISITORS__';
+
+const roundCurrency = (val: unknown): number => {
+  const num = typeof val === 'number' ? val : parseFloat(String(val ?? ''));
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num * 100) / 100;
+};
+
+function sanitizePaymentMode(mode: unknown): PaymentModeType | undefined {
+  return mode === 'full' || mode === 'advance' || mode === 'credit' ? mode : undefined;
+}
+
+function sanitizePaymentMethod(method: unknown): PaymentMethodType | undefined {
+  return method === 'cash' || method === 'upi' || method === 'bank' || method === 'split'
+    ? method
+    : undefined;
+}
+
+function sanitizePaymentSplit(raw: unknown): PaymentSplitBreakdown | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const src = raw as Record<string, unknown>;
+  const cash = roundCurrency(src.cash);
+  const upi = roundCurrency(src.upi);
+  const bank = roundCurrency(src.bank);
+  if (cash === 0 && upi === 0 && bank === 0) return undefined;
+  return { cash, upi, bank };
+}
 
 export function isSystemSentinelSheetRow(row: {
   id?: unknown;
@@ -573,6 +602,9 @@ export function sanitizeAndComputeSheet(
         ? Math.round(parsedPaid * 100) / 100
         : undefined;
     })(),
+    paymentMode: isMeasurementOnly ? undefined : sanitizePaymentMode(sheet.paymentMode),
+    paymentMethod: isMeasurementOnly ? undefined : sanitizePaymentMethod(sheet.paymentMethod),
+    paymentSplit: isMeasurementOnly ? undefined : sanitizePaymentSplit(sheet.paymentSplit),
     paymentUpdatedAt: sheet.paymentUpdatedAt?.trim() || undefined,
     paymentNote: sheet.paymentNote?.trim() || undefined,
     proformaExportData: sheet.proformaExportData,
@@ -659,6 +691,9 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     finalGrandTotal: sheet.finalGrandTotal,
     advanceAmount: sheet.advanceAmount,
     paidAmount: sheet.paidAmount,
+    paymentMode: sheet.paymentMode,
+    paymentMethod: sheet.paymentMethod,
+    paymentSplit: sheet.paymentSplit,
     paymentUpdatedAt: sheet.paymentUpdatedAt,
     paymentNote: sheet.paymentNote,
     proformaExportData: sheet.proformaExportData,
@@ -949,6 +984,9 @@ export function hydrateMeasurementSheetFromRow(
     advanceAmount:
       meta?.advanceAmount !== undefined ? meta.advanceAmount : localSheet?.advanceAmount,
     paidAmount: meta?.paidAmount !== undefined ? meta.paidAmount : localSheet?.paidAmount,
+    paymentMode: sanitizePaymentMode(meta?.paymentMode ?? localSheet?.paymentMode),
+    paymentMethod: sanitizePaymentMethod(meta?.paymentMethod ?? localSheet?.paymentMethod),
+    paymentSplit: sanitizePaymentSplit(meta?.paymentSplit ?? localSheet?.paymentSplit),
     paymentUpdatedAt: meta?.paymentUpdatedAt || localSheet?.paymentUpdatedAt,
     paymentNote: meta?.paymentNote || localSheet?.paymentNote,
     proformaExportData,

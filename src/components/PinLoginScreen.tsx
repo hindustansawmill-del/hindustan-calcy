@@ -78,8 +78,11 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
     <div
       style={{
         minHeight: '100vh',
-        backgroundColor: '#0f172a',
-        backgroundImage: 'radial-gradient(circle at top, #1e293b 0%, #0f172a 65%)',
+        backgroundColor: '#2c1d14',
+        backgroundImage:
+          'linear-gradient(155deg, rgba(84, 57, 38, 0.88) 0%, rgba(56, 37, 25, 0.94) 55%, rgba(35, 22, 14, 0.98) 100%), url(/wood-bg.jpg)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -96,7 +99,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
           borderRadius: '18px',
           padding: '2rem 1.75rem',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.45)',
-          border: '1px solid #e2e8f0'
+          border: '1px solid #e8dfd3'
         }}
       >
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
@@ -114,7 +117,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
             style={{
               fontSize: '1.15rem',
               fontWeight: 900,
-              color: '#0f172a',
+              color: '#231710',
               margin: '0 0 0.25rem',
               letterSpacing: '-0.02em'
             }}
@@ -137,7 +140,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
           >
             <KeyRound size={13} /> Staff 4-Digit PIN Login
           </div>
-          <p style={{ fontSize: '0.84rem', color: '#64748b', margin: '0.65rem 0 0' }}>
+          <p style={{ fontSize: '0.84rem', color: '#8a7969', margin: '0.65rem 0 0' }}>
             Enter your 4-digit PIN to access the calculator &amp; billing
           </p>
         </div>
@@ -186,7 +189,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
                 gap: '0.35rem',
                 fontSize: '0.82rem',
                 fontWeight: 800,
-                color: '#334155',
+                color: '#462f20',
                 marginBottom: '0.45rem'
               }}
             >
@@ -214,9 +217,9 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
                   textAlign: 'center',
                   fontFamily: 'var(--font-mono, monospace)',
                   borderRadius: '12px',
-                  border: error ? '2px solid #dc2626' : '2px solid #cbd5e1',
-                  backgroundColor: '#f8fafc',
-                  color: '#0f172a',
+                  border: error ? '2px solid #dc2626' : '2px solid #dfd5c7',
+                  backgroundColor: '#faf7f2',
+                  color: '#231710',
                   outline: 'none'
                 }}
               />
@@ -231,7 +234,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
-                  color: '#64748b',
+                  color: '#8a7969',
                   cursor: 'pointer',
                   padding: '4px',
                   display: 'flex',
@@ -256,7 +259,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
               padding: '0.85rem 1rem',
               borderRadius: '12px',
               border: 'none',
-              background: pin.length === 4 ? 'linear-gradient(180deg, #1e293b 0%, #0f172a 100%)' : '#94a3b8',
+              background: pin.length === 4 ? 'linear-gradient(180deg, #332217 0%, #231710 100%)' : '#b8a693',
               color: '#ffffff',
               fontSize: '0.92rem',
               fontWeight: 800,
@@ -277,7 +280,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
           style={{
             marginTop: '1.35rem',
             paddingTop: '1rem',
-            borderTop: '1px solid #e2e8f0',
+            borderTop: '1px solid #e8dfd3',
             display: 'flex',
             justifyContent: 'center'
           }}
@@ -288,7 +291,7 @@ export const PinLoginScreen: React.FC<PinLoginScreenProps> = ({
             style={{
               background: 'none',
               border: 'none',
-              color: '#475569',
+              color: '#6b5b4c',
               fontSize: '0.8rem',
               fontWeight: 700,
               cursor: 'pointer',

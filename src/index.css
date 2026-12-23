@@ -1,58 +1,58 @@
 :root {
   /* ==========================================================================
-     iOS Glassmorphic White & Polished Steel / Platinum Palette
+     Warm Walnut Espresso & Soft Ivory Cream Palette (Brand Theme)
      ========================================================================== */
-  --primary-950: #020617;
-  --primary-900: #0f172a; /* Obsidian Titanium: Deep contrast & high-clarity text */
-  --primary-850: #1e293b; /* Dark Steel */
-  --primary-800: #334155; /* Slate Steel */
-  --primary-700: #475569; /* Polished Gunmetal */
-  --primary-600: #475569; /* Brushed Steel Accent */
-  --primary-500: #64748b; /* Metallic Chrome / Silver */
-  --primary-400: #94a3b8; /* Crisp Silver Border */
-  --primary-300: #cbd5e1; /* Light Steel Divider */
-  --primary-200: #e2e8f0; /* Soft Silver Frost */
-  --primary-100: #f1f5f9; /* Frosted White-Silver */
-  --primary-50:  #f8fafc; /* Luminous Platinum White */
+  --primary-950: #1a110b;
+  --primary-900: #231710; /* Deep Espresso Ink */
+  --primary-850: #332217; /* Rich Walnut */
+  --primary-800: #462f20; /* Warm Roast Walnut */
+  --primary-700: #5c3f2c; /* Polished Timber */
+  --primary-600: #6b4b35; /* Warm Cedar Accent */
+  --primary-500: #86674f; /* Muted Bark */
+  --primary-400: #b39e8c; /* Warm Taupe Border */
+  --primary-300: #d9cec0; /* Soft Sand Divider */
+  --primary-200: #e8dfd3; /* Warm Hairline Border */
+  --primary-100: #f4efe6; /* Soft Cream Tint */
+  --primary-50:  #faf7f2; /* Pure Ivory */
 
-  --amber-600: #b45309;
-  --amber-500: #d97706;
-  --amber-400: #f59e0b;
-  --amber-300: #fde68a;
-  --amber-100: #fef3c7;
-  --amber-50:  #fffbeb;
+  --amber-600: #9a5b13;
+  --amber-500: #b87324;
+  --amber-400: #d49442;
+  --amber-300: #f0d098;
+  --amber-100: #f8eed9;
+  --amber-50:  #fcf8f0;
 
-  --charcoal-950: #020617;
-  --charcoal-900: #0f172a;
-  --charcoal-800: #1e293b;
-  --charcoal-700: #334155;
-  --charcoal-600: #475569;
-  --charcoal-400: #64748b;
-  --charcoal-200: #cbd5e1;
-  --charcoal-100: #e2e8f0;
-  --charcoal-50:  #f8fafc;
+  --charcoal-950: #1a110b;
+  --charcoal-900: #231710;
+  --charcoal-800: #332217;
+  --charcoal-700: #462f20;
+  --charcoal-600: #6b5b4c;
+  --charcoal-400: #8f7f6f;
+  --charcoal-200: #d9cec0;
+  --charcoal-100: #e8dfd3;
+  --charcoal-50:  #faf7f2;
 
-  /* iOS Frosted Glass Surfaces & Ambient Canvas */
-  --bg-page: transparent;
-  --bg-surface: rgba(255, 255, 255, 0.6);
-  --bg-card: rgba(255, 255, 255, 0.55);
-  --bg-card-hover: rgba(255, 255, 255, 0.7);
-  --bg-subtle: rgba(255, 255, 255, 0.4);
-  --bg-input: rgba(255, 255, 255, 0.75);
+  /* Warm Cream & Crisp White Surfaces */
+  --bg-page: #f6f2eb;
+  --bg-surface: #faf7f2;
+  --bg-card: #ffffff;
+  --bg-card-hover: #fcfaf7;
+  --bg-subtle: #f5f0e7;
+  --bg-input: #f5f0e7;
 
-  /* iOS Specular Glass Borders & Steel Dividers */
-  --border-light: rgba(255, 255, 255, 0.85);
-  --border-medium: rgba(203, 213, 225, 0.85);
-  --border-active: #334155;
+  /* Warm Specular Borders */
+  --border-light: #efe8dd;
+  --border-medium: #dfd5c7;
+  --border-active: #3b281c;
 
   /* Text & Readability */
-  --text-main: #0f172a;
-  --text-muted: #475569;
-  --text-subtle: #64748b;
+  --text-main: #1f150e;
+  --text-muted: #6b5b4c;
+  --text-subtle: #8f7f6f;
   --text-inverse: #ffffff;
 
-  --danger-500: #ef4444;
-  --danger-400: #f87171;
+  --danger-500: #dc2626;
+  --danger-400: #ef4444;
   --danger-900: #450a0a;
 
   --radius-sm: 8px;
@@ -60,15 +60,15 @@
   --radius-lg: 20px;
   --radius-xl: 26px;
 
-  /* iOS Glassmorphic Layered Shadows & Inner Glows */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 2px 6px -1px rgba(15, 23, 42, 0.06), 0 1px 3px -1px rgba(15, 23, 42, 0.03);
-  --shadow-md: 0 6px 18px -2px rgba(100, 116, 139, 0.1), 0 3px 8px -2px rgba(100, 116, 139, 0.05);
-  --shadow-lg: 0 14px 34px -4px rgba(100, 116, 139, 0.14), 0 6px 14px -3px rgba(100, 116, 139, 0.06);
-  --shadow-xl: 0 22px 48px -6px rgba(100, 116, 139, 0.18), 0 8px 20px -4px rgba(100, 116, 139, 0.08);
-  --shadow-card: 0 12px 36px -6px rgba(100, 116, 139, 0.14), inset 0 1.5px 2px #ffffff;
-  --shadow-glow: 0 0 24px rgba(148, 163, 184, 0.35);
-  --shadow-primary: 0 8px 24px -2px rgba(15, 23, 42, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.35);
+  /* Soft Warm Layered Shadows */
+  --shadow-xs: 0 1px 2px rgba(35, 22, 14, 0.04);
+  --shadow-sm: 0 2px 6px -1px rgba(35, 22, 14, 0.06), 0 1px 3px -1px rgba(35, 22, 14, 0.03);
+  --shadow-md: 0 6px 18px -2px rgba(35, 22, 14, 0.08), 0 3px 8px -2px rgba(35, 22, 14, 0.04);
+  --shadow-lg: 0 14px 34px -4px rgba(35, 22, 14, 0.12), 0 6px 14px -3px rgba(35, 22, 14, 0.05);
+  --shadow-xl: 0 22px 48px -6px rgba(35, 22, 14, 0.16), 0 8px 20px -4px rgba(35, 22, 14, 0.08);
+  --shadow-card: 0 10px 28px -6px rgba(35, 22, 14, 0.08), 0 2px 8px -2px rgba(35, 22, 14, 0.04);
+  --shadow-glow: 0 0 24px rgba(179, 158, 140, 0.35);
+  --shadow-primary: 0 8px 24px -2px rgba(35, 22, 14, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.22);
 
   --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
@@ -95,12 +95,8 @@
 
 html, body {
   font-family: var(--font-main);
-  background-color: #d7b98e;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.2)),
-    url('/wood-bg.jpg');
-  background-size: cover;
-  background-position: center center;
+  background-color: #f6f2eb;
+  background-image: linear-gradient(180deg, #f8f5ef 0%, #f2ece2 100%);
   background-attachment: fixed;
   background-repeat: no-repeat;
   color: var(--text-main);
@@ -169,7 +165,7 @@ textarea {
   border-radius: var(--radius-sm);
   color: var(--text-main);
   padding: 0.55rem 0.8rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 1px 1px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 2px rgba(35, 22, 14, 0.05), inset 0 1px 1px rgba(35, 22, 14, 0.03);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   width: 100%;
 }
@@ -177,7 +173,7 @@ textarea {
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--primary-700);
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 0 0 3px rgba(35, 22, 14, 0.12), 0 2px 6px rgba(35, 22, 14, 0.06);
 }
 
 input[type="number"]::-webkit-inner-spin-button,
@@ -206,55 +202,53 @@ input[type="number"] {
 }
 
 .btn-primary {
-  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(180deg, #3b281c 0%, #2a1c13 55%, #1d120c 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 8px 24px -2px rgba(15, 23, 42, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 18px -2px rgba(35, 22, 14, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.22);
   letter-spacing: 0.01em;
   border-radius: 14px;
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  border-color: rgba(255, 255, 255, 0.35);
+  background: linear-gradient(180deg, #2e1f15 0%, #1d120c 100%);
+  border-color: rgba(255, 255, 255, 0.28);
   transform: translateY(-1.5px);
-  box-shadow: 0 12px 30px -2px rgba(15, 23, 42, 0.45), inset 0 1px 1.5px rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 26px -2px rgba(35, 22, 14, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 .btn-primary:active:not(:disabled) {
   transform: translateY(0);
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.3);
+  box-shadow: 0 3px 8px rgba(35, 22, 14, 0.28);
 }
 
 .btn-secondary {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #ffffff;
   color: var(--text-main);
-  border: 1px solid rgba(203, 213, 225, 0.9);
+  border: 1px solid #e2d8cb;
   border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04), inset 0 1px 1px #ffffff;
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.05);
 }
 .btn-secondary:hover:not(:disabled) {
-  background-color: #ffffff;
-  border-color: #94a3b8;
+  background-color: #faf7f2;
+  border-color: #c8b8a4;
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(100, 116, 139, 0.12), inset 0 1px 1px #ffffff;
+  box-shadow: 0 4px 12px rgba(35, 22, 14, 0.09);
 }
 .btn-secondary:active:not(:disabled) {
   transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(35, 22, 14, 0.08);
 }
 
 .btn-accent {
-  background: linear-gradient(135deg, #475569 0%, #1e293b 100%);
+  background: linear-gradient(135deg, #5c3f2c 0%, #2a1c13 100%);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 14px rgba(35, 22, 14, 0.25);
   border-radius: 12px;
 }
 .btn-accent:hover:not(:disabled) {
-  background: linear-gradient(135deg, #334155 0%, #0f172a 100%);
+  background: linear-gradient(135deg, #462f20 0%, #1d120c 100%);
   transform: translateY(-1.5px);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.35);
+  box-shadow: 0 8px 22px rgba(35, 22, 14, 0.34);
 }
 
 .btn-danger {
@@ -275,7 +269,7 @@ input[type="number"] {
   border-radius: 10px;
 }
 .btn-ghost:hover:not(:disabled) {
-  background-color: rgba(15, 23, 42, 0.06);
+  background-color: rgba(35, 22, 14, 0.06);
   color: var(--text-main);
 }
 
@@ -297,29 +291,24 @@ input[type="number"] {
   pointer-events: none;
 }
 
-/* iOS Frosted Glass Card Styles */
+/* Crisp White Elevated Card Styles (Warm Walnut & Cream Theme) */
 .card {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(14px) saturate(170%);
-  -webkit-backdrop-filter: blur(14px) saturate(170%);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: #ffffff;
+  border: 1px solid #e8dfd3;
   border-radius: var(--radius-lg);
   padding: 1.5rem;
   box-shadow:
-    0 16px 40px -8px rgba(100, 116, 139, 0.16),
-    0 4px 12px -2px rgba(100, 116, 139, 0.08),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1px 1px 0 rgba(148, 163, 184, 0.15);
+    0 8px 24px -6px rgba(35, 22, 14, 0.08),
+    0 2px 8px -2px rgba(35, 22, 14, 0.04);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
   position: relative;
 }
 
 .card:hover {
-  border-color: rgba(255, 255, 255, 0.95);
+  border-color: #d7c9b8;
   box-shadow:
-    0 20px 48px -10px rgba(100, 116, 139, 0.22),
-    0 6px 16px -2px rgba(100, 116, 139, 0.1),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 1);
+    0 12px 30px -8px rgba(35, 22, 14, 0.12),
+    0 4px 12px -2px rgba(35, 22, 14, 0.05);
 }
 
 .card-header {
@@ -387,7 +376,7 @@ input[type="number"] {
   padding: 1.25rem;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 16px -2px rgba(35, 22, 14, 0.08), 0 2px 6px -1px rgba(35, 22, 14, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -396,18 +385,18 @@ input[type="number"] {
 
 .summary-card:hover {
   transform: translateY(-2px);
-  border-color: #94a3b8;
-  box-shadow: 0 8px 24px -3px rgba(15, 23, 42, 0.12), 0 4px 8px -2px rgba(15, 23, 42, 0.05);
+  border-color: #b8a693;
+  box-shadow: 0 8px 24px -3px rgba(35, 22, 14, 0.12), 0 4px 8px -2px rgba(35, 22, 14, 0.05);
 }
 
 .summary-card.highlight {
-  border-color: #cbd5e1;
-  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+  border-color: #dfd5c7;
+  background: linear-gradient(145deg, #ffffff 0%, #f4efe6 100%);
 }
 
 .summary-card.highlight-cft {
-  border-color: #cbd5e1;
-  background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+  border-color: #dfd5c7;
+  background: linear-gradient(145deg, #ffffff 0%, #f4efe6 100%);
 }
 
 .summary-label {
@@ -450,7 +439,7 @@ input[type="number"] {
   border-radius: var(--radius-md);
   border: 1px solid var(--border-medium);
   background-color: var(--bg-card);
-  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 18px -2px rgba(35, 22, 14, 0.08), 0 2px 6px -1px rgba(35, 22, 14, 0.04);
   display: block;
 }
 
@@ -458,7 +447,7 @@ input[type="number"] {
   display: none;
   font-size: 0.75rem;
   color: var(--primary-700);
-  background-color: rgba(15, 23, 42, 0.05);
+  background-color: rgba(35, 22, 14, 0.05);
   border: 1px solid var(--border-medium);
   padding: 5px 10px;
   border-radius: 6px;
@@ -477,7 +466,7 @@ input[type="number"] {
 }
 
 .calc-table th {
-  background-color: #f1f5f9;
+  background-color: #f4efe6;
   color: var(--text-main);
   font-weight: 800;
   font-size: 0.8rem;
@@ -506,13 +495,13 @@ input[type="number"] {
 }
 
 .calc-table td.col-cft {
-  color: #0f172a;
+  color: #231710;
   font-weight: 800;
   font-size: 1rem;
 }
 
 .calc-table td.col-sqft {
-  color: #334155;
+  color: #462f20;
   font-weight: 700;
 }
 
@@ -532,14 +521,14 @@ input[type="number"] {
   text-align: right;
   width: 100%;
   min-width: 65px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), inset 0 1px 1px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 1px 2px rgba(35, 22, 14, 0.05), inset 0 1px 1px rgba(35, 22, 14, 0.03);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .calc-input:focus {
   border-color: var(--primary-800);
   background-color: #ffffff;
-  box-shadow: 0 0 0 2.5px rgba(15, 23, 42, 0.12), 0 2px 4px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 0 0 2.5px rgba(35, 22, 14, 0.12), 0 2px 4px rgba(35, 22, 14, 0.06);
 }
 
 /* Quick Dimension Entry Bar / Calcy */
@@ -561,7 +550,7 @@ input[type="number"] {
   background-color: #ffffff;
   border: 1px solid var(--border-medium);
   border-top: 2px solid var(--primary-900);
-  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: 0 4px 18px -2px rgba(35, 22, 14, 0.08), 0 2px 6px -1px rgba(35, 22, 14, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   padding: 0.85rem 1rem;
   border-radius: var(--radius-md);
   display: flex;
@@ -747,8 +736,8 @@ input[type="number"] {
     background: #ffffff !important;
     border-radius: 16px 16px 0 0 !important;
     border: none !important;
-    border-top: 2.5px solid var(--primary-900, #0f172a) !important;
-    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.3) !important;
+    border-top: 2.5px solid var(--primary-900, #231710) !important;
+    box-shadow: 0 -10px 32px rgba(35, 22, 14, 0.3) !important;
     padding: 0.45rem 0.55rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
     box-sizing: border-box !important;
     margin: 0 !important;
@@ -773,7 +762,7 @@ input[type="number"] {
     align-items: center;
     padding: 0.15rem 0.2rem 0.3rem 0.2rem;
     margin-bottom: 0.2rem;
-    border-bottom: 1px solid var(--border-light, #e2e8f0);
+    border-bottom: 1px solid var(--border-light, #e8dfd3);
   }
 
   .calcy-elevation-title {
@@ -791,13 +780,13 @@ input[type="number"] {
     font-size: 0.78rem;
     font-weight: 900;
     color: #ffffff !important;
-    background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%) !important;
-    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    background: linear-gradient(180deg, #3b281c 0%, #2a1c13 55%, #1d120c 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
     border-radius: 8px;
     padding: 0.24rem 0.72rem;
     cursor: pointer;
     line-height: 1.2;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.3);
+    box-shadow: 0 2px 6px rgba(35, 22, 14, 0.28);
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -930,7 +919,7 @@ input[type="number"] {
   display: flex;
   align-items: center;
   padding: 0.4rem 0.65rem;
-  background-color: #f1f5f9;
+  background-color: #f4efe6;
   border-radius: var(--radius-sm);
   font-size: 0.72rem;
   font-weight: 800;
@@ -952,7 +941,7 @@ input[type="number"] {
 }
 
 .mobile-tally-item:nth-child(even) {
-  background-color: #f8fafc;
+  background-color: #faf7f2;
 }
 
 .mobile-sn {
@@ -1071,9 +1060,9 @@ input[type="number"] {
 }
 
 .badge-demo {
-  background-color: #fef3c7;
-  color: #92400e;
-  border: 1px solid #fde68a;
+  background-color: #f4efe6;
+  color: #462f20;
+  border: 1px solid #dfd5c7;
 }
 
 .badge-role {
@@ -1370,7 +1359,7 @@ input[type="number"] {
   border-radius: 12px;
   background: transparent;
   border: 1px solid transparent;
-  color: #64748b;
+  color: #8a7969;
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
@@ -1389,15 +1378,15 @@ input[type="number"] {
 
 .calc-step-tab:hover {
   background: rgba(255, 255, 255, 0.5);
-  color: #0f172a;
+  color: #231710;
 }
 
 .calc-step-tab.active {
   background-color: #ffffff;
   border-color: rgba(255, 255, 255, 0.95);
-  color: #0f172a;
+  color: #231710;
   font-weight: 800;
-  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+  box-shadow: 0 3px 12px rgba(35, 22, 14, 0.12), 0 1px 3px rgba(35, 22, 14, 0.06), inset 0 1px 0 #ffffff;
 }
 
 .step-num {
@@ -1405,7 +1394,7 @@ input[type="number"] {
   height: 19px;
   border-radius: 50%;
   background-color: rgba(148, 163, 184, 0.25);
-  color: #334155;
+  color: #462f20;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1422,15 +1411,15 @@ input[type="number"] {
 }
 
 .calc-step-tab.active .step-num {
-  background: linear-gradient(135deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(135deg, #462f20 0%, #332217 50%, #231710 100%);
   color: #ffffff;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.25);
 }
 
 .step-badge {
   font-size: 0.68rem;
   background-color: rgba(241, 245, 249, 0.9);
-  color: #334155;
+  color: #462f20;
   border: 1px solid rgba(203, 213, 225, 0.8);
   padding: 1px 5px;
   border-radius: 10px;
@@ -1673,7 +1662,7 @@ input[type="number"] {
 .calc-edit-compact-modal textarea::placeholder {
   font-size: 0.95rem !important;
   font-weight: 500 !important;
-  color: #94a3b8 !important;
+  color: #b8a693 !important;
   opacity: 0.82;
   letter-spacing: 0.01em;
 }
@@ -1880,22 +1869,17 @@ input[type="tel"]::placeholder {
   justify-content: center;
   text-align: center;
   padding: 1.75rem 1.35rem;
-  border-radius: 20px;
   border-radius: 24px;
-  border: 1.5px solid rgba(255, 255, 255, 0.75);
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(14px) saturate(170%);
-  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  border: 1.5px solid #e8dfd3;
+  background: #ffffff;
   cursor: pointer;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
   user-select: none;
   box-shadow:
-    0 12px 32px -4px rgba(100, 116, 139, 0.12),
-    0 4px 10px -2px rgba(100, 116, 139, 0.05),
-    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1px 1px 0 rgba(148, 163, 184, 0.12);
+    0 10px 28px -6px rgba(35, 22, 14, 0.08),
+    0 4px 10px -2px rgba(35, 22, 14, 0.04);
 }
 
 /* iOS Specular Refraction Top Edge */
@@ -1906,7 +1890,7 @@ input[type="tel"]::placeholder {
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 1) 25%, #cbd5e1 50%, rgba(255, 255, 255, 1) 75%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 1) 25%, #dfd5c7 50%, rgba(255, 255, 255, 1) 75%, transparent 100%);
   opacity: 0.9;
 }
 
@@ -1922,18 +1906,18 @@ input[type="tel"]::placeholder {
 
 /* SELECTED CARD - Pure Brushed Steel & Titanium iOS Selected State */
 .calc-type-card.selected {
-  border-color: #475569;
+  border-color: #6b5b4c;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.95) 0%, rgba(241, 245, 249, 0.88) 100%);
   box-shadow:
-    0 20px 48px -6px rgba(15, 23, 42, 0.2),
-    0 0 0 1.5px #475569,
+    0 20px 48px -6px rgba(35, 22, 14, 0.2),
+    0 0 0 1.5px #6b5b4c,
     inset 0 1.5px 2px 0 #ffffff,
     inset 0 -1px 2px 0 rgba(71, 85, 105, 0.15);
 }
 
 .calc-type-card.selected::before {
   height: 2.5px;
-  background: linear-gradient(90deg, #94a3b8 0%, #475569 50%, #94a3b8 100%);
+  background: linear-gradient(90deg, #b8a693 0%, #6b5b4c 50%, #b8a693 100%);
   opacity: 1;
 }
 
@@ -1942,9 +1926,9 @@ input[type="tel"]::placeholder {
   width: 76px;
   height: 76px;
   border-radius: 20px; /* iOS squircle */
-  background: linear-gradient(135deg, #ffffff 0%, #f1f5f9 45%, #cbd5e1 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #f4efe6 45%, #dfd5c7 100%);
   border: 1px solid rgba(255, 255, 255, 0.95);
-  color: #334155; /* Polished gunmetal steel */
+  color: #462f20; /* Polished gunmetal steel */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1964,20 +1948,20 @@ input[type="tel"]::placeholder {
 
 .calc-type-card:hover .calc-type-card-icon {
   transform: scale(1.08) rotate(1deg);
-  background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 40%, #94a3b8 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #e8dfd3 40%, #b8a693 100%);
   box-shadow:
     0 12px 26px -4px rgba(71, 85, 105, 0.28),
     inset 0 1.5px 2px 0 #ffffff;
-  color: #1e293b;
+  color: #332217;
 }
 
 /* When Selected: Luxurious Polished Dark Titanium & Chrome */
 .calc-type-card.selected .calc-type-card-icon {
-  background: linear-gradient(135deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(135deg, #462f20 0%, #332217 50%, #231710 100%);
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: #ffffff;
   box-shadow:
-    0 10px 24px -3px rgba(15, 23, 42, 0.38),
+    0 10px 24px -3px rgba(35, 22, 14, 0.38),
     inset 0 1px 1px 0 rgba(255, 255, 255, 0.4),
     inset 0 -1px 2px 0 rgba(0, 0, 0, 0.4);
 }
@@ -1986,7 +1970,7 @@ input[type="tel"]::placeholder {
   margin: 0;
   font-size: 1.45rem;
   font-weight: 900;
-  color: #0f172a;
+  color: #231710;
   letter-spacing: -0.015em;
 }
 
@@ -1999,7 +1983,7 @@ input[type="tel"]::placeholder {
   margin-top: 1.1rem;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #334155;
+  color: #462f20;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -2015,11 +1999,11 @@ input[type="tel"]::placeholder {
 
 .calc-type-card:hover .calc-type-card-arrow,
 .calc-type-card.selected .calc-type-card-arrow {
-  background: linear-gradient(135deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(135deg, #462f20 0%, #332217 50%, #231710 100%);
   color: #ffffff;
-  border-color: #0f172a;
+  border-color: #231710;
   box-shadow:
-    0 4px 16px rgba(15, 23, 42, 0.3),
+    0 4px 16px rgba(35, 22, 14, 0.3),
     inset 0 1px 1px rgba(255, 255, 255, 0.25);
   transform: translateX(2px);
 }
@@ -2033,7 +2017,7 @@ input[type="tel"]::placeholder {
   overflow: hidden;
   margin-bottom: 0.5rem;
   border: 1px solid rgba(255, 255, 255, 0.85);
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  background: linear-gradient(135deg, #332217 0%, #231710 100%);
   box-shadow: 0 4px 14px -4px rgba(100, 116, 139, 0.22);
 }
 
@@ -2059,7 +2043,7 @@ input[type="tel"]::placeholder {
 .calc-service-banner-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(15, 23, 42, 0.92) 0%, rgba(15, 23, 42, 0.45) 60%, transparent 100%);
+  background: linear-gradient(to top, rgba(35, 22, 14, 0.92) 0%, rgba(35, 22, 14, 0.45) 60%, transparent 100%);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -2082,7 +2066,7 @@ input[type="tel"]::placeholder {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: #ffffff;
-  background: rgba(15, 23, 42, 0.75);
+  background: rgba(35, 22, 14, 0.75);
   border: 1px solid rgba(255, 255, 255, 0.25);
   padding: 1.5px 7px;
   border-radius: 9999px;
@@ -2109,9 +2093,9 @@ input[type="tel"]::placeholder {
 
 /* 4. Compact GST Search Box */
 .calc-gst-search-box {
-  background-color: var(--bg-subtle, #f8f4eb);
+  background-color: var(--bg-subtle, #faf7f2);
   padding: 0.65rem 0.85rem;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--border-medium);
 }
 
@@ -2135,9 +2119,9 @@ input[type="tel"]::placeholder {
 
 .calc-gst-live-badge {
   font-size: 0.68rem;
-  color: var(--primary-700);
+  color: var(--primary-800);
   font-weight: 700;
-  background-color: var(--primary-100, #f0e6d2);
+  background-color: var(--primary-100, #f4efe6);
   padding: 1px 6px;
   border-radius: 4px;
 }
@@ -2236,7 +2220,7 @@ input[type="tel"]::placeholder {
   background: var(--bg-card, #ffffff);
   padding: 0.75rem 0.95rem;
   border-radius: 10px;
-  border: 1px solid var(--border-medium, #cbd5e1);
+  border: 1px solid var(--border-medium, #dfd5c7);
   box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.04);
   width: 100%;
   max-width: 640px;
@@ -2314,7 +2298,7 @@ input[type="tel"]::placeholder {
 
 /* 7. Step 4 GST & Discount Elements */
 .calc-subtotal-banner {
-  background: var(--bg-subtle, #f8fafc);
+  background: var(--bg-subtle, #faf7f2);
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-medium);
@@ -2419,10 +2403,10 @@ input[type="tel"]::placeholder {
 }
 
 .calc-gst-rate-btn.active {
-  border-color: #334155;
-  background: linear-gradient(135deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  border-color: #462f20;
+  background: linear-gradient(135deg, #462f20 0%, #332217 50%, #231710 100%);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 4px 12px rgba(35, 22, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .calc-gst-rate-btn .rate-num {
@@ -2435,12 +2419,12 @@ input[type="tel"]::placeholder {
 }
 
 .calc-grand-total-banner {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  background: linear-gradient(135deg, #332217 0%, #231710 100%);
   color: #ffffff;
   padding: 0.6rem 0.9rem;
   border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  box-shadow: 0 12px 32px -4px rgba(35, 22, 14, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.25);
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
@@ -2505,13 +2489,13 @@ input[type="tel"]::placeholder {
   justify-content: center;
   gap: 0.45rem;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  box-shadow: 0 3px 10px rgba(35, 22, 14, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.15);
   transition: transform 0.15s ease, box-shadow 0.18s ease;
 }
 
 .calc-export-btn:hover {
   transform: translateY(-1.5px);
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 6px 18px rgba(35, 22, 14, 0.24);
 }
 
 @media (max-width: 640px) {
@@ -2563,7 +2547,7 @@ input[type="tel"]::placeholder {
   background-color: var(--bg-card);
   border: 1px solid var(--border-medium);
   border-radius: var(--radius-xl);
-  box-shadow: 0 20px 48px -6px rgba(15, 23, 42, 0.22), 0 8px 16px -2px rgba(15, 23, 42, 0.10);
+  box-shadow: 0 20px 48px -6px rgba(35, 22, 14, 0.22), 0 8px 16px -2px rgba(35, 22, 14, 0.10);
   animation: slideUp 0.2s ease-out;
 }
 
@@ -2661,11 +2645,9 @@ input[type="tel"]::placeholder {
   height: 54px;
   padding: 0.35rem 0.65rem;
   padding-bottom: env(safe-area-inset-bottom, 0);
-  background: rgba(255, 255, 255, 0.85) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 -8px 26px rgba(100, 116, 139, 0.12), 0 -1px 3px rgba(100, 116, 139, 0.05);
+  background: #ffffff !important;
+  border-top: 1px solid #e8dfd3;
+  box-shadow: 0 -6px 20px rgba(35, 22, 14, 0.08), 0 -1px 3px rgba(35, 22, 14, 0.04);
   z-index: 994;
 }
 
@@ -2694,17 +2676,17 @@ input[type="tel"]::placeholder {
   font-size: 0.82rem;
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(203, 213, 225, 0.9);
-  color: #1e293b;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+  color: #332217;
+  box-shadow: 0 1px 3px rgba(35, 22, 14, 0.06), inset 0 1px 0 #ffffff;
 }
 
 .calc-dock-next {
   flex: 1;
   padding: 0 1rem;
-  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, #3b281c 0%, #2a1c13 55%, #1d120c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(35, 22, 14, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.2);
 }
 
 @media (max-width: 768px) {
@@ -2725,10 +2707,10 @@ input[type="tel"]::placeholder {
   .card,
   .calc-step-card,
   .calc-type-card {
-    background: rgba(255, 255, 255, 0.92) !important;
+    background: #ffffff !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.10) !important;
+    box-shadow: 0 4px 12px -2px rgba(35, 22, 14, 0.08) !important;
     /* Note: avoid contain: layout here so fixed-position calcy attaches cleanly above mobile keyboard */
     contain: style;
   }
@@ -2737,14 +2719,19 @@ input[type="tel"]::placeholder {
     background: rgba(255, 255, 255, 0.95) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 1px 4px rgba(35, 22, 14, 0.08) !important;
   }
 
   .app-header {
-    background-color: rgba(255, 255, 255, 0.94) !important;
+    background-color: #2c1d14 !important;
+    background-image:
+      linear-gradient(155deg, rgba(84, 57, 38, 0.86) 0%, rgba(56, 37, 25, 0.92) 55%, rgba(35, 22, 14, 0.96) 100%),
+      url('/wood-bg.jpg') !important;
+    background-size: cover !important;
+    background-position: center !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 4px 16px rgba(35, 22, 14, 0.28) !important;
   }
 
   .app-header img {
@@ -2756,20 +2743,20 @@ input[type="tel"]::placeholder {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     border-top: 1px solid rgba(203, 213, 225, 0.9) !important;
-    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.10) !important;
+    box-shadow: 0 -4px 14px rgba(35, 22, 14, 0.10) !important;
   }
 
   .calc-steps-nav {
     background: rgba(241, 245, 249, 0.94) !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.07) !important;
+    box-shadow: 0 2px 8px rgba(35, 22, 14, 0.07) !important;
   }
 
   .modal-overlay {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-    background-color: rgba(15, 23, 42, 0.68) !important;
+    background-color: rgba(35, 22, 14, 0.68) !important;
   }
 
   .modal-content {
@@ -2888,12 +2875,12 @@ input[type="tel"]::placeholder {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.07);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
 .calc-billto-pill.is-b2b {
-  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
   border-color: var(--primary-900);
   color: #ffffff;
 }
@@ -2908,7 +2895,7 @@ input[type="tel"]::placeholder {
   color: var(--text-muted);
   font-size: 0.78rem;
   font-weight: 700;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.05);
 }
 
 .calc-b2b-hint-pill.is-b2b {
@@ -2923,7 +2910,7 @@ input[type="tel"]::placeholder {
   border: 1px solid rgba(203, 213, 225, 0.9);
   border-radius: 18px;
   padding: 0.85rem;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px rgba(35, 22, 14, 0.08);
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
@@ -2970,7 +2957,7 @@ input[type="tel"]::placeholder {
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06), inset 0 1px 0 #ffffff;
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.06), inset 0 1px 0 #ffffff;
 }
 
 .calc-toggle-btn:active {
@@ -2978,10 +2965,10 @@ input[type="tel"]::placeholder {
 }
 
 .calc-toggle-btn.active {
-  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
   border-color: var(--primary-900);
   color: #ffffff;
-  box-shadow: 0 6px 18px -2px rgba(15, 23, 42, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+  box-shadow: 0 6px 18px -2px rgba(35, 22, 14, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.25);
 }
 
 .calc-icon-field {
@@ -2989,7 +2976,7 @@ input[type="tel"]::placeholder {
   align-items: center;
   gap: 0.6rem;
   background: #ffffff;
-  border: 1.5px solid #cbd5e1;
+  border: 1.5px solid #dfd5c7;
   border-radius: 12px;
   padding: 0.2rem 0.75rem;
   min-height: 46px;
@@ -2998,7 +2985,7 @@ input[type="tel"]::placeholder {
 
 .calc-icon-field:focus-within {
   border-color: var(--primary-800);
-  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.1);
+  box-shadow: 0 0 0 3px rgba(35, 22, 14, 0.1);
 }
 
 .calc-icon-field.has-error {
@@ -3033,13 +3020,13 @@ input[type="tel"]::placeholder {
   padding: 0.35rem 0 !important;
   font-size: 0.95rem !important;
   font-weight: 700 !important;
-  color: #0f172a !important;
+  color: #231710 !important;
   min-width: 0;
 }
 
 .calc-icon-field input::placeholder,
 .calc-icon-field textarea::placeholder {
-  color: #64748b !important;
+  color: #8a7969 !important;
   font-weight: 500 !important;
   font-size: 0.92rem !important;
   opacity: 0.9;
@@ -3056,7 +3043,7 @@ input[type="tel"]::placeholder {
   padding: 0.35rem 0.7rem;
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
   color: #ffffff;
   font-size: 0.75rem;
   font-weight: 800;
@@ -3067,9 +3054,9 @@ input[type="tel"]::placeholder {
 }
 
 .calc-gst-inline-fetch:disabled {
-  background: #cbd5e1;
-  border-color: #cbd5e1;
-  color: #64748b;
+  background: #dfd5c7;
+  border-color: #dfd5c7;
+  color: #8a7969;
   cursor: not-allowed;
 }
 
@@ -3079,8 +3066,8 @@ input[type="tel"]::placeholder {
   gap: 0.55rem;
   padding: 0.5rem;
   border-radius: 12px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background: #faf7f2;
+  border: 1px solid #dfd5c7;
 }
 
 .calc-round-unit-btn {
@@ -3090,9 +3077,9 @@ input[type="tel"]::placeholder {
   gap: 0.4rem;
   padding: 0.48rem 0.65rem;
   border-radius: 9px;
-  border: 1.5px solid #cbd5e1;
+  border: 1.5px solid #dfd5c7;
   background: #ffffff;
-  color: #334155;
+  color: #462f20;
   font-size: 0.84rem;
   font-weight: 800;
   cursor: pointer;
@@ -3100,8 +3087,761 @@ input[type="tel"]::placeholder {
 
 .calc-round-unit-btn.active {
   border-color: var(--primary-900);
-  background: linear-gradient(180deg, #334155 0%, #1e293b 50%, #0f172a 100%);
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
   color: #ffffff;
+}
+
+/* ==========================================================================
+   Slide-Over App Sidebar Drawer & Compact Header
+   ========================================================================== */
+.sidebar-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid var(--border-medium);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--primary-900);
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.06), inset 0 1px 0 #ffffff;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-trigger-btn:hover {
+  background: #ffffff;
+  border-color: var(--primary-400);
+}
+
+.sidebar-trigger-btn:active {
+  transform: scale(0.96);
+}
+
+.app-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(29, 18, 12, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: fadeIn 0.15s ease-out;
+}
+
+.app-sidebar-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(305px, 84vw);
+  z-index: 10001;
+  background: #ffffff;
+  box-shadow: 8px 0 36px rgba(29, 18, 12, 0.32);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sidebarSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes sidebarSlideIn {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.app-sidebar-header {
+  background-color: #2c1d14;
+  background-image:
+    linear-gradient(155deg, rgba(84, 57, 38, 0.86) 0%, rgba(56, 37, 25, 0.92) 55%, rgba(35, 22, 14, 0.96) 100%),
+    url('/wood-bg.jpg');
+  background-size: cover;
+  background-position: center;
+  color: #ffffff;
+  padding: 1rem 1rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.app-sidebar-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: #ffffff;
+}
+
+.app-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.app-sidebar-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.56rem 0.7rem;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #2a1c13;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.app-sidebar-item:hover {
+  background: #faf6f0;
+}
+
+.app-sidebar-item.active {
+  background: #f5efe6;
+  border-color: #ebe1d3;
+  color: #1f150e;
+  font-weight: 800;
+  box-shadow: 0 1px 4px rgba(35, 22, 14, 0.05);
+}
+
+.app-sidebar-item-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f7f2ea;
+  color: #5c493a;
+  flex-shrink: 0;
+}
+
+.app-sidebar-item.active .app-sidebar-item-icon {
+  background: linear-gradient(180deg, #3b281c 0%, #1d120c 100%);
+  color: #ffffff;
+}
+
+.app-sidebar-footer {
+  padding: 0.65rem 0.9rem;
+  border-top: 1px solid #efe7dc;
+  background: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #786757;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ==========================================================================
+   Last Section (Step 7) Compact Horizontal Charges & Action Strip UI
+   ========================================================================== */
+.calc-charge-list-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(203, 213, 225, 0.95);
+  border-radius: 18px;
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 8px 24px rgba(35, 22, 14, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.calc-charge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.32rem 0.1rem;
+  border-bottom: 1px solid #f4efe6;
+}
+
+.calc-charge-row:last-of-type {
+  border-bottom: none;
+}
+
+.calc-charge-row-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.calc-charge-row-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #231710;
+  line-height: 1.25;
+}
+
+.calc-charge-row-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #8a7969;
+  margin-top: 0.05rem;
+}
+
+.calc-charge-unit-pill {
+  padding: 0.3rem 0.58rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.calc-charge-input-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #faf7f2;
+  border: 1.25px solid #dfd5c7;
+  border-radius: 10px;
+  padding: 0.18rem 0.55rem;
+  width: 122px;
+  height: 36px;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.calc-charge-input-pill:focus-within {
+  border-color: var(--primary-800);
+  background: #ffffff;
+  box-shadow: 0 0 0 2.5px rgba(35, 22, 14, 0.1);
+}
+
+.calc-charge-input-pill span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #8a7969;
+}
+
+.calc-charge-input-pill input {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  width: 100%;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.9rem !important;
+  font-weight: 800 !important;
+  color: #231710 !important;
+  padding: 0 !important;
+  min-width: 0 !important;
+}
+
+.calc-gst-summary-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 1fr) auto minmax(112px, 1.15fr);
+  align-items: stretch;
+  gap: 0.42rem;
+  padding-top: 0.25rem;
+}
+
+.calc-gst-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.72rem;
+  min-height: 44px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.calc-gst-total-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0.28rem 0.6rem;
+  border-radius: 11px;
+  background: #faf7f2;
+  border: 1px solid #dfd5c7;
+  min-width: 0;
+}
+
+.calc-confirmed-panel {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dfd5c7;
+  border-radius: 16px;
+  padding: 0.68rem;
+  box-shadow: 0 6px 18px rgba(35, 22, 14, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.52rem;
+}
+
+.calc-split-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.calc-metric-box {
+  border-radius: 11px;
+  padding: 0.42rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.calc-metric-box.is-received {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #15803d;
+}
+
+.calc-metric-box.is-due {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #b45309;
+}
+
+.calc-quick-icon-strip {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #e8dfd3;
+  border-radius: 16px;
+  padding: 0.55rem 0.35rem;
+  box-shadow: 0 4px 14px rgba(35, 22, 14, 0.05);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+}
+
+.calc-quick-icon-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  background: transparent;
+  border: none;
+  padding: 0.2rem 0.1rem;
+  cursor: pointer;
+  color: #231710;
+}
+
+.calc-quick-icon-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.calc-quick-icon-tile {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(35, 22, 14, 0.12);
+}
+
+.calc-quick-icon-tile.is-wa {
+  background: #25D366;
+  color: #ffffff;
+}
+
+.calc-quick-icon-tile.is-share {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.calc-quick-icon-tile.is-print {
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
+  color: #ffffff;
+}
+
+.calc-quick-icon-tile.is-preview {
+  background: #f4efe6;
+  border: 1px solid #dfd5c7;
+  color: #231710;
+}
+
+.calc-pay-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.42rem;
+}
+
+.calc-pay-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0.48rem 0.28rem;
+  border-radius: 12px;
+  border: 1.5px solid #e8dfd3;
+  background: #ffffff;
+  cursor: pointer;
+  gap: 0.1rem;
+  transition: all 0.15s ease;
+}
+
+.calc-pay-mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #dfd5c7;
+  margin-bottom: 0.08rem;
+}
+
+.calc-pay-mode-card strong {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #231710;
+  line-height: 1.15;
+}
+
+.calc-pay-mode-card span {
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: #8a7969;
+  line-height: 1.15;
+}
+
+.calc-pay-mode-card.is-full.active {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+.calc-pay-mode-card.is-full.active .calc-pay-mode-dot {
+  background: #16a34a;
+}
+.calc-pay-mode-card.is-full.active strong {
+  color: #15803d;
+}
+
+.calc-pay-mode-card.is-advance.active {
+  border-color: #231710;
+  background: #f4efe6;
+}
+.calc-pay-mode-card.is-advance.active .calc-pay-mode-dot {
+  background: #231710;
+}
+.calc-pay-mode-card.is-advance.active strong {
+  color: #231710;
+}
+
+.calc-pay-mode-card.is-credit.active {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+.calc-pay-mode-card.is-credit.active .calc-pay-mode-dot {
+  background: #dc2626;
+}
+.calc-pay-mode-card.is-credit.active strong {
+  color: #b91c1c;
+}
+
+/* ==========================================================================
+   Redesigned Unified Setup (Step 1) — Compact Segmented + Soft Pills + Continue Cards
+   ========================================================================== */
+.calc-voucher-pill-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.calc-voucher-pill-track {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  max-width: 310px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #462f20 0%, #332217 55%, #231710 100%);
+  box-shadow: 0 4px 14px rgba(35, 22, 14, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.calc-voucher-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 36px;
+  padding: 0 0.9rem;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: rgba(241, 245, 249, 0.85);
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.calc-voucher-pill-btn.active {
+  background: #ffffff;
+  color: #231710;
+  box-shadow: 0 2px 8px rgba(35, 22, 14, 0.18);
+}
+
+.calc-icon-field.is-soft {
+  background: #faf7f2;
+  border: 1.25px solid #e8dfd3;
+  border-radius: 13px;
+}
+
+.calc-icon-field.is-soft:focus-within {
+  background: #ffffff;
+  border-color: var(--primary-800);
+}
+
+.calc-gst-row-split {
+  display: flex;
+  align-items: stretch;
+  gap: 0.45rem;
+}
+
+.calc-gst-row-split .calc-icon-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.calc-gst-fetch-side-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0 0.95rem;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 4px 12px rgba(35, 22, 14, 0.22);
+}
+
+.calc-gst-fetch-side-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.calc-inline-shipto-pill {
+  position: absolute;
+  top: 0.52rem;
+  right: 0.52rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 9px;
+  border: 1px solid #dfd5c7;
+  background: #ffffff;
+  color: #231710;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.08);
+  z-index: 2;
+}
+
+.calc-inline-shipto-pill:hover {
+  border-color: var(--primary-700);
+}
+
+.calc-continue-heading {
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b5b4c;
+  padding-left: 0.2rem;
+  margin-top: 0.1rem;
+}
+
+.calc-continue-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.calc-continue-card {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.65rem;
+  border-radius: 15px;
+  border: 1.5px solid #dfd5c7;
+  background: rgba(255, 255, 255, 0.96);
+  color: #231710;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(35, 22, 14, 0.06);
+  transition: all 0.15s ease;
+}
+
+.calc-continue-card.active {
+  background: linear-gradient(180deg, #462f20 0%, #332217 50%, #231710 100%);
+  border-color: var(--primary-900);
+  color: #ffffff;
+  box-shadow: 0 6px 18px rgba(35, 22, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.calc-continue-card-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4efe6;
+  color: #462f20;
+  flex-shrink: 0;
+}
+
+.calc-continue-card.active .calc-continue-card-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.calc-continue-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.calc-continue-card-text strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.calc-continue-card-text span {
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.72;
+  margin-top: 0.08rem;
+  white-space: nowrap;
+}
+
+/* Dark Walnut Wood Header Bar + Header Sales/Purchase Pill + Step 1 Bottom Continue Dock */
+.app-header.is-dark-theme {
+  background-color: #2c1d14 !important;
+  background-image:
+    linear-gradient(155deg, rgba(84, 57, 38, 0.86) 0%, rgba(56, 37, 25, 0.92) 55%, rgba(35, 22, 14, 0.96) 100%),
+    url('/wood-bg.jpg') !important;
+  background-size: cover !important;
+  background-position: center !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 4px 18px rgba(35, 22, 14, 0.28) !important;
+  color: #ffffff;
+}
+
+.header-dark-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.header-dark-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.header-dark-icon-btn:active {
+  transform: scale(0.96);
+}
+
+.header-voucher-track {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  min-width: 0;
+  max-width: 245px;
+  flex: 1;
+}
+
+.header-voucher-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 32px;
+  padding: 0 0.7rem;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.header-voucher-btn.active {
+  background: #ffffff;
+  color: #231710;
+  box-shadow: 0 2px 8px rgba(35, 22, 14, 0.25);
+}
+
+.header-logo-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  padding: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(35, 22, 14, 0.22);
+}
+
+.header-logo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.calc-mobile-docked-nav.is-continue-dock {
+  height: auto !important;
+  padding: 0.45rem 0.65rem calc(0.55rem + env(safe-area-inset-bottom, 0px)) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-top: 1px solid rgba(203, 213, 225, 0.95);
+}
+
+.calc-step1-wrap {
+  padding-bottom: 5.5rem;
 }
 
 @media (max-width: 768px) {
@@ -3118,5 +3858,301 @@ input[type="tel"]::placeholder {
 
   .calc-icon-field {
     min-height: 44px;
+  }
+}
+
+/* ==========================================================================
+   Paid By Method Pills & Split Breakdown Card (Step 7 Confirmed Payment)
+   ========================================================================== */
+.calc-paid-by-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.calc-paid-by-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #6b5b4c;
+  white-space: nowrap;
+}
+
+.calc-paid-by-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  flex-wrap: wrap;
+}
+
+.calc-paid-by-pill {
+  height: 30px;
+  padding: 0 0.72rem;
+  border-radius: 9999px;
+  border: 1.25px solid #e8dfd3;
+  background: #ffffff;
+  color: #462f20;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.calc-paid-by-pill.active {
+  background: linear-gradient(180deg, #3b281c 0%, #2a1c13 55%, #1d120c 100%);
+  border-color: #1d120c;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.24);
+}
+
+.calc-split-card {
+  background: #ffffff;
+  border: 1.25px solid #e8dfd3;
+  border-radius: 14px;
+  padding: 0.25rem 0.65rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.calc-split-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.46rem 0;
+  border-bottom: 1px solid #f4efe6;
+}
+
+.calc-split-row:last-of-type {
+  border-bottom: none;
+}
+
+.calc-split-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #231710;
+}
+
+.calc-split-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.calc-split-dot.is-cash {
+  background: #16a34a;
+}
+
+.calc-split-dot.is-upi {
+  background: #2563eb;
+}
+
+.calc-split-dot.is-bank {
+  background: #7c3aed;
+}
+
+.calc-split-input-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  width: 132px;
+  height: 35px;
+  padding: 0 0.65rem;
+  border-radius: 10px;
+  background: #f4efe6;
+  border: 1.25px solid #e8dfd3;
+}
+
+.calc-split-input-pill:focus-within {
+  background: #ffffff;
+  border-color: var(--primary-800);
+}
+
+.calc-split-input-pill span {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #b8a693;
+}
+
+.calc-split-input-pill input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  text-align: right;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #231710;
+}
+
+.calc-split-notice {
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.62rem;
+  border-radius: 10px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.calc-split-notice.is-warn {
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #9a3412;
+}
+
+.calc-split-notice.is-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.calc-split-notice.is-ok {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #15803d;
+}
+
+/* ==========================================================================
+   Responsive Sales / Purchase / Measurement Header Controls (Zero Overflow)
+   ========================================================================== */
+.history-header-card {
+  padding: 1.35rem;
+}
+
+.history-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-bottom: 1.15rem;
+  padding-bottom: 0.95rem;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.history-controls-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.history-log-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 12px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-medium);
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.history-log-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.72rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  min-width: 0;
+  transition: all 0.14s ease;
+}
+
+.history-log-tab-btn.active {
+  background: linear-gradient(180deg, #3b281c 0%, #2a1c13 55%, #1d120c 100%);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(35, 22, 14, 0.22);
+}
+
+.history-cta-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.history-pills-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.history-pills-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+@media (max-width: 640px) {
+  .history-header-card {
+    padding: 0.9rem 0.8rem !important;
+  }
+
+  .history-header-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .history-controls-wrap {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .history-log-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .history-log-tab-btn {
+    padding: 0.42rem 0.45rem;
+    font-size: 0.74rem;
+    white-space: normal;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .history-cta-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    gap: 0.45rem;
+  }
+
+  .history-cta-row .btn {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding: 0.46rem 0.5rem;
+    font-size: 0.76rem;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
   }
 }

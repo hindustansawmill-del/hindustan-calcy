@@ -81,7 +81,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
       <div className="mobile-hide" style={{
         display: 'flex',
         alignItems: 'center',
-        background: 'var(--bg-subtle, #f1f5f9)',
+        background: 'var(--bg-subtle, #f4efe6)',
         border: '1px solid var(--border-medium)',
         borderRadius: '8px',
         padding: '0.45rem 0.65rem',
@@ -118,7 +118,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
             {/* Wood Species Header */}
             <div
               style={{
-                backgroundColor: 'var(--primary-50, #fcf7ee)',
+                backgroundColor: 'var(--primary-50, #faf7f2)',
                 borderBottom: '1px solid var(--border-medium)',
                 padding: '0.55rem 0.75rem',
                 display: 'flex',
@@ -145,7 +145,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
             <div className="mobile-hide" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
               <table className="calc-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
                 <thead>
-                  <tr style={{ backgroundColor: '#f8fafc', fontSize: '0.76rem', borderBottom: '1px solid var(--border-medium)' }}>
+                  <tr style={{ backgroundColor: '#faf7f2', fontSize: '0.76rem', borderBottom: '1px solid var(--border-medium)' }}>
                     <th style={{ minWidth: '120px', padding: '0.45rem 0.65rem', textAlign: 'left' }}>
                       Girth Slab
                     </th>
@@ -216,7 +216,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
                                 fontWeight: 800,
                                 fontSize: '0.88rem',
                                 borderColor: currentRate && Number(currentRate) > 0 ? 'var(--primary-500)' : 'var(--border-medium)',
-                                backgroundColor: currentRate && Number(currentRate) > 0 ? '#ffffff' : '#fffbeb'
+                                backgroundColor: currentRate && Number(currentRate) > 0 ? '#ffffff' : '#faf7f2'
                               }}
                             />
                           </div>
@@ -232,7 +232,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
                 </tbody>
 
                 <tfoot>
-                  <tr style={{ backgroundColor: 'var(--bg-subtle, #f1f5f9)', fontWeight: 800, borderTop: '2px solid var(--border-medium)', fontSize: '0.84rem' }}>
+                  <tr style={{ backgroundColor: 'var(--bg-subtle, #f4efe6)', fontWeight: 800, borderTop: '2px solid var(--border-medium)', fontSize: '0.84rem' }}>
                     <td colSpan={2} style={{ textAlign: 'right', padding: '0.5rem 0.65rem', textTransform: 'uppercase', color: 'var(--text-main)' }}>
                       Total {sp.woodType}:
                     </td>
@@ -329,7 +329,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
               {/* Mobile Species Subtotal */}
               <div
                 style={{
-                  backgroundColor: 'var(--bg-subtle, #f8fafc)',
+                  backgroundColor: 'var(--bg-subtle, #faf7f2)',
                   border: '1px solid var(--border-medium)',
                   borderRadius: '6px',
                   padding: '0.3rem 0.55rem',
@@ -355,7 +355,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
       <div
         className="mobile-hide"
         style={{
-          backgroundColor: 'var(--primary-50, #f8f6f0)',
+          backgroundColor: 'var(--primary-50, #faf7f2)',
           border: '2px solid var(--primary-400)',
           borderRadius: '8px',
           padding: '0.75rem 1rem',
@@ -388,7 +388,7 @@ export const RoundLogSlabPricing: React.FC<RoundLogSlabPricingProps> = ({
       <div
         className="mobile-show"
         style={{
-          backgroundColor: 'var(--primary-100, #fef3c7)',
+          backgroundColor: 'var(--primary-100, #f4efe6)',
           border: '1.5px solid var(--primary-400)',
           borderRadius: '6px',
           padding: '0.35rem 0.65rem',
