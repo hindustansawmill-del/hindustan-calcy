@@ -1539,9 +1539,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     roundLogOutputUnit,
     roundLogInputUnit,
     roundLogItems,
+    roundLogSlabRates,
     carpentryCharges,
     transportationCharges,
     planingCharges,
+    planingRatePerCft,
     sawingCharges,
     otherCharges,
     otherChargesLabel,
@@ -1644,6 +1646,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       }
       const pending = pendingSavePayloadRef.current;
       if (pending) {
+        pendingSavePayloadRef.current = null;
         try {
           const sanitized = sanitizeAndComputeSheet(pending.build(), pending.userId);
           dbService.saveDraft(sanitized);
@@ -1654,7 +1657,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       }
     };
 
-    return attachPageHideFlush(flushAllForReload);
+    const detachPageHide = attachPageHideFlush(flushAllForReload);
+    return () => {
+      detachPageHide();
+      flushAllForReload();
+    };
   }, []);
 
   const prepareSheetSaveSnapshot = (): { sheetObj: MeasurementSheet; uid: string } => {

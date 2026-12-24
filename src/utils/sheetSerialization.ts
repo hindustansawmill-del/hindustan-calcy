@@ -86,17 +86,20 @@ export function hasNonEmptySheetMetrics(sheet: {
   );
 }
 
-/** Serializes data safely, stripping accidental DOM/React internal refs or circular links. */
+/** Serializes data safely, stripping accidental DOM/React internal refs or true circular links (preserving shared non-circular references). */
 export function safeJsonStringify(value: unknown): string {
-  const seen = new WeakSet<object>();
-  return JSON.stringify(value, (key, val) => {
+  const ancestors: object[] = [];
+  return JSON.stringify(value, function (key, val) {
     if (key.startsWith('__react')) return undefined;
     if (typeof val === 'object' && val !== null) {
       if (typeof Node !== 'undefined' && val instanceof Node) return undefined;
       if (typeof Event !== 'undefined' && val instanceof Event) return undefined;
       if (typeof Window !== 'undefined' && val === window) return undefined;
-      if (seen.has(val)) return undefined;
-      seen.add(val);
+      while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this) {
+        ancestors.pop();
+      }
+      if (ancestors.includes(val)) return undefined;
+      ancestors.push(val);
     }
     return val;
   });
@@ -345,12 +348,15 @@ export function computeSheetSummaryGrandTotal(source: {
     (ac?.planing || 0) +
     (ac?.other || 0);
   let woodAmt = 0;
-  if (
-    source.logType === 'round' &&
-    Array.isArray(source.roundLogItems) &&
-    source.roundLogItems.length > 0
-  ) {
-    woodAmt = source.roundLogItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+  const effectiveRoundLogs =
+    Array.isArray(source.roundLogItems) && source.roundLogItems.length > 0
+      ? source.roundLogItems
+      : Array.isArray(source.proformaExportData?.roundLogItems) &&
+          source.proformaExportData.roundLogItems.length > 0
+        ? source.proformaExportData.roundLogItems
+        : [];
+  if (source.logType === 'round' && effectiveRoundLogs.length > 0) {
+    woodAmt = effectiveRoundLogs.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
   } else {
     const rawItems = source.backupItems || source.items || [];
     if (rawItems.length > 0) {
@@ -522,9 +528,14 @@ export function sanitizeAndComputeSheet(
 
   const totals = calculateTotals(items, undefined, isMeasurementOnly ? 0 : 1200, isMeasurementOnly);
   const now = new Date().toISOString();
-  const sanitizedRoundLogItems = isMeasurementOnly && Array.isArray(sheet.roundLogItems)
-    ? sheet.roundLogItems.map((it) => ({ ...it, rate: 0, amount: 0 }))
-    : sheet.roundLogItems;
+  const baseRoundLogItems = Array.isArray(sheet.roundLogItems)
+    ? sheet.roundLogItems
+    : Array.isArray(sheet.proformaExportData?.roundLogItems)
+      ? sheet.proformaExportData.roundLogItems
+      : undefined;
+  const sanitizedRoundLogItems = isMeasurementOnly && Array.isArray(baseRoundLogItems)
+    ? baseRoundLogItems.map((it) => ({ ...it, rate: 0, amount: 0 }))
+    : baseRoundLogItems;
 
   return {
     id: sheet.id || generateId(),
@@ -569,7 +580,9 @@ export function sanitizeAndComputeSheet(
           : undefined,
     roundLogInputUnit: typeof sheet.roundLogInputUnit === 'string' ? sheet.roundLogInputUnit : undefined,
     roundLogItems: sanitizedRoundLogItems,
-    roundLogSlabRates: isMeasurementOnly ? undefined : sheet.roundLogSlabRates,
+    roundLogSlabRates: isMeasurementOnly
+      ? undefined
+      : (sheet.roundLogSlabRates ?? sheet.proformaExportData?.roundLogSlabRates),
     items,
     additionalCharges: isMeasurementOnly ? undefined : sheet.additionalCharges,
     discount: isMeasurementOnly ? undefined : sheet.discount,
@@ -696,7 +709,6 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     paymentSplit: sheet.paymentSplit,
     paymentUpdatedAt: sheet.paymentUpdatedAt,
     paymentNote: sheet.paymentNote,
-    proformaExportData: sheet.proformaExportData,
     attachedFiles: sheet.attachedFiles,
     pageOrder: sheet.pageOrder,
     isImported: Boolean(sheet.isImported),
@@ -709,6 +721,7 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     roundLogInputUnit: sheet.roundLogInputUnit,
     roundLogItems: sheet.roundLogItems,
     roundLogSlabRates: sheet.roundLogSlabRates,
+    proformaExportData: sheet.proformaExportData,
     syncOrigin: sheet.syncOrigin,
     syncUpdatedAt: sheet.syncUpdatedAt,
     rawNotes: sheet.notes || '',
@@ -883,7 +896,7 @@ export function hydrateMeasurementSheetFromRow(
   const transportPermitLetter = sanitizeTransportPermitLetter(
     meta && 'transportPermitLetter' in meta
       ? meta.transportPermitLetter
-      : localSheet?.transportPermitLetter
+      : proformaExportData?.transportPermitLetter ?? localSheet?.transportPermitLetter
   );
   const subInvoiceSplit = sanitizeSubInvoiceSplit(
     meta && 'subInvoiceSplit' in meta ? meta.subInvoiceSplit : localSheet?.subInvoiceSplit
@@ -967,13 +980,27 @@ export function hydrateMeasurementSheetFromRow(
       : 'cut') as MeasurementSheet['logType'],
     roundLogOutputUnit: meta?.roundLogOutputUnit || localSheet?.roundLogOutputUnit,
     roundLogInputUnit: meta?.roundLogInputUnit || localSheet?.roundLogInputUnit,
-    roundLogItems: Array.isArray(meta?.roundLogItems)
-      ? meta.roundLogItems
-      : localSheet?.roundLogItems,
-    roundLogSlabRates: meta?.roundLogSlabRates || localSheet?.roundLogSlabRates,
+    roundLogItems:
+      Array.isArray(meta?.roundLogItems) && meta.roundLogItems.length > 0
+        ? meta.roundLogItems
+        : Array.isArray(proformaExportData?.roundLogItems) && proformaExportData.roundLogItems.length > 0
+          ? proformaExportData.roundLogItems
+          : Array.isArray(meta?.roundLogItems)
+            ? meta.roundLogItems
+            : localSheet?.roundLogItems,
+    roundLogSlabRates:
+      meta?.roundLogSlabRates &&
+      typeof meta.roundLogSlabRates === 'object' &&
+      Object.keys(meta.roundLogSlabRates).length > 0
+        ? meta.roundLogSlabRates
+        : proformaExportData?.roundLogSlabRates &&
+            typeof proformaExportData.roundLogSlabRates === 'object' &&
+            Object.keys(proformaExportData.roundLogSlabRates).length > 0
+          ? proformaExportData.roundLogSlabRates
+          : meta?.roundLogSlabRates || localSheet?.roundLogSlabRates,
     items: finalItems,
-    additionalCharges: meta ? meta.additionalCharges : localSheet?.additionalCharges,
-    discount: meta ? meta.discount : localSheet?.discount,
+    additionalCharges: meta?.additionalCharges ?? proformaExportData?.additionalCharges ?? localSheet?.additionalCharges,
+    discount: meta?.discount ?? proformaExportData?.discount ?? localSheet?.discount,
     customGstTaxableAmount:
       meta?.customGstTaxableAmount !== undefined
         ? meta.customGstTaxableAmount

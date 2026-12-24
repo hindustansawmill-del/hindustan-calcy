@@ -417,9 +417,14 @@ export const dbService = {
       ...sheetData,
       syncOrigin: sheetData.syncOrigin || 'calcy',
       ...(sheetData.isConfirmed === undefined && existingLocal?.isConfirmed ? { isConfirmed: true } : {}),
-      ...(sheetData.paidAmount === undefined && existingLocal?.paidAmount !== undefined
+      ...(sheetData.sheetMode !== 'measurement' &&
+      sheetData.paidAmount === undefined &&
+      existingLocal?.paidAmount !== undefined
         ? {
             paidAmount: existingLocal.paidAmount,
+            paymentMode: sheetData.paymentMode ?? existingLocal.paymentMode,
+            paymentMethod: sheetData.paymentMethod ?? existingLocal.paymentMethod,
+            paymentSplit: sheetData.paymentSplit ?? existingLocal.paymentSplit,
             paymentUpdatedAt: existingLocal.paymentUpdatedAt,
             paymentNote: existingLocal.paymentNote
           }
