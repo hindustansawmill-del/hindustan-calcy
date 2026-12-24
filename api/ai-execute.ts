@@ -6,6 +6,7 @@ import {
 } from '../src/utils/sheetSerialization.js';
 import { createCrmSupabaseClient } from './_crm/supabaseClient.js';
 import {
+  archiveSheetToTrashServerSide,
   buildComputedSheetDraftFromAiInput,
   fetchSheetDetailForAi,
   formatINR,
@@ -253,6 +254,14 @@ export default async function handler(req: any, res: any) {
       return res.status(403).json({
         ok: false,
         error: 'Deleting confirmed invoices via AI is blocked for safety.'
+      });
+    }
+
+    const archiveRes = await archiveSheetToTrashServerSide(supabase, existing, staffName, 'ai');
+    if (archiveRes.error) {
+      return res.status(502).json({
+        ok: false,
+        error: `Could not move sheet to Admin Recycle Bin: ${archiveRes.error}`
       });
     }
 

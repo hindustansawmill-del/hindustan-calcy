@@ -330,6 +330,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const seedSession = initialSeed.session;
 
   const [sheetMode, setSheetMode] = useState<'invoice' | 'measurement'>(() => {
+    if (sheetToEdit) return 'invoice';
     if (seedSheet?.sheetMode === 'measurement') return 'measurement';
     if (seedSession?.sheetMode === 'measurement') return 'measurement';
     if (!seedSheet && defaultSheetMode === 'measurement') return 'measurement';
@@ -337,13 +338,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   });
   const isMeasurementMode = sheetMode === 'measurement';
 
-  // Linear Workflow State (opening an existing saved sheet lands in Step 6 unless restored from active refresh session)
+  // Linear Workflow State (opening an existing saved sheet lands in Step 7 if confirmed, else Step 6)
   const [currentStep, setCurrentStep] = useState<CalcWorkflowStep>(() => {
-    if (initialStep && (sheetToEdit?.sheetMode === 'measurement' || defaultSheetMode === 'measurement')) {
+    if (sheetToEdit) return sheetToEdit.isConfirmed ? 7 : 6;
+    if (initialStep && defaultSheetMode === 'measurement') {
       return normalizeWorkflowStep(initialStep);
     }
     if (seedSession?.currentStep) return normalizeWorkflowStep(seedSession.currentStep);
-    return sheetToEdit ? 6 : 1;
+    return 1;
   });
 
   // Sheet Metadata State
@@ -673,8 +675,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       hasProceededPastStep1Ref.current = true;
       setSheetId(sheetToEdit.id);
       setSheetName(normalizeDefaultSheetName(sheetToEdit.sheetName) || 'K Timber Tally Sheet');
-      const nextMode: 'invoice' | 'measurement' =
-        sheetToEdit.sheetMode === 'measurement' ? 'measurement' : 'invoice';
+      // Open any existing sheet (including measurement-only sheets) as a normal sheet
+      // so the pricing, charges, GST & payment sections are available.
+      const nextMode: 'invoice' | 'measurement' = 'invoice';
       setSheetMode(nextMode);
       isConfirmedRef.current = Boolean(sheetToEdit.isConfirmed);
       setVoucherType(sheetToEdit.voucherType || 'sales');
@@ -788,14 +791,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       setRoundLogItems(sheetToEdit.roundLogItems || []);
       setRoundLogSlabRates(sheetToEdit.roundLogSlabRates || {});
       setRoundLogStage('entry');
-      const openAsConfirmed = Boolean(sheetToEdit.isConfirmed) && nextMode !== 'measurement';
+      const openAsConfirmed = Boolean(sheetToEdit.isConfirmed);
       setIsConfirmSectionOpen(openAsConfirmed);
-      const targetStep: CalcWorkflowStep =
-        initialStep === 8 && nextMode === 'measurement'
-          ? 8
-          : openAsConfirmed
-            ? 7
-            : 6;
+      const targetStep: CalcWorkflowStep = openAsConfirmed ? 7 : 6;
       setCurrentStep(targetStep);
       setSaveStatus('saved');
       dbService.saveDraft(sheetToEdit);

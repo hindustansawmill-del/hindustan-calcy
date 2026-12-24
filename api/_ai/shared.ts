@@ -192,6 +192,38 @@ export function isSheetRowSentinelOrInvalid(sheetId: string): boolean {
   return false;
 }
 
+/**
+ * Archives a full snapshot of a sheet into `public.deleted_sheets_trash`
+ * before removing it from `measurement_sheets` so admins can restore or permanently delete it.
+ */
+export async function archiveSheetToTrashServerSide(
+  supabase: SupabaseClient,
+  sheet: MeasurementSheet,
+  deletedByName: string,
+  source: 'ai' | 'crm'
+): Promise<{ error?: string }> {
+  if (!sheet?.id || isSheetRowSentinelOrInvalid(sheet.id)) {
+    return { error: 'Cannot archive sentinel or invalid sheet.' };
+  }
+  const billTotal = Number(resolveSheetGrandTotal(sheet) || 0);
+  const { error } = await supabase.from('deleted_sheets_trash').insert({
+    original_sheet_id: sheet.id,
+    reference_number: sheet.referenceNumber || '',
+    sheet_name: sheet.sheetName || '',
+    customer_name: sheet.customerName || '',
+    customer_phone: sheet.customerPhone || '',
+    voucher_type: sheet.voucherType === 'purchase' ? 'purchase' : 'sales',
+    log_type: sheet.logType === 'round' ? 'round' : 'cut',
+    bill_total: Number.isFinite(billTotal) ? billTotal : 0,
+    created_by_name: sheet.createdByName || '',
+    deleted_by_name: (deletedByName || 'Unknown').trim() || 'Unknown',
+    delete_source: source,
+    deleted_at: new Date().toISOString(),
+    sheet_snapshot: sheet
+  });
+  return error ? { error: error.message } : {};
+}
+
 export async function readAiJsonBody(req: any): Promise<Record<string, any> | null> {
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {

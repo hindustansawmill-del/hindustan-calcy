@@ -32,7 +32,7 @@ import {
   formatPermitDate,
   formatPermitTime
 } from '../src/utils/transportPermitLetter.js';
-import { validateAndComputePaymentUpdate } from './_ai/shared.js';
+import { archiveSheetToTrashServerSide, validateAndComputePaymentUpdate } from './_ai/shared.js';
 import {
   applyCrmPayloadToSheet,
   buildCrmCustomerList,
@@ -562,6 +562,21 @@ async function handleSheetById(
     }
     if (currentRes.notFound || !currentRes.sheet) {
       return res.status(404).json({ success: false, error: 'Sheet not found.' });
+    }
+
+    const archiveRes = await archiveSheetToTrashServerSide(
+      supabase,
+      currentRes.sheet,
+      typeof req.headers?.['x-staff-name'] === 'string' && req.headers['x-staff-name'].trim()
+        ? req.headers['x-staff-name'].trim()
+        : 'CRM API',
+      'crm'
+    );
+    if (archiveRes.error) {
+      return res.status(502).json({
+        success: false,
+        error: `Could not archive sheet to Admin Recycle Bin: ${archiveRes.error}`
+      });
     }
 
     const { error: itemDelErr } = await supabase

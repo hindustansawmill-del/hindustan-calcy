@@ -1,4 +1,5 @@
 import { getSupabase, getSupabaseCredentials } from '../lib/supabase';
+import { deletedSheetsService } from './deletedSheetsService';
 import type { MeasurementSheet } from '../types';
 import {
   UUID_REGEX,
@@ -488,11 +489,26 @@ export const dbService = {
   },
 
   /**
-   * Deletes a measurement sheet and all its items
+   * Moves a measurement sheet to the Admin Recycle Bin (`deleted_sheets_trash`)
+   * with full snapshot + staff name, then removes it from active Calcy tables.
    */
-  async deleteSheet(sheetId: string, _userId?: string): Promise<boolean> {
+  async deleteSheet(sheetId: string, userId?: string): Promise<boolean> {
     const { isConfigured } = getSupabaseCredentials();
     const supabase = getSupabase();
+
+    // 0. Archive full sheet snapshot to Admin Recycle Bin before deleting
+    if (!isSystemSentinelSheetRow({ id: sheetId })) {
+      try {
+        const snapshot =
+          (await this.getSheetById(sheetId, userId || 'guest', 'admin')) ||
+          localDb.getSheetById(sheetId, userId || 'guest', 'admin');
+        if (snapshot) {
+          await deletedSheetsService.archiveSheet(snapshot, { source: 'calcy' });
+        }
+      } catch (err) {
+        console.warn('Archive sheet to Admin Recycle Bin warning:', err);
+      }
+    }
 
     // 1. Immediately delete from local storage
     localDb.deleteSheet(sheetId);

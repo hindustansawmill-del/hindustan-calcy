@@ -14,9 +14,15 @@ import {
   LogOut,
   Users,
   RefreshCw,
-  Sparkles
+  Sparkles,
+  RotateCcw,
+  ArchiveRestore
 } from 'lucide-react';
 import { staffPinService, type StaffPinEntry } from '../services/staffPinService';
+import { deletedSheetsService, type DeletedSheetEntry } from '../services/deletedSheetsService';
+import { dbService } from '../services/db';
+import { formatIndianCurrency } from '../utils/indianNumberWords';
+import { formatInvoiceTimestamp } from '../utils/calculator';
 
 const ADMIN_AUTH_KEY = 'hs_admin_auth_token';
 const DEFAULT_ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_PASSWORD || 'hindustan@1971';
@@ -50,6 +56,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
   const [editName, setEditName] = useState('');
   const [editPin, setEditPin] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
+
+  // Deleted Sheets Recycle Bin State
+  const [deletedSheets, setDeletedSheets] = useState<DeletedSheetEntry[]>([]);
+  const [loadingTrash, setLoadingTrash] = useState(false);
+  const [restoringTrashId, setRestoringTrashId] = useState<string | null>(null);
+  const [deletingTrashId, setDeletingTrashId] = useState<string | null>(null);
+  const [confirmPermDeleteId, setConfirmPermDeleteId] = useState<string | null>(null);
+  const [trashNotice, setTrashNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Optional Hindustan AI Gateway Sync State
   const [aiSyncConfigured, setAiSyncConfigured] = useState(false);
@@ -106,12 +120,84 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
     }
   }, []);
 
+  const loadDeletedSheets = useCallback(async () => {
+    setLoadingTrash(true);
+    try {
+      const entries = await deletedSheetsService.getAll();
+      setDeletedSheets(entries);
+    } catch (err) {
+      console.error('Failed to load deleted sheets:', err);
+    } finally {
+      setLoadingTrash(false);
+    }
+  }, []);
+
+  const handleRestoreDeletedSheet = async (entry: DeletedSheetEntry) => {
+    setRestoringTrashId(entry.id);
+    setTrashNotice(null);
+    try {
+      const snap = entry.sheetSnapshot;
+      if (!snap || !snap.id) {
+        setTrashNotice({ type: 'error', message: 'Cannot restore: backup snapshot is missing.' });
+        return;
+      }
+      const { sheet: restored, error } = await dbService.saveSheet(
+        {
+          ...snap,
+          createdAt: snap.createdAt || entry.deletedAt,
+          invoiceStartedAt: snap.invoiceStartedAt || snap.createdAt || entry.deletedAt
+        },
+        snap.userId || 'public'
+      );
+      if (error) {
+        setTrashNotice({ type: 'error', message: `Restore failed: ${error}` });
+        return;
+      }
+      await deletedSheetsService.removePermanently(entry.id);
+      setDeletedSheets((prev) => prev.filter((item) => item.id !== entry.id));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('timberpro_cloud_sheets_updated', { detail: { sheetId: restored.id } })
+        );
+      }
+      setTrashNotice({
+        type: 'success',
+        message: `Restored "${entry.referenceNumber || entry.sheetName}" back to Calcy.`
+      });
+    } catch (err: any) {
+      setTrashNotice({ type: 'error', message: err?.message || 'Restore failed.' });
+    } finally {
+      setRestoringTrashId(null);
+    }
+  };
+
+  const handlePermanentDeleteTrash = async (entry: DeletedSheetEntry) => {
+    setDeletingTrashId(entry.id);
+    setTrashNotice(null);
+    try {
+      const res = await deletedSheetsService.removePermanently(entry.id);
+      if (!res.ok) {
+        setTrashNotice({ type: 'error', message: res.error || 'Permanent delete failed.' });
+        return;
+      }
+      setDeletedSheets((prev) => prev.filter((item) => item.id !== entry.id));
+      setConfirmPermDeleteId(null);
+      setTrashNotice({
+        type: 'success',
+        message: `Permanently deleted "${entry.referenceNumber || entry.sheetName}".`
+      });
+    } finally {
+      setDeletingTrashId(null);
+    }
+  };
+
   useEffect(() => {
     if (isAuthenticated) {
       void loadPins();
+      void loadDeletedSheets();
       void checkAiSyncConfig();
     }
-  }, [isAuthenticated, loadPins, checkAiSyncConfig]);
+  }, [isAuthenticated, loadPins, loadDeletedSheets, checkAiSyncConfig]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -441,8 +527,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
 
           <button
             type="button"
-            onClick={() => void loadPins()}
-            disabled={isLoading}
+            onClick={() => {
+              void loadPins();
+              void loadDeletedSheets();
+            }}
+            disabled={isLoading || loadingTrash}
             style={{
               backgroundColor: '#1e293b',
               color: '#e2e8f0',
@@ -870,6 +959,300 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ onBackTo
                           </button>
                         </div>
                       </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Deleted Sheets Recycle Bin */}
+        <section
+          style={{
+            backgroundColor: '#ffffff',
+            borderRadius: '14px',
+            border: '1px solid #fecaca',
+            overflow: 'hidden',
+            boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)'
+          }}
+        >
+          <div
+            style={{
+              padding: '1rem 1.35rem',
+              borderBottom: '1px solid #fecaca',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              backgroundColor: '#fef2f2'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <ArchiveRestore size={18} color="#dc2626" />
+              <div>
+                <h2 style={{ fontSize: '0.98rem', fontWeight: 800, margin: 0, color: '#7f1d1d' }}>
+                  Deleted Sheets — Recycle Bin ({deletedSheets.length})
+                </h2>
+                <p style={{ fontSize: '0.74rem', color: '#991b1b', margin: '0.1rem 0 0' }}>
+                  Every sheet deleted in Calcy, AI, or CRM is moved here. Restore anytime or delete permanently.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void loadDeletedSheets()}
+              disabled={loadingTrash}
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #fca5a5',
+                borderRadius: '8px',
+                padding: '0.35rem 0.7rem',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                color: '#991b1b',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem'
+              }}
+            >
+              <RefreshCw size={13} className={loadingTrash ? 'animate-spin' : ''} />
+              Refresh Bin
+            </button>
+          </div>
+
+          {trashNotice && (
+            <div
+              style={{
+                padding: '0.65rem 1.35rem',
+                backgroundColor: trashNotice.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                color: trashNotice.type === 'success' ? '#047857' : '#dc2626',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                borderBottom: `1px solid ${trashNotice.type === 'success' ? '#a7f3d0' : '#fecaca'}`,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}
+            >
+              <span>{trashNotice.message}</span>
+              <button
+                type="button"
+                onClick={() => setTrashNotice(null)}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {loadingTrash && deletedSheets.length === 0 ? (
+            <div style={{ padding: '2rem 1.5rem', textAlign: 'center', color: '#64748b', fontSize: '0.86rem' }}>
+              Loading deleted sheets...
+            </div>
+          ) : deletedSheets.length === 0 ? (
+            <div style={{ padding: '2.25rem 1.5rem', textAlign: 'center', color: '#64748b', fontSize: '0.88rem' }}>
+              Recycle bin is empty. Any sheet deleted from Calcy will appear here with who deleted it.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {deletedSheets.map((entry, idx) => {
+                const isRestoring = restoringTrashId === entry.id;
+                const isDeleting = deletingTrashId === entry.id;
+                const isConfirming = confirmPermDeleteId === entry.id;
+                const sourceLabel =
+                  entry.deleteSource === 'ai' ? 'AI' : entry.deleteSource === 'crm' ? 'CRM' : 'Calcy';
+
+                return (
+                  <div
+                    key={entry.id}
+                    style={{
+                      padding: '0.95rem 1.35rem',
+                      borderBottom: idx < deletedSheets.length - 1 ? '1px solid #f1f5f9' : 'none',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.55rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.6rem' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0f172a' }}>
+                            {entry.referenceNumber || entry.sheetName || 'Untitled Sheet'}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.66rem',
+                              fontWeight: 800,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              backgroundColor: entry.voucherType === 'purchase' ? '#ede9fe' : '#e0f2fe',
+                              color: entry.voucherType === 'purchase' ? '#5b21b6' : '#0369a1'
+                            }}
+                          >
+                            {entry.voucherType === 'purchase' ? 'Purchase' : 'Sales'}
+                          </span>
+                          {entry.logType === 'round' && (
+                            <span
+                              style={{
+                                fontSize: '0.66rem',
+                                fontWeight: 800,
+                                padding: '1px 7px',
+                                borderRadius: '999px',
+                                backgroundColor: '#fef3c7',
+                                color: '#92400e'
+                              }}
+                            >
+                              Round Log
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              fontSize: '0.66rem',
+                              fontWeight: 800,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              backgroundColor: '#f1f5f9',
+                              color: '#475569'
+                            }}
+                          >
+                            via {sourceLabel}
+                          </span>
+                        </div>
+
+                        <div style={{ fontSize: '0.8rem', color: '#334155', fontWeight: 600 }}>
+                          {entry.customerName || 'Direct / Walk-in'}
+                          {entry.customerPhone ? ` • ${entry.customerPhone}` : ''}
+                          {entry.billTotal > 0 ? ` • ₹${formatIndianCurrency(entry.billTotal)}` : ''}
+                        </div>
+
+                        <div style={{ fontSize: '0.74rem', color: '#64748b', display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
+                          <span>
+                            Created by: <strong style={{ color: '#334155' }}>{entry.createdByName || '—'}</strong>
+                          </span>
+                          <span
+                            style={{
+                              backgroundColor: '#fef2f2',
+                              color: '#b91c1c',
+                              border: '1px solid #fecaca',
+                              borderRadius: '5px',
+                              padding: '0 6px',
+                              fontWeight: 800
+                            }}
+                          >
+                            Deleted by: {entry.deletedByName || 'Unknown'}
+                          </span>
+                          <span>{formatInvoiceTimestamp(entry.deletedAt)}</span>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          disabled={isRestoring || isDeleting}
+                          onClick={() => void handleRestoreDeletedSheet(entry)}
+                          style={{
+                            backgroundColor: '#15803d',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '7px',
+                            padding: '0.42rem 0.78rem',
+                            fontSize: '0.78rem',
+                            fontWeight: 700,
+                            cursor: isRestoring ? 'wait' : 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.32rem'
+                          }}
+                        >
+                          <RotateCcw size={13} />
+                          {isRestoring ? 'Restoring...' : 'Restore to Calcy'}
+                        </button>
+
+                        {!isConfirming && (
+                          <button
+                            type="button"
+                            disabled={isRestoring || isDeleting}
+                            onClick={() => setConfirmPermDeleteId(entry.id)}
+                            style={{
+                              backgroundColor: '#fef2f2',
+                              color: '#dc2626',
+                              border: '1px solid #fecaca',
+                              borderRadius: '7px',
+                              padding: '0.42rem 0.75rem',
+                              fontSize: '0.78rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.3rem'
+                            }}
+                          >
+                            <Trash2 size={13} /> Delete Permanently
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isConfirming && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '0.5rem',
+                          padding: '0.5rem 0.75rem',
+                          borderRadius: '8px',
+                          backgroundColor: '#fef2f2',
+                          border: '1px solid #fca5a5',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          color: '#991b1b'
+                        }}
+                      >
+                        <span>Permanently delete this sheet? This cannot be undone.</span>
+                        <div style={{ display: 'inline-flex', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => void handlePermanentDeleteTrash(entry)}
+                            style={{
+                              backgroundColor: '#dc2626',
+                              color: '#ffffff',
+                              border: 'none',
+                              borderRadius: '6px',
+                              padding: '0.3rem 0.7rem',
+                              fontSize: '0.75rem',
+                              fontWeight: 800,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            {isDeleting ? 'Deleting...' : 'Yes, Delete Forever'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => setConfirmPermDeleteId(null)}
+                            style={{
+                              backgroundColor: '#ffffff',
+                              color: '#334155',
+                              border: '1px solid #cbd5e1',
+                              borderRadius: '6px',
+                              padding: '0.3rem 0.7rem',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
                     )}
                   </div>
                 );
