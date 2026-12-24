@@ -19,9 +19,12 @@ import { sortTimberEntries, calculateRFT, calculateSheetAmount, isCftRftOnlyWood
 import {
   formatRoundLogGirthDisplay,
   formatRoundLogLengthDisplay,
+  formatRoundLogMetersDisplay,
   formatRoundLogNo,
   formatRoundLogSlabHeading,
   formatRoundLogSpeciesHeading,
+  getRoundLogGirthMeters,
+  getRoundLogLengthMeters,
   groupRoundLogsBySpeciesFirst
 } from './roundLogCalculator';
 
@@ -923,8 +926,12 @@ export function createProformaInvoiceDoc(
         // 3. Individual Log Rows (5 columns: Sl No, Log No, Length, Girth, Volume)
         const itemBorder = { top: 0, bottom: 0.2, left: 0.2, right: 0.2 };
         for (const it of slabGroup.items) {
-          const lStr = formatRoundLogLengthDisplay(it.length, it.inputUnit, roundLogInputUnit);
-          const gStr = formatRoundLogGirthDisplay(it, roundLogInputUnit);
+          const lStr = isMeasurementOnly
+            ? formatRoundLogMetersDisplay(getRoundLogLengthMeters(it.length, it.inputUnit, roundLogInputUnit))
+            : formatRoundLogLengthDisplay(it.length, it.inputUnit, roundLogInputUnit);
+          const gStr = isMeasurementOnly
+            ? formatRoundLogMetersDisplay(getRoundLogGirthMeters(it, roundLogInputUnit))
+            : formatRoundLogGirthDisplay(it, roundLogInputUnit);
           const activeVol = roundLogOutputUnit === 'CFT' ? (it.cft || it.volume) : (it.cbm || it.volume);
           const zebraBg = (itemIdx++ % 2 === 0) ? [255, 255, 255] : [219, 232, 248];
 
@@ -1442,8 +1449,8 @@ export function createProformaInvoiceDoc(
   const roundHead = [[
     { content: 'Sl\nNo.', styles: { halign: 'center', valign: 'middle' } },
     { content: 'Log\nNo.', styles: { halign: 'center', valign: 'middle' } },
-    { content: 'Length', styles: { halign: 'center', valign: 'middle' } },
-    { content: 'Girth', styles: { halign: 'center', valign: 'middle' } },
+    { content: isMeasurementOnly ? 'Length\n(m)' : 'Length', styles: { halign: 'center', valign: 'middle' } },
+    { content: isMeasurementOnly ? 'Girth\n(m)' : 'Girth', styles: { halign: 'center', valign: 'middle' } },
     { content: `Volume\n(${roundLogOutputUnit})`, styles: { halign: 'center', valign: 'middle' } }
   ]];
 

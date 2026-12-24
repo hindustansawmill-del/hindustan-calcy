@@ -9,7 +9,10 @@ import { calculateTotals, formatValue } from './calculator.js';
 import {
   formatRoundLogGirthDisplay,
   formatRoundLogLengthDisplay,
+  formatRoundLogMetersDisplay,
   formatRoundLogNo,
+  getRoundLogGirthMeters,
+  getRoundLogLengthMeters,
   isRoundLogSheet
 } from './roundLogCalculator.js';
 
@@ -57,11 +60,13 @@ export function getSelectableLogRows(sheet: MeasurementSheet): SelectableLogRow[
     return logs.map((it, idx) => {
       const logNo = formatRoundLogNo(it) || String(idx + 1);
       const species = (it.woodType || 'ROUND LOG').trim().toUpperCase();
+      const lMeters = getRoundLogLengthMeters(it.length, it.inputUnit, inputUnit);
+      const gMeters = getRoundLogGirthMeters(it, inputUnit);
       const lOrig = formatRoundLogLengthDisplay(it.length, it.inputUnit, inputUnit);
       const gOrig = formatRoundLogGirthDisplay(it, inputUnit);
       const activeVol = outputUnit === 'CFT' ? (it.cft || it.volume || 0) : (it.cbm || it.volume || 0);
       const pieces = Number(it.pieces) || 1;
-      const dimensionsText = `${lOrig} × ${gOrig}`;
+      const dimensionsText = `${formatRoundLogMetersDisplay(lMeters)} × ${formatRoundLogMetersDisplay(gMeters)} (${lOrig} × ${gOrig})`;
       const volumeText = `${formatValue(activeVol, 2)} ${outputUnit}`;
       const id = String(it.id || `round_${idx}`);
 
