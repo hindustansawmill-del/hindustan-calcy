@@ -1666,6 +1666,11 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   };
 
   const [isFinalizingStatus, setIsFinalizingStatus] = useState(false);
+  const [enquiryConfirmPopup, setEnquiryConfirmPopup] = useState<{
+    open: boolean;
+    ref: string;
+    customer: string;
+  } | null>(null);
 
   const handleFinalizeSheetStatus = (confirmed: boolean) => {
     if (isFinalizingStatus) return;
@@ -1674,16 +1679,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       isConfirmedRef.current = confirmed;
       setSaveStatus('saving');
       const { sheetObj, uid } = prepareSheetSaveSnapshot();
+      dbService.saveDraft(sheetObj);
+      void persistSheetInBackground(sheetObj, uid);
       if (confirmed) {
-        dbService.saveDraft(sheetObj);
-        void persistSheetInBackground(sheetObj, uid);
         setIsConfirmSectionOpen(true);
         setTimeout(() => {
           confirmSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }, 60);
       } else {
-        handleNewCleanSheet();
-        void dbService.saveSheet(sheetObj, uid);
+        setIsConfirmSectionOpen(false);
+        setEnquiryConfirmPopup({
+          open: true,
+          ref: sheetObj.referenceNumber || sheetObj.sheetName || 'Enquiry',
+          customer: sheetObj.customerName || 'Direct Customer'
+        });
       }
       setIsActionsModalOpen(false);
     } finally {
@@ -4578,8 +4587,85 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               gstAmount={gstAmount}
               finalGrandTotal={finalGrandTotal}
               advanceAmount={effectiveAdvanceAmount}
+              paymentMode={paymentMode}
+              paymentMethod={paymentMethod}
+              paymentSplit={paymentSplit}
             />
           </Suspense>
+        </div>
+      )}
+
+      {/* Enquiry Confirmation Popup (remains in same section) */}
+      {enquiryConfirmPopup?.open && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setEnquiryConfirmPopup(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(29, 18, 12, 0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+            zIndex: 1200
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '340px',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              padding: '1.35rem 1.25rem',
+              textAlign: 'center',
+              boxShadow: '0 20px 48px rgba(35, 22, 14, 0.28)',
+              border: '1px solid #e6ddd0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '0.65rem'
+            }}
+          >
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '999px',
+                backgroundColor: '#f5f0e7',
+                border: '1px solid #dfd5c7',
+                color: '#231710',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}
+            >
+              <CheckCircle size={24} color="#15803d" />
+            </div>
+            <h3 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 900, color: '#231710' }}>
+              Added to Enquiry
+            </h3>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: '#6b5b4c', lineHeight: 1.4 }}>
+              <strong>{enquiryConfirmPopup.customer}</strong> ({enquiryConfirmPopup.ref}) has been saved to Enquiry.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setEnquiryConfirmPopup(null)}
+              style={{
+                marginTop: '0.35rem',
+                width: '100%',
+                minHeight: '42px',
+                justifyContent: 'center',
+                borderRadius: '12px',
+                fontWeight: 800
+              }}
+            >
+              OK
+            </button>
+          </div>
         </div>
       )}
     </>

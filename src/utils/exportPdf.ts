@@ -15,7 +15,7 @@ import { FOREST_EXEMPTION_PAGES } from './forestExemptionPagesBase64';
 import { appendTransportPermitLetterPage } from './transportPermitPdf';
 import type { TransportPermitLetterData } from '../types';
 import { numberToIndianCurrencyWords, formatIndianCurrency } from './indianNumberWords';
-import { sortTimberEntries, calculateRFT, calculateSheetAmount, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit, resolveSheetWidth, formatValue, getCutLogItemDescription, getCutLogItemSectionHeading, getInvoiceItemWidth, hasWidthGroupTransition, normalizeTeakGrade } from './calculator';
+import { sortTimberEntries, calculateRFT, calculateSheetAmount, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit, resolveSheetWidth, formatValue, formatInvoicePaymentMethodLabel, getCutLogItemDescription, getCutLogItemSectionHeading, getInvoiceItemWidth, hasWidthGroupTransition, normalizeTeakGrade } from './calculator';
 import {
   formatRoundLogGirthDisplay,
   formatRoundLogLengthDisplay,
@@ -105,6 +105,9 @@ export interface ProformaInvoiceExportData {
   gstAmount?: number;
   finalGrandTotal?: number;
   advanceAmount?: number;
+  paymentMode?: 'full' | 'advance' | 'credit';
+  paymentMethod?: 'cash' | 'upi' | 'bank' | 'split';
+  paymentSplit?: { cash: number; upi: number; bank: number };
 
   bankHolder?: string;
   bankName?: string;
@@ -245,6 +248,13 @@ export function createProformaInvoiceDoc(
   doc.setProperties({ title: docTitle });
   const eWayBillNo = pickText(invoiceData?.eWayBillNo);
   const paymentTerms = pickText(invoiceData?.paymentTerms, sheet.paymentTerms, 'IMMEDIATE PAYMENT');
+  const invoicePaymentMethodLabel = formatInvoicePaymentMethodLabel({
+    paymentMode: invoiceData?.paymentMode ?? sheet.paymentMode,
+    paymentMethod: invoiceData?.paymentMethod ?? sheet.paymentMethod,
+    paymentSplit: invoiceData?.paymentSplit ?? sheet.paymentSplit,
+    fallbackTerms: paymentTerms,
+    currencyPrefix: 'Rs.'
+  });
   const buyerOrderNo = pickText(invoiceData?.buyerOrderNo, sheet.buyerOrderNo);
   const buyerOrderDate = pickText(invoiceData?.buyerOrderDate, sheet.buyerOrderDate);
 
@@ -782,9 +792,16 @@ export function createProformaInvoiceDoc(
     doc.text('Destination', 154.0, 27.2);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.0);
     doc.setTextColor(0, 0, 0);
-    doc.text(paymentTerms, 106.5, 31.2);
+    const payLines = doc.splitTextToSize(invoicePaymentMethodLabel, 45.5);
+    if (payLines.length > 1) {
+      doc.setFontSize(6.1);
+      doc.text(payLines.slice(0, 2), 106.5, 29.8, { lineHeightFactor: 1.1 });
+    } else {
+      doc.setFontSize(8.0);
+      doc.text(invoicePaymentMethodLabel, 106.5, 31.2);
+    }
+    doc.setFontSize(8.0);
     doc.text(destination, 154.0, 31.2);
   }
 

@@ -17,7 +17,7 @@ import {
   formatRoundLogSpeciesHeading,
   groupRoundLogsBySpeciesFirst
 } from '../utils/roundLogCalculator';
-import { calculateRFT, formatValue, calculateSheetAmount, calculateSheetSqft, getCutLogItemDescription, getCutLogItemSectionHeading, hasWidthGroupTransition, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit } from '../utils/calculator';
+import { calculateRFT, formatValue, formatInvoicePaymentMethodLabel, calculateSheetAmount, calculateSheetSqft, getCutLogItemDescription, getCutLogItemSectionHeading, hasWidthGroupTransition, isCftRftOnlyWood, isTimberRftBilled, isTimberSqftBilled, resolveSheetRateUnit } from '../utils/calculator';
 import './ProformaInvoice.css';
 
 export const renderRoundLogGirthHtml = (gStr: string) => {
@@ -263,6 +263,9 @@ export interface PrintableProformaInvoiceProps {
   gstAmount?: number;
   finalGrandTotal?: number;
   advanceAmount?: number;
+  paymentMode?: 'full' | 'advance' | 'credit';
+  paymentMethod?: 'cash' | 'upi' | 'bank' | 'split';
+  paymentSplit?: { cash: number; upi: number; bank: number };
 
   upiId?: string;
   bankHolder?: string;
@@ -314,7 +317,10 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
   gstTaxableBase: _gstTaxableBase,
   gstAmount = 0,
   finalGrandTotal,
-  advanceAmount = 0
+  advanceAmount = 0,
+  paymentMode,
+  paymentMethod,
+  paymentSplit
 }) => {
   const isRound = logType === 'round';
   const roundSpeciesData = groupRoundLogsBySpeciesFirst(
@@ -649,7 +655,15 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
             <div className="p-meta-grid-row cols-2">
               <div className="p-meta-cell">
                 <span className="p-label">Mode/Terms of Payment</span>
-                <span style={{ fontWeight: 700 }}>{paymentTerms || 'IMMEDIATE PAYMENT'}</span>
+                <span style={{ fontWeight: 700, fontSize: paymentMethod === 'split' ? '0.68em' : undefined }}>
+                  {formatInvoicePaymentMethodLabel({
+                    paymentMode,
+                    paymentMethod,
+                    paymentSplit,
+                    fallbackTerms: paymentTerms,
+                    currencyPrefix: '₹'
+                  })}
+                </span>
               </div>
               <div className="p-meta-cell">
                 <span className="p-label">Destination</span>

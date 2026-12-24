@@ -873,3 +873,41 @@ export function extractWhatsAppDigits(phoneStr: string): string {
   }
   return digits.length >= 10 ? digits : '';
 }
+
+/** Formats payment mode/method/split cleanly for invoice `Mode/Terms of Payment`. */
+export function formatInvoicePaymentMethodLabel(opts: {
+  paymentMode?: 'full' | 'advance' | 'credit';
+  paymentMethod?: 'cash' | 'upi' | 'bank' | 'split';
+  paymentSplit?: { cash: number; upi: number; bank: number };
+  fallbackTerms?: string;
+  currencyPrefix?: string;
+}): string {
+  const cur = opts.currencyPrefix ?? '₹';
+  const mode = opts.paymentMode;
+  const method = opts.paymentMethod;
+  const fallback = (opts.fallbackTerms || '').trim() || 'IMMEDIATE PAYMENT';
+
+  if (mode === 'credit') return 'CREDIT';
+  if (method === 'split' && opts.paymentSplit) {
+    const parts: string[] = [];
+    if ((opts.paymentSplit.cash || 0) > 0) {
+      parts.push(`Cash ${cur}${Math.round(opts.paymentSplit.cash).toLocaleString('en-IN')}`);
+    }
+    if ((opts.paymentSplit.upi || 0) > 0) {
+      parts.push(`UPI ${cur}${Math.round(opts.paymentSplit.upi).toLocaleString('en-IN')}`);
+    }
+    if ((opts.paymentSplit.bank || 0) > 0) {
+      parts.push(`Bank ${cur}${Math.round(opts.paymentSplit.bank).toLocaleString('en-IN')}`);
+    }
+    if (parts.length > 0) {
+      return mode === 'advance' ? `ADV SPLIT (${parts.join(' + ')})` : `SPLIT (${parts.join(' + ')})`;
+    }
+    return mode === 'advance' ? 'ADVANCE - SPLIT' : 'SPLIT';
+  }
+  if (method === 'cash' || method === 'upi' || method === 'bank') {
+    const label = method.toUpperCase();
+    return mode === 'advance' ? `ADVANCE - ${label}` : label;
+  }
+  if (mode === 'advance') return 'ADVANCE';
+  return fallback;
+}

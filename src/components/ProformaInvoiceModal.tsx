@@ -539,7 +539,10 @@ export const ProformaInvoiceModal: React.FC<ProformaInvoiceProps> = ({
       buyerOrderDate,
       items: updatedItems,
       finalGrandTotal: effectiveTotal,
-      advanceAmount: advanceAmt > 0 ? advanceAmt : undefined
+      advanceAmount: advanceAmt > 0 ? advanceAmt : undefined,
+      paymentMode: sheet?.paymentMode,
+      paymentMethod: sheet?.paymentMethod,
+      paymentSplit: sheet?.paymentSplit
     };
   };
 
@@ -726,7 +729,10 @@ export const ProformaInvoiceModal: React.FC<ProformaInvoiceProps> = ({
     gstPercent: sheet?.gstPercent,
     gstAmount: gstAmount,
     finalGrandTotal: effectiveTotal,
-    advanceAmount: advanceAmt > 0 ? advanceAmt : undefined
+    advanceAmount: advanceAmt > 0 ? advanceAmt : undefined,
+    paymentMode: sheet?.paymentMode,
+    paymentMethod: sheet?.paymentMethod,
+    paymentSplit: sheet?.paymentSplit
   });
 
   const handleDownloadPdf = async () => {
