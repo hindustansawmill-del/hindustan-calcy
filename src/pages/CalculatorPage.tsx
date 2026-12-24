@@ -452,7 +452,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [otherCharges, setOtherCharges] = useState<number>(seedSheet?.additionalCharges?.other || 0);
   const [otherChargesLabel, setOtherChargesLabel] = useState<string>(seedSheet?.additionalCharges?.otherLabel || 'Other Charges');
   const [isConfirmSectionOpen, setIsConfirmSectionOpen] = useState<boolean>(
-    () => seedSession?.currentStep === 12
+    () => seedSession?.currentStep === 12 || Boolean(seedSheet?.isConfirmed)
   );
   const confirmSectionRef = useRef<HTMLDivElement | null>(null);
 
@@ -713,7 +713,30 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         setDiscountType('rupees');
         setDiscountMode('target_payable');
         setDiscountValue(0);
-        setTargetPayableAmount('');
+        const rawItemSum =
+          sheetToEdit.logType === 'round'
+            ? (sheetToEdit.roundLogItems || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0)
+            : (sheetToEdit.items || []).reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+        const rawCharges =
+          (sheetToEdit.additionalCharges?.carpentry || 0) +
+          (sheetToEdit.additionalCharges?.transportation || 0) +
+          (sheetToEdit.additionalCharges?.planing || 0) +
+          (sheetToEdit.additionalCharges?.sawing || 0) +
+          (sheetToEdit.additionalCharges?.other || 0);
+        const rawGst =
+          sheetToEdit.customGstTaxableAmount && sheetToEdit.customGstTaxableAmount > 0 && sheetToEdit.gstPercent
+            ? Math.round(((sheetToEdit.customGstTaxableAmount * sheetToEdit.gstPercent) / 100) * 100) / 100
+            : 0;
+        const rawTotal = Math.round((rawItemSum + rawCharges + rawGst) * 100) / 100;
+        if (
+          sheetToEdit.finalGrandTotal &&
+          sheetToEdit.finalGrandTotal > 0 &&
+          Math.abs(sheetToEdit.finalGrandTotal - rawTotal) > 0.01
+        ) {
+          setTargetPayableAmount(String(sheetToEdit.finalGrandTotal));
+        } else {
+          setTargetPayableAmount('');
+        }
       }
       setCustomGstTaxableAmount(sheetToEdit.customGstTaxableAmount || 0);
       setGstPercent(sheetToEdit.gstPercent && sheetToEdit.gstPercent > 0 ? sheetToEdit.gstPercent : 18);
@@ -765,16 +788,21 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       setRoundLogItems(sheetToEdit.roundLogItems || []);
       setRoundLogSlabRates(sheetToEdit.roundLogSlabRates || {});
       setRoundLogStage('entry');
-      setIsConfirmSectionOpen(false);
+      const openAsConfirmed = Boolean(sheetToEdit.isConfirmed) && nextMode !== 'measurement';
+      setIsConfirmSectionOpen(openAsConfirmed);
       const targetStep: CalcWorkflowStep =
-        initialStep === 8 && nextMode === 'measurement' ? 8 : 6;
+        initialStep === 8 && nextMode === 'measurement'
+          ? 8
+          : openAsConfirmed
+            ? 7
+            : 6;
       setCurrentStep(targetStep);
       setSaveStatus('saved');
       dbService.saveDraft(sheetToEdit);
       saveCalcSession({
         sheetId: sheetToEdit.id,
         sheetMode: nextMode,
-        currentStep: targetStep,
+        currentStep: openAsConfirmed && targetStep === 7 ? 12 : targetStep,
         roundLogStage: 'entry',
         hasProceededPastStep1: true,
         isSheetPersisted: true,
@@ -1188,8 +1216,20 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     return Math.min(discountValue, totalBeforeDiscount);
   }, [discountMode, targetPayableAmount, discountValue, subtotalWithCharges, totalBeforeDiscount]);
 
-  // Grand Total = Total Before Discount - Discount Deducted
-  const finalGrandTotal = Math.max(0, Math.round((totalBeforeDiscount - discountAmount) * 100) / 100);
+  // If "To Pay" mode has a valid numeric value, honor it directly (works for both rounding down and rounding up!)
+  const parsedTargetPayable = useMemo(() => {
+    if (discountMode !== 'target_payable') return null;
+    if (!targetPayableAmount || targetPayableAmount.trim() === '') return null;
+    const target = parseFloat(targetPayableAmount);
+    if (isNaN(target) || target < 0) return null;
+    return Math.round(target * 100) / 100;
+  }, [discountMode, targetPayableAmount]);
+
+  // Grand Total = explicit To Pay override, else Total Before Discount - Discount Deducted
+  const finalGrandTotal =
+    parsedTargetPayable !== null
+      ? parsedTargetPayable
+      : Math.max(0, Math.round((totalBeforeDiscount - discountAmount) * 100) / 100);
   const splitEnteredTotal = useMemo(
     () =>
       Math.max(

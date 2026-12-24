@@ -653,9 +653,17 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
 
             {/* Row 2: Mode/Terms of Payment | Destination */}
             <div className="p-meta-grid-row cols-2">
-              <div className="p-meta-cell">
+              <div className="p-meta-cell" style={{ minWidth: 0, overflow: 'hidden' }}>
                 <span className="p-label">Mode/Terms of Payment</span>
-                <span style={{ fontWeight: 700, fontSize: paymentMethod === 'split' ? '0.68em' : undefined }}>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    fontSize: paymentMethod === 'split' ? '0.68em' : undefined,
+                    lineHeight: 1.15,
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word'
+                  }}
+                >
                   {formatInvoicePaymentMethodLabel({
                     paymentMode,
                     paymentMethod,

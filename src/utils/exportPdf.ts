@@ -793,16 +793,29 @@ export function createProformaInvoiceDoc(
 
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(0, 0, 0);
-    const payLines = doc.splitTextToSize(invoicePaymentMethodLabel, 45.5);
-    if (payLines.length > 1) {
-      doc.setFontSize(6.1);
-      doc.text(payLines.slice(0, 2), 106.5, 29.8, { lineHeightFactor: 1.1 });
-    } else {
-      doc.setFontSize(8.0);
+    const maxPayWidth = 44.5;
+    doc.setFontSize(8.0);
+    if (doc.getTextWidth(invoicePaymentMethodLabel) <= maxPayWidth) {
       doc.text(invoicePaymentMethodLabel, 106.5, 31.2);
+    } else {
+      let fitSize = 6.8;
+      let payLines: string[] = [];
+      for (const candidate of [6.8, 6.2, 5.7, 5.2]) {
+        doc.setFontSize(candidate);
+        const wrapped = doc.splitTextToSize(invoicePaymentMethodLabel, maxPayWidth);
+        if (wrapped.length <= 2) {
+          fitSize = candidate;
+          payLines = wrapped;
+          break;
+        }
+        fitSize = candidate;
+        payLines = wrapped.slice(0, 2);
+      }
+      doc.setFontSize(fitSize);
+      doc.text(payLines, 106.5, payLines.length === 1 ? 31.0 : 29.7, { lineHeightFactor: 1.08 });
     }
     doc.setFontSize(8.0);
-    doc.text(destination, 154.0, 31.2);
+    doc.text(destination, 154.0, 31.2, { maxWidth: 44 });
   }
 
   // Row 2 (33 to 42): Bill of Entry No. | BOE Date (Measurement Sheet) or Buyer's Order No. | Dated (Proforma Invoice)
