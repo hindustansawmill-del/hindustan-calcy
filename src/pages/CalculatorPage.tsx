@@ -3258,29 +3258,65 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                 </div>
               </div>
 
-              {/* 5. GST Taxable Base | GST % | Running Total */}
-              <div className="calc-gst-summary-row">
-                <div className="calc-charge-input-pill" style={{ width: '100%', height: 'auto', minHeight: '44px' }}>
+              {/* 5. GST Taxable Base | GST % | GST Amount */}
+              {(() => {
+                const isGstActive = customGstTaxableAmount > 0;
+                const previewBase = subtotalWithCharges > 0 ? Math.round(subtotalWithCharges) : 0;
+                const displayGstAmount = isGstActive
+                  ? gstAmount
+                  : Math.round((previewBase * ((gstPercent || 0) / 100)) * 100) / 100;
+                const gstRateOptions = Array.from(new Set([5, 12, 18, 28, gstPercent].filter((v) => v > 0))).sort(
+                  (a, b) => a - b
+                );
+                return (
+                  <div className="calc-gst-summary-row">
+                    <label className={`calc-gst-field-box ${isGstActive ? 'active' : ''}`}>
+                      <span className="calc-gst-field-label">Taxable Base</span>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        placeholder={previewBase > 0 ? String(previewBase) : '0'}
+                        value={customGstTaxableAmount === 0 ? '' : customGstTaxableAmount}
+                        onChange={(e) => setCustomGstTaxableAmount(Math.max(0, Number(e.target.value) || 0))}
+                      />
+                    </label>
+
+                    <div className={`calc-gst-rate-select-wrap ${isGstActive ? 'active' : ''}`} title={`GST Rate: ${gstPercent}%`}>
+                      <select
+                        aria-label="GST Rate"
+                        value={gstPercent}
+                        onChange={(e) => setGstPercent(Math.max(0, Number(e.target.value) || 0))}
+                      >
+                        {gstRateOptions.map((rate) => (
+                          <option key={rate} value={rate}>
+                            {rate}%
+                          </option>
+                        ))}
+                      </select>
+                      <span className="calc-gst-rate-chevron" aria-hidden="true">▾</span>
+                    </div>
+
+                    <div className={`calc-gst-amount-box ${isGstActive ? 'active' : ''}`}>
+                      <span className="calc-gst-amount-rupee">₹</span>
+                      <div className="calc-gst-amount-text">
+                        <span className="calc-gst-field-label">GST</span>
+                        <span className="calc-gst-amount-val">
+                          {Number.isInteger(displayGstAmount)
+                            ? formatIndianCurrency(displayGstAmount).replace(/\.00$/, '')
+                            : formatIndianCurrency(displayGstAmount)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* 6. Total */}
+              <div className="calc-charge-total-row">
+                <span className="calc-charge-row-title">Total</span>
+                <div className="calc-charge-total-pill">
                   <span>₹</span>
-                  <input
-                    type="number"
-                    placeholder="Taxable Base"
-                    value={customGstTaxableAmount === 0 ? '' : customGstTaxableAmount}
-                    onChange={(e) => setCustomGstTaxableAmount(Math.max(0, Number(e.target.value) || 0))}
-                  />
-                </div>
-
-                <div className="calc-gst-badge" title={`GST Rate: ${gstPercent}%`}>
-                  {gstPercent}%
-                </div>
-
-                <div className="calc-gst-total-box">
-                  <span style={{ fontSize: '0.88rem', fontWeight: 900, color: '#231710', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
-                    ₹{formatIndianCurrency(totalBeforeDiscount)}
-                  </span>
-                  <span style={{ fontSize: '0.66rem', fontWeight: 700, color: '#8a7969', lineHeight: 1.15, whiteSpace: 'nowrap' }}>
-                    +{gstPercent}% GST ₹{formatIndianCurrency(gstAmount)}
-                  </span>
+                  <strong>{formatIndianCurrency(totalBeforeDiscount)}</strong>
                 </div>
               </div>
             </div>

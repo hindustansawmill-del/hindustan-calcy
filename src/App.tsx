@@ -294,6 +294,7 @@ const MainApp: React.FC<{
 
           {(currentView === 'sales' || currentView === 'purchase') && (
             <HistoryPage
+              key={currentView}
               activeVoucherView={currentView}
               onSwitchVoucherView={(vt) => setCurrentView(vt)}
               onOpenSheet={handleOpenSheet}
