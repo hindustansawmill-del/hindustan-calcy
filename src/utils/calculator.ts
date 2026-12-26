@@ -328,8 +328,8 @@ export function normalizeTeakGrade(grade?: string): TeakGrade {
 /**
  * Returns clean Wood Section Heading for Proforma Invoice and sorting:
  * - TEAK WOOD (1st), TEAK WOOD (M), TEAK WOOD (2nd)
- * - PLYWOODS(30KG), PLYWOODS(34KG)
- * - READYBOARDS(30KG), READYBOARDS(34KG)
+ * - PLYWOOD(30KG), PLYWOOD(34KG)
+ * - READYBOARD(30KG), READYBOARD(34KG)
  * - Other wood species (SILVER WOOD, MAHOGANY, PINE, NEEM, JUNGLE, etc.)
  */
 export function getCutLogItemSectionHeading(it: {
@@ -346,12 +346,12 @@ export function getCutLogItemSectionHeading(it: {
   const isReady = (it.itemCategory === 'ready_board' || woodUpper.includes('READY') || descUpper.includes('READY')) && it.itemCategory !== 'timber';
 
   if (isPlywood && (isExplicitSheetWood || !it.woodType || it.woodType.toUpperCase() === 'PLYWOOD' || it.woodType.toUpperCase() === 'PLYWOODS')) {
-    if (woodUpper.includes('34') || descUpper.includes('34')) return 'PLYWOODS(34KG)';
-    return 'PLYWOODS(30KG)';
+    if (woodUpper.includes('34') || descUpper.includes('34')) return 'PLYWOOD(34KG)';
+    return 'PLYWOOD(30KG)';
   }
   if (isReady && (isExplicitSheetWood || !it.woodType || it.woodType.toUpperCase() === 'READY BOARD' || it.woodType.toUpperCase() === 'READYWOOD' || it.woodType.toUpperCase() === 'READYBOARDS')) {
-    if (woodUpper.includes('34') || descUpper.includes('34')) return 'READYBOARDS(34KG)';
-    return 'READYBOARDS(30KG)';
+    if (woodUpper.includes('34') || descUpper.includes('34')) return 'READYBOARD(34KG)';
+    return 'READYBOARD(30KG)';
   }
 
   const wt = (it.woodType || 'SILVER WOOD').trim().toUpperCase();
@@ -466,8 +466,8 @@ export function sortTimberEntries(items: MeasurementItem[]): MeasurementItem[] {
         const sheetW = resolveSheetWidth(isPlywood, it.widthInches, it.boardSize);
         const sqft = calculateSheetSqft(isPlywood, p, sheetW, it.boardSize);
         const resolvedSheetWood = isPlywood
-          ? (itWood.includes('34') ? 'Plywoods(34kg)' : 'Plywoods(30kg)')
-          : (itWood.includes('34') ? 'ReadyBoards(34kg)' : 'ReadyBoards(30kg)');
+          ? (itWood.includes('34') ? 'Plywood(34kg)' : 'Plywood(30kg)')
+          : (itWood.includes('34') ? 'ReadyBoard(34kg)' : 'ReadyBoard(30kg)');
         validItems.push({
           ...it,
           itemCategory: isPlywood ? 'plywood' : 'ready_board',

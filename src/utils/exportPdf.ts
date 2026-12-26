@@ -1455,10 +1455,10 @@ export function createProformaInvoiceDoc(
   ]];
 
   const cutHead = [[
-    'Sl\nNo.',
+    'Sl No.',
     'Description of Goods',
-    { content: 'Quantity (PCS)', styles: { fontSize: 8.4 } },
-    { content: 'Alt. Quantity (CFT)', styles: { fontSize: showRftCol ? 8.2 : 9.0 } },
+    { content: 'Quantity (PCS)', styles: { fontSize: 8.0 } },
+    { content: 'Alt. Quantity (CFT)', styles: { fontSize: showRftCol ? 7.8 : 8.6 } },
     ...(showSqftCol ? ['SQFT'] : []),
     ...(showRftCol ? ['RFT'] : []),
     ...(!isMeasurementOnly ? ['Rate', 'per', 'Amount'] : [])
@@ -1631,7 +1631,7 @@ export function createProformaInvoiceDoc(
           }
     : (showSqftCol && showRftCol)
     ? {
-        0: { halign: 'center', cellWidth: 7 },
+        0: { halign: 'center', cellWidth: 9.5 },
         1: { halign: 'left', cellWidth: 31, fontStyle: 'bold' },
         2: { halign: 'left', cellWidth: 20, cellPadding: { left: 2.8 } },
         3: { halign: 'left', cellWidth: 25, cellPadding: { left: 2.8 } },
@@ -1639,27 +1639,27 @@ export function createProformaInvoiceDoc(
         5: { halign: 'right', cellWidth: 19 },
         6: { halign: 'right', cellWidth: 15 },
         7: { halign: 'center', cellWidth: 9, cellPadding: { left: 0.5, right: 0.5 } },
-        8: { halign: 'left', cellWidth: 42, fontStyle: 'bold', cellPadding: { left: 2.2 } }
+        8: { halign: 'left', cellWidth: 39.5, fontStyle: 'bold', cellPadding: { left: 2.2 } }
       }
     : (showSqftCol || showRftCol)
       ? {
-          0: { halign: 'center', cellWidth: 7 },
+          0: { halign: 'center', cellWidth: 9.5 },
           1: { halign: 'left', cellWidth: 31, fontStyle: 'bold' },
           2: { halign: 'left', cellWidth: 20, cellPadding: { left: 2.8 } },
           3: { halign: 'left', cellWidth: 30, cellPadding: { left: 2.8 } },
           4: { halign: 'right', cellWidth: 29 },
           5: { halign: 'right', cellWidth: 15 },
           6: { halign: 'center', cellWidth: 9, cellPadding: { left: 0.5, right: 0.5 } },
-          7: { halign: 'left', cellWidth: 49, fontStyle: 'bold', cellPadding: { left: 2.2 } }
+          7: { halign: 'left', cellWidth: 46.5, fontStyle: 'bold', cellPadding: { left: 2.2 } }
         }
       : {
-          0: { halign: 'center', cellWidth: 7 },
+          0: { halign: 'center', cellWidth: 9.5 },
           1: { halign: 'left', cellWidth: 36, fontStyle: 'bold' },
           2: { halign: 'left', cellWidth: 22, cellPadding: { left: 2.8 } },
           3: { halign: 'left', cellWidth: 36, cellPadding: { left: 2.8 } },
           4: { halign: 'right', cellWidth: 18 },
           5: { halign: 'center', cellWidth: 10, cellPadding: { left: 0.5, right: 0.5 } },
-          6: { halign: 'left', cellWidth: 61, fontStyle: 'bold', cellPadding: { left: 2.2 } }
+          6: { halign: 'left', cellWidth: 58.5, fontStyle: 'bold', cellPadding: { left: 2.2 } }
         };
 
   const lastColIndex = isRoundLog ? 4 : (totalCutCols - 1);
@@ -1719,6 +1719,45 @@ export function createProformaInvoiceDoc(
       lineWidth: 0.2
     },
     columnStyles: isRoundLog ? (roundColumnStyles as any) : cutColumnStyles,
+    didParseCell: (data) => {
+      if (isRoundLog) return;
+      if ((data.cell.colSpan || 1) > 1) return;
+      const isHeadCell = data.section === 'head';
+      const isDescBodyCell = data.section === 'body' && data.column.index === 1;
+      if (!isHeadCell && !isDescBodyCell) return;
+      const rawCell = data.cell.raw as any;
+      const rawText = (
+        typeof rawCell === 'object' && rawCell !== null && typeof rawCell.content === 'string'
+          ? rawCell.content
+          : typeof rawCell === 'string'
+            ? rawCell
+            : Array.isArray(data.cell.text)
+              ? data.cell.text.join(' ')
+              : ''
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!rawText) return;
+      const colStyle = (cutColumnStyles as Record<number, any>)[data.column.index];
+      const colW = typeof colStyle?.cellWidth === 'number' ? colStyle.cellWidth : 31;
+      const cp = data.cell.styles.cellPadding;
+      const padL = typeof cp === 'number' ? cp : (cp && typeof cp === 'object' && typeof (cp as any).left === 'number' ? (cp as any).left : (isHeadCell ? 0.6 : 1.0));
+      const padR = typeof cp === 'number' ? cp : (cp && typeof cp === 'object' && typeof (cp as any).right === 'number' ? (cp as any).right : (isHeadCell ? 0.6 : 1.0));
+      const availableW = Math.max(6, colW - padL - padR - 0.6);
+      const fontStyle = isHeadCell || data.cell.styles.fontStyle === 'bold' ? 'bold' : 'normal';
+      let fs = typeof data.cell.styles.fontSize === 'number' ? data.cell.styles.fontSize : 9.0;
+      const minFs = isHeadCell ? 5.0 : 5.2;
+      doc.setFont('helvetica', fontStyle);
+      doc.setFontSize(fs);
+      if (doc.getTextWidth(rawText) > availableW) {
+        while (fs > minFs && doc.getTextWidth(rawText) > availableW) {
+          fs = Math.round((fs - 0.2) * 100) / 100;
+          doc.setFontSize(fs);
+        }
+        data.cell.styles.fontSize = fs;
+        data.cell.text = [rawText];
+      }
+    },
     didDrawPage: (data) => {
       // Draw closing bottom line on table on every page (especially when table breaks to next page)
       if (data.cursor && typeof data.cursor.y === 'number') {
@@ -1816,30 +1855,32 @@ export function createProformaInvoiceDoc(
         }
 
         if (dimParts) {
-          // 5-track tabular layout matching HTML grid (4.2em, 1.1em, 2.3em, 1.1em, 2.7em) with breathing room after 4-char length and clean indent past species header
-          const startX = x + 3.6;
+          // 5-track tabular layout matching HTML grid with feet (') and inch (") marks
+          const startX = x + 3.2;
           if (dimParts.length === 5) {
-            const emMm = Math.min(2.26, Math.max(1.8, (w - 4.8) / 11.4));
-            const trackWidths = [4.2 * emMm, 1.1 * emMm, 2.3 * emMm, 1.1 * emMm, 2.7 * emMm];
+            const emMm = Math.min(2.15, Math.max(1.7, (w - 4.2) / 12.6));
+            const trackWidths = [4.4 * emMm, 0.9 * emMm, 3.0 * emMm, 0.9 * emMm, 3.4 * emMm];
             let trackX = startX;
             for (let i = 0; i < 5; i++) {
               const part = dimParts[i];
               const trackW = trackWidths[i];
               if (part.toLowerCase() === 'x' || part === '×') {
                 doc.setFont('helvetica', 'normal');
-                doc.setFontSize(7.8);
+                doc.setFontSize(7.6);
                 doc.text('x', trackX + trackW / 2, baseline - 0.2, { align: 'center' });
               } else {
+                const unitMark = i === 0 ? "'" : '"';
+                const partWithUnit = part.endsWith("'") || part.endsWith('"') ? part : `${part}${unitMark}`;
                 doc.setFont('helvetica', 'bold');
-                let fontSize = 10.4;
+                let fontSize = 9.8;
                 doc.setFontSize(fontSize);
-                const maxPartW = Math.max(2, trackW - 0.4);
-                const partW = doc.getTextWidth(part);
+                const maxPartW = Math.max(2, trackW - 0.3);
+                const partW = doc.getTextWidth(partWithUnit);
                 if (partW > maxPartW && partW > 0) {
-                  fontSize = Math.max(6.0, fontSize * (maxPartW / partW));
+                  fontSize = Math.max(5.8, fontSize * (maxPartW / partW));
                   doc.setFontSize(fontSize);
                 }
-                doc.text(part, trackX, baseline);
+                doc.text(partWithUnit, trackX, baseline);
               }
               trackX += trackW;
             }

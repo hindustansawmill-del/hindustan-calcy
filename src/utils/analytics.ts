@@ -700,7 +700,7 @@ export function computeAnalyticsSummary(
       'ready_board',
       {
         category: 'ready_board',
-        label: 'ReadyBoards',
+        label: 'ReadyBoard',
         lineCount: 0,
         pieces: 0,
         cft: 0,
@@ -715,7 +715,7 @@ export function computeAnalyticsSummary(
       'plywood',
       {
         category: 'plywood',
-        label: 'Plywoods',
+        label: 'Plywood',
         lineCount: 0,
         pieces: 0,
         cft: 0,

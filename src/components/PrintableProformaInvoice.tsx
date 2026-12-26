@@ -69,16 +69,17 @@ export const renderDimensionHtml = (dim: string) => {
         className="p-dim-grid"
         style={{
           display: 'inline-grid',
-          gridTemplateColumns: '4.2em 1.1em 2.3em 1.1em 2.7em',
+          gridTemplateColumns: '4.4em 0.9em 3.0em 0.9em 3.4em',
           alignItems: 'center',
-          fontVariantNumeric: 'tabular-nums'
+          fontVariantNumeric: 'tabular-nums',
+          whiteSpace: 'nowrap'
         }}
       >
-        <span className="p-dim-num" style={{ textAlign: 'left' }}>{lenStr}</span>
+        <span className="p-dim-num" style={{ textAlign: 'left' }}>{lenStr}'</span>
         <span className="p-dim-mul" style={{ textAlign: 'center', padding: 0 }}>×</span>
-        <span className="p-dim-num" style={{ textAlign: 'left' }}>{widStr}</span>
+        <span className="p-dim-num" style={{ textAlign: 'left' }}>{widStr}"</span>
         <span className="p-dim-mul" style={{ textAlign: 'center', padding: 0 }}>×</span>
-        <span className="p-dim-num" style={{ textAlign: 'left' }}>{thkStr}</span>
+        <span className="p-dim-num" style={{ textAlign: 'left' }}>{thkStr}"</span>
       </span>
     );
   }
@@ -945,15 +946,15 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
             <table className="p-items-table">
               <thead>
                 <tr>
-                  <th style={{ width: '3.5%' }}>Sl<br />No.</th>
-                  <th style={{ width: showSqftCol ? '17.5%' : (showRftCol ? '18.5%' : '21%'), textAlign: 'left', paddingLeft: '8px' }}>Description of Goods</th>
-                  <th style={{ width: (!showSqftCol && !showRftCol) ? '11.5%' : '10%', textAlign: 'center' }}>Quantity (PCS)</th>
-                  <th style={{ width: (showSqftCol && showRftCol) ? '14%' : ((!showSqftCol && !showRftCol) ? '19%' : '16.5%'), textAlign: 'center' }}>Alt. Quantity (CFT)</th>
-                  {showSqftCol && <th style={{ width: showRftCol ? '11%' : '15%', textAlign: 'right' }}>SQFT</th>}
-                  {showRftCol && <th style={{ width: showSqftCol ? '10%' : '14%', textAlign: 'right' }}>RFT</th>}
-                  <th style={{ width: (!showSqftCol && !showRftCol) ? '10%' : '9%', textAlign: 'right' }}>Rate</th>
-                  <th style={{ width: '5%', textAlign: 'center', whiteSpace: 'nowrap' }}>per</th>
-                  <th style={{ width: (showSqftCol && showRftCol) ? '20%' : ((!showSqftCol && !showRftCol) ? '30%' : '23.5%'), textAlign: 'left', paddingLeft: '8px' }}>Amount</th>
+                  <th style={{ width: '5%', whiteSpace: 'nowrap', fontSize: '7.4px' }}>Sl No.</th>
+                  <th style={{ width: showSqftCol ? '17.5%' : (showRftCol ? '18.5%' : '21%'), textAlign: 'left', paddingLeft: '6px', whiteSpace: 'nowrap', fontSize: '7.8px' }}>Description of Goods</th>
+                  <th style={{ width: (!showSqftCol && !showRftCol) ? '11.5%' : '10.5%', textAlign: 'center', whiteSpace: 'nowrap', fontSize: '7.6px' }}>Quantity (PCS)</th>
+                  <th style={{ width: (showSqftCol && showRftCol) ? '14%' : ((!showSqftCol && !showRftCol) ? '19%' : '16.5%'), textAlign: 'center', whiteSpace: 'nowrap', fontSize: '7.6px' }}>Alt. Quantity (CFT)</th>
+                  {showSqftCol && <th style={{ width: showRftCol ? '10.5%' : '14%', textAlign: 'right', whiteSpace: 'nowrap', fontSize: '7.8px' }}>SQFT</th>}
+                  {showRftCol && <th style={{ width: showSqftCol ? '10%' : '13.5%', textAlign: 'right', whiteSpace: 'nowrap', fontSize: '7.8px' }}>RFT</th>}
+                  <th style={{ width: (!showSqftCol && !showRftCol) ? '10%' : '9%', textAlign: 'right', whiteSpace: 'nowrap', fontSize: '7.8px' }}>Rate</th>
+                  <th style={{ width: '5%', textAlign: 'center', whiteSpace: 'nowrap', fontSize: '7.8px' }}>per</th>
+                  <th style={{ width: (showSqftCol && showRftCol) ? '18.5%' : ((!showSqftCol && !showRftCol) ? '28.5%' : '22.5%'), textAlign: 'left', paddingLeft: '8px', whiteSpace: 'nowrap', fontSize: '7.8px' }}>Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -1015,7 +1016,17 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                       {/* Wood Species Heading (no dots, continuous vertical borders) */}
                       <tr className="p-wood-heading-row">
                         <td></td>
-                        <td className="p-wood-heading-desc">
+                        <td
+                          className="p-wood-heading-desc"
+                          style={{
+                            whiteSpace: 'nowrap',
+                            fontSize: (() => {
+                              const t = group.wood.toUpperCase();
+                              if (t.length <= 12) return undefined;
+                              return `${Math.max(6.4, Math.min(9.5, (12 / t.length) * 9.5)).toFixed(2)}px`;
+                            })()
+                          }}
+                        >
                           {group.wood.toUpperCase()}
                         </td>
                         <td></td>
@@ -1113,7 +1124,17 @@ export const PrintableProformaInvoice: React.FC<PrintableProformaInvoiceProps> =
                 {totalPieces > 0 && (
                   <tr className="p-total-wood-row">
                     <td className="text-center" style={{ color: '#444' }}></td>
-                    <td className="p-item-desc" style={{ paddingLeft: '8px', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                    <td
+                      className="p-item-desc"
+                      style={{
+                        paddingLeft: '8px',
+                        fontWeight: 900,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.01em',
+                        whiteSpace: 'nowrap',
+                        fontSize: '7.6px'
+                      }}
+                    >
                       TOTAL MATERIALS
                     </td>
                     <td className="text-right p-mono" style={{ fontWeight: 800 }}>

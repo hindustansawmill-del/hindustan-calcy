@@ -1,9 +1,9 @@
 export type WoodSpeciesCutLog =
   | 'Silver Wood'
-  | 'Plywoods(30kg)'
-  | 'Plywoods(34kg)'
-  | 'ReadyBoards(30kg)'
-  | 'ReadyBoards(34kg)'
+  | 'Plywood(30kg)'
+  | 'Plywood(34kg)'
+  | 'ReadyBoard(30kg)'
+  | 'ReadyBoard(34kg)'
   | 'Teak Wood'
   | 'Mahogany'
   | 'Mahagony'

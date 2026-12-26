@@ -421,11 +421,11 @@ export function sanitizeAndComputeSheet(
       const sheetCalc = calculateSheetAmount(isPlywood, p, r, rateUnit, sheetW, item.boardSize);
       let resolvedWoodType = item.woodType || '';
       if (isPlywood) {
-        resolvedWoodType = resolvedWoodType.includes('34') ? 'Plywoods(34kg)' : 'Plywoods(30kg)';
+        resolvedWoodType = resolvedWoodType.includes('34') ? 'Plywood(34kg)' : 'Plywood(30kg)';
       } else if (isReady) {
         resolvedWoodType = resolvedWoodType.includes('34')
-          ? 'ReadyBoards(34kg)'
-          : 'ReadyBoards(30kg)';
+          ? 'ReadyBoard(34kg)'
+          : 'ReadyBoard(30kg)';
       }
       return {
         id: item.id || generateId(),

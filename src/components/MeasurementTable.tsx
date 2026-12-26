@@ -11,10 +11,10 @@ import { ConfirmModal } from './ConfirmModal';
 
 export const CUT_LOG_WOOD_OPTIONS = [
   'Silver Wood',
-  'Plywoods(30kg)',
-  'Plywoods(34kg)',
-  'ReadyBoards(30kg)',
-  'ReadyBoards(34kg)',
+  'Plywood(30kg)',
+  'Plywood(34kg)',
+  'ReadyBoard(30kg)',
+  'ReadyBoard(34kg)',
   'Teak Wood',
   'Mahogany',
   'Pine',
@@ -421,7 +421,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
           const valUpper = (rawValue || '').toUpperCase();
           if (valUpper.includes('PLYWOOD')) {
             target.itemCategory = 'plywood';
-            target.woodType = rawValue.includes('34') ? 'Plywoods(34kg)' : 'Plywoods(30kg)';
+            target.woodType = rawValue.includes('34') ? 'Plywood(34kg)' : 'Plywood(30kg)';
             target.brand = target.brand || selectedBrand || 'Red Tag';
             target.lengthFeet = 8;
             target.widthInches = 4;
@@ -436,7 +436,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
             target.amount = sheetCalc.amount;
           } else if (valUpper.includes('READY')) {
             target.itemCategory = 'ready_board';
-            target.woodType = rawValue.includes('34') ? 'ReadyBoards(34kg)' : 'ReadyBoards(30kg)';
+            target.woodType = rawValue.includes('34') ? 'ReadyBoard(34kg)' : 'ReadyBoard(30kg)';
             target.brand = target.brand || selectedBrand || 'Mine Gold';
             target.boardSize = target.boardSize || selectedReadyBoardSize || '8 × 12';
             target.lengthFeet = 8;
@@ -501,7 +501,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
           target.teakGrade = normalizeTeakGrade(target.teakGrade || selectedTeakGrade || '1st');
         } else if (valUpper.includes('PLYWOOD')) {
           target.itemCategory = 'plywood';
-          target.woodType = rawValue.includes('34') ? 'Plywoods(34kg)' : 'Plywoods(30kg)';
+          target.woodType = rawValue.includes('34') ? 'Plywood(34kg)' : 'Plywood(30kg)';
           target.brand = target.brand || selectedBrand || 'Red Tag';
           target.lengthFeet = 8;
           target.widthInches = 4;
@@ -516,7 +516,7 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
           target.amount = sheetCalc.amount;
         } else if (valUpper.includes('READY')) {
           target.itemCategory = 'ready_board';
-          target.woodType = rawValue.includes('34') ? 'ReadyBoards(34kg)' : 'ReadyBoards(30kg)';
+          target.woodType = rawValue.includes('34') ? 'ReadyBoard(34kg)' : 'ReadyBoard(30kg)';
           target.brand = target.brand || selectedBrand || 'Mine Gold';
           target.boardSize = target.boardSize || selectedReadyBoardSize || '8 × 12';
           target.lengthFeet = 8;
@@ -1618,9 +1618,9 @@ export const MeasurementTable: React.FC<MeasurementTableProps> = ({
                     : (typeof item.amount === 'number' && item.amount > 0 && item.rateUnit === 'SQFT' && !isRowCftRftOnly ? item.amount : Math.round(multiplier * rowRate * 100) / 100);
                 let dropdownWoodVal = item.woodType || selectedWoodOption || 'Silver Wood';
                 if (item.itemCategory === 'plywood' && !WOOD_SPECIES_OPTIONS.includes(dropdownWoodVal)) {
-                  dropdownWoodVal = dropdownWoodVal.includes('34') ? 'Plywoods(34kg)' : 'Plywoods(30kg)';
+                  dropdownWoodVal = dropdownWoodVal.includes('34') ? 'Plywood(34kg)' : 'Plywood(30kg)';
                 } else if (item.itemCategory === 'ready_board' && !WOOD_SPECIES_OPTIONS.includes(dropdownWoodVal)) {
-                  dropdownWoodVal = dropdownWoodVal.includes('34') ? 'ReadyBoards(34kg)' : 'ReadyBoards(30kg)';
+                  dropdownWoodVal = dropdownWoodVal.includes('34') ? 'ReadyBoard(34kg)' : 'ReadyBoard(30kg)';
                 }
 
                 return (
