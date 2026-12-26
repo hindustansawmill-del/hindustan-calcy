@@ -194,7 +194,7 @@ function formatToInvoiceDate(dateStr?: string): string {
 
 const EMPTY_PAYMENT_SPLIT: PaymentSplitBreakdown = { cash: 0, upi: 0, bank: 0 };
 
-function resolveInitialPaymentMode(sheet?: Partial<MeasurementSheet> | null): PaymentModeType {
+function resolveInitialPaymentMode(sheet?: Partial<MeasurementSheet> | null): PaymentModeType | undefined {
   if (sheet?.paymentMode === 'full' || sheet?.paymentMode === 'advance' || sheet?.paymentMode === 'credit') {
     return sheet.paymentMode;
   }
@@ -202,7 +202,7 @@ function resolveInitialPaymentMode(sheet?: Partial<MeasurementSheet> | null): Pa
   const paid = typeof sheet?.paidAmount === 'number' ? sheet.paidAmount : (sheet?.advanceAmount || 0);
   if (paid > 0 && total > 0 && paid >= total - 0.01) return 'full';
   if ((sheet?.advanceAmount || 0) > 0 || paid > 0) return 'advance';
-  return 'credit';
+  return undefined;
 }
 
 function resolveInitialPaymentMethod(sheet?: Partial<MeasurementSheet> | null): PaymentMethodType {
@@ -232,7 +232,7 @@ function resolveInitialPaymentSplit(sheet?: Partial<MeasurementSheet> | null): P
 }
 
 function buildAutoPaymentNote(
-  mode: PaymentModeType,
+  mode: PaymentModeType | undefined,
   method: PaymentMethodType,
   split: PaymentSplitBreakdown,
   existingNote?: string
@@ -241,7 +241,7 @@ function buildAutoPaymentNote(
   if (trimmed && !trimmed.startsWith('Paid by ') && !trimmed.startsWith('Split:')) {
     return trimmed;
   }
-  if (mode === 'credit') return undefined;
+  if (!mode || mode === 'credit') return undefined;
   if (method === 'split') {
     const parts: string[] = [];
     if (split.cash > 0) parts.push(`Cash ₹${formatIndianCurrency(split.cash)}`);
@@ -481,8 +481,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [gstPercent, setGstPercent] = useState<number>(
     seedSheet?.gstPercent && seedSheet.gstPercent > 0 ? seedSheet.gstPercent : 18
   );
+  const [gstAmountDraft, setGstAmountDraft] = useState<string | null>(null);
   const [advanceAmount, setAdvanceAmount] = useState<number>(seedSheet?.advanceAmount || 0);
-  const [paymentMode, setPaymentMode] = useState<PaymentModeType>(() => resolveInitialPaymentMode(seedSheet));
+  const [paymentMode, setPaymentMode] = useState<PaymentModeType | undefined>(() => resolveInitialPaymentMode(seedSheet));
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(() => resolveInitialPaymentMethod(seedSheet));
   const [paymentSplit, setPaymentSplit] = useState<PaymentSplitBreakdown>(() => resolveInitialPaymentSplit(seedSheet));
   const [splitValidationError, setSplitValidationError] = useState<string | null>(null);
@@ -743,6 +744,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       }
       setCustomGstTaxableAmount(sheetToEdit.customGstTaxableAmount || 0);
       setGstPercent(sheetToEdit.gstPercent && sheetToEdit.gstPercent > 0 ? sheetToEdit.gstPercent : 18);
+      setGstAmountDraft(null);
       setAdvanceAmount(sheetToEdit.advanceAmount || 0);
       setPaymentMode(resolveInitialPaymentMode(sheetToEdit));
       setPaymentMethod(resolveInitialPaymentMethod(sheetToEdit));
@@ -1395,9 +1397,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         : ((finalGrandTotal && finalGrandTotal > 0) ? finalGrandTotal : totalBeforeDiscount),
       advanceAmount: isMeasurementMode ? undefined : (paymentMode === 'advance' && effectiveAdvanceAmount > 0 ? effectiveAdvanceAmount : undefined),
       paymentMode: isMeasurementMode ? undefined : paymentMode,
-      paymentMethod: isMeasurementMode || paymentMode === 'credit' ? undefined : paymentMethod,
+      paymentMethod: isMeasurementMode || !paymentMode || paymentMode === 'credit' ? undefined : paymentMethod,
       paymentSplit:
-        isMeasurementMode || paymentMode === 'credit' || paymentMethod !== 'split'
+        isMeasurementMode || !paymentMode || paymentMode === 'credit' || paymentMethod !== 'split'
           ? undefined
           : paymentSplit,
       isConfirmed: isMeasurementMode ? false : isConfirmedRef.current,
@@ -1413,7 +1415,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               ? ((finalGrandTotal && finalGrandTotal > 0) ? finalGrandTotal : totalBeforeDiscount)
               : paymentMode === 'advance'
                 ? effectiveAdvanceAmount
-                : 0,
+                : paymentMode === 'credit'
+                  ? 0
+                  : undefined,
           paymentUpdatedAt: existingMeta?.paymentUpdatedAt,
           paymentNote: buildAutoPaymentNote(
             paymentMode,
@@ -1925,8 +1929,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setDiscountType('rupees');
     setCustomGstTaxableAmount(0);
     setGstPercent(18);
+    setGstAmountDraft(null);
     setAdvanceAmount(0);
-    setPaymentMode('credit');
+    setPaymentMode(undefined);
     setPaymentMethod('cash');
     setPaymentSplit({ ...EMPTY_PAYMENT_SPLIT });
     setSplitValidationError(null);
@@ -3262,9 +3267,13 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               {(() => {
                 const isGstActive = customGstTaxableAmount > 0;
                 const previewBase = subtotalWithCharges > 0 ? Math.round(subtotalWithCharges) : 0;
-                const displayGstAmount = isGstActive
-                  ? gstAmount
-                  : Math.round((previewBase * ((gstPercent || 0) / 100)) * 100) / 100;
+                const previewGstAmount = Math.round((previewBase * ((gstPercent || 0) / 100)) * 100) / 100;
+                const formattedPreviewGst = Number.isInteger(previewGstAmount)
+                  ? String(previewGstAmount)
+                  : previewGstAmount.toFixed(2);
+                const formattedActiveGst = Number.isInteger(gstAmount)
+                  ? String(gstAmount)
+                  : gstAmount.toFixed(2);
                 const gstRateOptions = Array.from(new Set([5, 12, 18, 28, gstPercent].filter((v) => v > 0))).sort(
                   (a, b) => a - b
                 );
@@ -3277,7 +3286,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                         inputMode="decimal"
                         placeholder={previewBase > 0 ? String(previewBase) : '0'}
                         value={customGstTaxableAmount === 0 ? '' : customGstTaxableAmount}
-                        onChange={(e) => setCustomGstTaxableAmount(Math.max(0, Number(e.target.value) || 0))}
+                        onChange={(e) => {
+                          setGstAmountDraft(null);
+                          setCustomGstTaxableAmount(Math.max(0, Number(e.target.value) || 0));
+                        }}
                       />
                     </label>
 
@@ -3285,7 +3297,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       <select
                         aria-label="GST Rate"
                         value={gstPercent}
-                        onChange={(e) => setGstPercent(Math.max(0, Number(e.target.value) || 0))}
+                        onChange={(e) => {
+                          setGstAmountDraft(null);
+                          setGstPercent(Math.max(0, Number(e.target.value) || 0));
+                        }}
                       >
                         {gstRateOptions.map((rate) => (
                           <option key={rate} value={rate}>
@@ -3296,17 +3311,33 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                       <span className="calc-gst-rate-chevron" aria-hidden="true">▾</span>
                     </div>
 
-                    <div className={`calc-gst-amount-box ${isGstActive ? 'active' : ''}`}>
+                    <label className={`calc-gst-amount-box ${isGstActive ? 'active' : ''}`}>
                       <span className="calc-gst-amount-rupee">₹</span>
                       <div className="calc-gst-amount-text">
                         <span className="calc-gst-field-label">GST</span>
-                        <span className="calc-gst-amount-val">
-                          {Number.isInteger(displayGstAmount)
-                            ? formatIndianCurrency(displayGstAmount).replace(/\.00$/, '')
-                            : formatIndianCurrency(displayGstAmount)}
-                        </span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="any"
+                          aria-label="GST Amount"
+                          className="calc-gst-amount-input"
+                          placeholder={formattedPreviewGst}
+                          value={gstAmountDraft !== null ? gstAmountDraft : isGstActive ? formattedActiveGst : ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setGstAmountDraft(raw);
+                            const enteredGst = Math.max(0, parseFloat(raw) || 0);
+                            if (raw.trim() === '' || enteredGst === 0) {
+                              setCustomGstTaxableAmount(0);
+                            } else if (gstPercent > 0) {
+                              const derivedBase = Math.round(((enteredGst * 100) / gstPercent) * 100) / 100;
+                              setCustomGstTaxableAmount(derivedBase);
+                            }
+                          }}
+                          onBlur={() => setGstAmountDraft(null)}
+                        />
                       </div>
-                    </div>
+                    </label>
                   </div>
                 );
               })()}
@@ -4669,8 +4700,8 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
               finalGrandTotal={finalGrandTotal}
               advanceAmount={effectiveAdvanceAmount}
               paymentMode={paymentMode}
-              paymentMethod={paymentMethod}
-              paymentSplit={paymentSplit}
+              paymentMethod={paymentMode === 'full' || paymentMode === 'advance' ? paymentMethod : undefined}
+              paymentSplit={paymentMode === 'full' || paymentMode === 'advance' ? paymentSplit : undefined}
             />
           </Suspense>
         </div>

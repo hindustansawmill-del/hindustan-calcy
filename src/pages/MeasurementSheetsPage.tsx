@@ -1075,7 +1075,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
   const userAddedCountInPreview = previewPages.filter((p) => p.kind === 'attachment').length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="history-page-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       <input
         ref={fileInputRef}
         type="file"
@@ -1085,22 +1085,11 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
         onChange={handleFileInputChange}
       />
 
-      <div className="card" style={{ padding: '1.25rem' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '0.85rem',
-            marginBottom: '1rem',
-            paddingBottom: '0.85rem',
-            borderBottom: '1px solid var(--border-light)'
-          }}
-        >
+      <div className="card history-header-card">
+        <div className="history-header-top">
           <div>
-            <h2 style={{ fontSize: '1.35rem', margin: 0 }}>Measurement Sheet</h2>
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            <h2 className="history-page-title">Measurement Sheet</h2>
+            <p className="page-header-subtitle">
               Quick customer measurement overview &amp; direct sheet print
             </p>
           </div>
@@ -1133,7 +1122,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
             </button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
+          <div className="ms-search-cta-row" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', flex: '1 1 320px', justifyContent: 'flex-end' }}>
             <div style={{ position: 'relative', minWidth: '200px', flex: '1 1 220px' }}>
               <Search
                 size={15}
@@ -1439,8 +1428,8 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
               </div>
             </div>
 
-            {/* Mobile Cards */}
-            <div className="mobile-show" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            {/* Mobile Cards (Ultra-compact, Zero Wasted Whitespace) */}
+            <div className="mobile-show" style={{ display: 'flex', flexDirection: 'column', gap: '0.36rem' }}>
               {filteredSheets.map((sheet) => {
                 const invoiceNo = resolveSheetInvoiceNumber(sheet);
                 const isPrinting = printingId === sheet.id;
@@ -1465,76 +1454,49 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                 return (
                   <div
                     key={sheet.id}
+                    className="ms-mobile-card"
                     style={{
                       backgroundColor: '#fff',
                       border: '1px solid var(--border-medium)',
-                      borderRadius: '10px',
-                      padding: '0.85rem',
+                      borderRadius: '9px',
+                      padding: '0.44rem 0.48rem',
                       boxShadow: 'var(--shadow-xs)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '0.55rem'
+                      gap: '0.26rem'
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                          Customer Name
-                        </div>
-                        <div style={{ fontSize: '0.96rem', fontWeight: 800, color: 'var(--text-main)', wordBreak: 'break-word' }}>
+                    {/* Row 1: Customer Name + inline status tags (left) & #InvoiceNo (right) */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.35rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', minWidth: 0, flex: 1, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>
                           {sheet.customerName || 'Direct Customer'}
-                        </div>
-                        {customerMeta && (
-                          <div style={{ fontSize: '0.74rem', fontWeight: 600, color: '#6b5b4c', marginTop: '0.14rem', wordBreak: 'break-word' }}>
-                            {customerMeta}
-                          </div>
-                        )}
+                        </strong>
                         {hasLetter && (
-                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#b45309', marginTop: '0.16rem' }}>
-                            Form 29 Permit Letter ✓
-                          </div>
+                          <span style={{ fontSize: '0.58rem', fontWeight: 800, color: '#92400e', backgroundColor: '#fef3c7', border: '1px solid #fde68a', padding: '0px 4px', borderRadius: '3px', whiteSpace: 'nowrap' }}>
+                            Form 29 ✓
+                          </span>
                         )}
                         {isImported && (
-                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#15803d', marginTop: '0.18rem' }}>
-                            Imported ✓ (3 Forest Dept. pages)
-                          </div>
+                          <span style={{ fontSize: '0.58rem', fontWeight: 800, color: '#15803d', backgroundColor: '#dcfce7', border: '1px solid #86efac', padding: '0px 4px', borderRadius: '3px', whiteSpace: 'nowrap' }}>
+                            Imported ✓
+                          </span>
                         )}
                         {hasSubSplit && (
-                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#92400e', marginTop: '0.12rem' }}>
-                            Sub Invoices Ready (2 Invoices in Card)
-                          </div>
+                          <span style={{ fontSize: '0.58rem', fontWeight: 800, color: '#462f20', backgroundColor: '#f4efe6', border: '1px solid #dfd5c7', padding: '0px 4px', borderRadius: '3px', whiteSpace: 'nowrap' }}>
+                            2 Sub Inv
+                          </span>
                         )}
                       </div>
-                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                          Invoice No.
-                        </div>
-                        <div style={{ fontSize: '0.88rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-main)' }}>
-                          {invoiceNo}
-                        </div>
-                      </div>
+                      <span style={{ fontSize: '0.78rem', fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--text-main)', flexShrink: 0 }}>
+                        #{invoiceNo}
+                      </span>
                     </div>
 
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        borderTop: '1px dashed var(--border-light)',
-                        paddingTop: '0.45rem'
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: '0.74rem',
-                          color: detailsSummary ? 'var(--text-main)' : 'var(--text-muted)',
-                          fontWeight: detailsSummary ? 600 : 500,
-                          lineHeight: 1.35,
-                          wordBreak: 'break-word'
-                        }}
-                      >
-                        {detailsSummary || 'BOE, Vehicle & Container details'}
+                    {/* Row 2: Phone/District + Details summary (left) & Details button (right) */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.35rem' }}>
+                      <div style={{ fontSize: '0.67rem', color: detailsSummary ? 'var(--text-main)' : 'var(--text-muted)', fontWeight: 600, lineHeight: 1.2, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {[customerMeta, detailsSummary || (!customerMeta ? 'No dispatch details' : '')].filter(Boolean).join(' • ')}
                       </div>
                       <button
                         type="button"
@@ -1544,19 +1506,23 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '0.3rem',
+                          gap: '3px',
                           flexShrink: 0,
-                          fontSize: '0.76rem',
-                          padding: '0.28rem 0.6rem',
-                          fontWeight: 700
+                          fontSize: '0.67rem',
+                          padding: '0 0.42rem',
+                          minHeight: '24px',
+                          height: '24px',
+                          fontWeight: 700,
+                          borderRadius: '6px'
                         }}
                       >
-                        <Pencil size={12} />
-                        {detailsSummary ? 'Edit Details' : 'Add Details'}
+                        <Pencil size={10} />
+                        {detailsSummary ? 'Edit' : 'Details'}
                       </button>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.45rem' }}>
+                    {/* Row 3: Compact 3-column action grid */}
+                    <div className="ms-mobile-btn-grid">
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
@@ -1567,14 +1533,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '0.32rem',
-                          fontSize: '0.76rem',
+                          gap: '3px',
                           fontWeight: 700,
                           whiteSpace: 'nowrap'
                         }}
                       >
-                        {isAttaching ? <Loader2 size={13} className="animate-spin" /> : <Paperclip size={13} />}
-                        {isAttaching ? 'Adding...' : attachedCount > 0 ? `Add Files (${attachedCount})` : 'Add Files'}
+                        {isAttaching ? <Loader2 size={11} className="animate-spin" /> : <Paperclip size={11} />}
+                        {isAttaching ? '...' : attachedCount > 0 ? `Files (${attachedCount})` : 'Files'}
                       </button>
                       <button
                         type="button"
@@ -1586,19 +1551,17 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '0.32rem',
-                          fontSize: '0.76rem',
+                          gap: '3px',
                           fontWeight: 700,
                           whiteSpace: 'nowrap'
                         }}
                       >
-                        <Eye size={13} />
-                        Preview PDF
+                        <Eye size={11} />
+                        Preview
                       </button>
                       {renderImportedButton(sheet, busy, {
                         width: '100%',
-                        fontSize: '0.76rem',
-                        padding: '0.35rem 0.6rem'
+                        padding: '0 0.25rem'
                       })}
                       <button
                         type="button"
@@ -1610,8 +1573,7 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '0.32rem',
-                          fontSize: '0.76rem',
+                          gap: '3px',
                           fontWeight: 700,
                           whiteSpace: 'nowrap',
                           color: hasSubSplit ? '#ffffff' : 'var(--text-main)',
@@ -1619,14 +1581,13 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           borderColor: hasSubSplit ? '#462f20' : undefined
                         }}
                       >
-                        {isOpeningSub ? <Loader2 size={13} className="animate-spin" /> : <Layers size={13} />}
-                        Sub Invoice
+                        {isOpeningSub ? <Loader2 size={11} className="animate-spin" /> : <Layers size={11} />}
+                        Sub Inv
                       </button>
                       {renderAttachLetterButton(sheet, busy, {
                         width: '100%',
-                        gridColumn: onOpenSheet ? undefined : '1 / -1',
-                        fontSize: '0.76rem',
-                        padding: '0.38rem 0.6rem'
+                        gridColumn: onOpenSheet ? undefined : 'span 2',
+                        padding: '0 0.25rem'
                       })}
                       {onOpenSheet && (
                         <button
@@ -1639,42 +1600,38 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '0.32rem',
-                            fontSize: '0.76rem',
+                            gap: '3px',
                             fontWeight: 700,
                             whiteSpace: 'nowrap'
                           }}
                         >
                           {openingSheetId === sheet.id ? (
-                            <Loader2 size={13} className="animate-spin" />
+                            <Loader2 size={11} className="animate-spin" />
                           ) : (
-                            <ExternalLink size={13} />
+                            <ExternalLink size={11} />
                           )}
-                          Edit Sheet
+                          Edit
                         </button>
                       )}
                     </div>
 
+                    {/* Row 4: Single horizontal footer strip (Volume left, Actions right) */}
                     <div
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '0.5rem',
+                        gap: '0.35rem',
                         backgroundColor: 'var(--bg-subtle, #faf7f2)',
-                        borderRadius: '8px',
-                        padding: '0.5rem 0.65rem'
+                        borderRadius: '6px',
+                        padding: '0.24rem 0.36rem'
                       }}
                     >
-                      <div>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>{volDisplay.label}: </span>
-                        <span style={{ fontSize: '0.92rem', fontWeight: 800, color: 'var(--primary-800)' }}>
-                          {volDisplay.formatted}
-                        </span>
-                      </div>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 900, color: 'var(--primary-800)', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' }}>
+                        {volDisplay.formatted}
+                      </span>
 
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
                         {sheet.sheetMode !== 'measurement' && (
                           <button
                             type="button"
@@ -1685,14 +1642,14 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '0.25rem',
+                              gap: '2px',
                               fontWeight: 700,
                               color: '#231710',
                               backgroundColor: '#f5f0e7',
                               borderColor: '#d7c7b2'
                             }}
                           >
-                            <IndianRupee size={13} />
+                            <IndianRupee size={11} />
                             Pay
                           </button>
                         )}
@@ -1701,10 +1658,10 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           className="btn btn-primary btn-sm"
                           disabled={busy}
                           onClick={() => handleMeasurementSheetAction(sheet, 'print')}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, whiteSpace: 'nowrap' }}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: 700, whiteSpace: 'nowrap' }}
                         >
-                          {isPrinting ? <Loader2 size={14} className="animate-spin" /> : <Printer size={14} />}
-                          {isPrinting ? 'Preparing...' : 'Print Sheet'}
+                          {isPrinting ? <Loader2 size={11} className="animate-spin" /> : <Printer size={11} />}
+                          {isPrinting ? '...' : 'Print'}
                         </button>
                         <button
                           type="button"
@@ -1712,9 +1669,9 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                           title="Download PDF"
                           disabled={busy}
                           onClick={() => handleMeasurementSheetAction(sheet, 'download')}
-                          style={{ padding: '0.35rem 0.5rem' }}
+                          style={{ width: '27px', minWidth: '27px', padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         >
-                          <FileDown size={14} />
+                          <FileDown size={12} />
                         </button>
                         {sheet.sheetMode === 'measurement' && (
                           <button
@@ -1725,13 +1682,18 @@ export const MeasurementSheetsPage: React.FC<MeasurementSheetsPageProps> = ({
                             disabled={busy}
                             onClick={() => setSheetToDelete(sheet)}
                             style={{
-                              padding: '0.35rem 0.45rem',
+                              width: '27px',
+                              minWidth: '27px',
+                              padding: 0,
                               color: '#dc2626',
                               border: '1px solid #fecaca',
-                              backgroundColor: '#fef2f2'
+                              backgroundColor: '#fef2f2',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center'
                             }}
                           >
-                            <Trash2 size={14} />
+                            <Trash2 size={12} />
                           </button>
                         )}
                       </div>

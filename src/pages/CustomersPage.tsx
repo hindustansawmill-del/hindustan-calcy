@@ -929,6 +929,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
                 return (
                   <div
                     key={sheet.id}
+                    className="cust-sheet-card"
                     style={{
                       padding: '0.75rem 0.85rem',
                       borderRadius: '14px',
@@ -1135,12 +1136,12 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
       <div className="card history-header-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.85rem' }}>
+        <div className="customers-header-top">
           <div>
-            <h2 style={{ fontSize: '1.35rem', margin: 0, color: '#231710', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Users size={20} /> Customers
+            <h2 className="history-page-title" style={{ color: '#231710', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Users size={18} /> Customers
             </h2>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+            <p className="page-header-subtitle">
               Profiles grouped by phone number &bull; tap any customer to see all invoices &amp; balance
             </p>
           </div>
@@ -1157,18 +1158,18 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
         </div>
 
         {/* Portfolio Summary Strip */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '0.45rem', marginBottom: '0.85rem' }}>
-          <div style={{ backgroundColor: '#faf7f2', border: '1px solid #e8dfd3', borderRadius: '12px', padding: '0.5rem 0.65rem' }}>
-            <div style={{ fontSize: '0.66rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Profiles</div>
-            <div style={{ fontSize: '1.05rem', fontWeight: 900, color: '#231710', fontFamily: 'var(--font-mono)' }}>{portfolioStats.totalCustomers}</div>
+        <div className="customers-stats-strip">
+          <div className="customers-stat-tile" style={{ backgroundColor: '#faf7f2', border: '1px solid #e8dfd3' }}>
+            <div style={{ fontSize: '0.62rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Profiles</div>
+            <div style={{ fontSize: '0.96rem', fontWeight: 900, color: '#231710', fontFamily: 'var(--font-mono)' }}>{portfolioStats.totalCustomers}</div>
           </div>
-          <div style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '12px', padding: '0.5rem 0.65rem' }}>
-            <div style={{ fontSize: '0.66rem', fontWeight: 800, color: '#166534', textTransform: 'uppercase' }}>Collected</div>
-            <div style={{ fontSize: '0.96rem', fontWeight: 900, color: '#15803d', fontFamily: 'var(--font-mono)' }}>₹{formatIndianCurrency(portfolioStats.totalPaid)}</div>
+          <div className="customers-stat-tile" style={{ backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+            <div style={{ fontSize: '0.62rem', fontWeight: 800, color: '#166534', textTransform: 'uppercase' }}>Collected</div>
+            <div style={{ fontSize: '0.86rem', fontWeight: 900, color: '#15803d', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>₹{formatIndianCurrency(portfolioStats.totalPaid)}</div>
           </div>
-          <div style={{ backgroundColor: portfolioStats.totalDue > 0.01 ? '#fef2f2' : '#f0fdf4', border: `1px solid ${portfolioStats.totalDue > 0.01 ? '#fecaca' : '#bbf7d0'}`, borderRadius: '12px', padding: '0.5rem 0.65rem' }}>
-            <div style={{ fontSize: '0.66rem', fontWeight: 800, color: portfolioStats.totalDue > 0.01 ? '#991b1b' : '#166534', textTransform: 'uppercase' }}>Total Due</div>
-            <div style={{ fontSize: '0.96rem', fontWeight: 900, color: portfolioStats.totalDue > 0.01 ? '#b91c1c' : '#15803d', fontFamily: 'var(--font-mono)' }}>₹{formatIndianCurrency(portfolioStats.totalDue)}</div>
+          <div className="customers-stat-tile" style={{ backgroundColor: portfolioStats.totalDue > 0.01 ? '#fef2f2' : '#f0fdf4', border: `1px solid ${portfolioStats.totalDue > 0.01 ? '#fecaca' : '#bbf7d0'}` }}>
+            <div style={{ fontSize: '0.62rem', fontWeight: 800, color: portfolioStats.totalDue > 0.01 ? '#991b1b' : '#166534', textTransform: 'uppercase' }}>Total Due</div>
+            <div style={{ fontSize: '0.86rem', fontWeight: 900, color: portfolioStats.totalDue > 0.01 ? '#b91c1c' : '#15803d', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>₹{formatIndianCurrency(portfolioStats.totalDue)}</div>
           </div>
         </div>
 
@@ -1268,7 +1269,7 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
                   setProfileTab('all');
                   if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="card"
+                className="card cust-dir-card"
                 style={{
                   padding: '0.9rem 1rem',
                   borderRadius: '18px',
@@ -1280,8 +1281,9 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
                   width: '100%'
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', width: '100%' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', width: '100%' }}>
                   <div
+                    className="cust-dir-avatar"
                     style={{
                       width: '44px',
                       height: '44px',

@@ -286,8 +286,9 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
       {/* Header & Controls Card */}
-      <div className="card" style={{ padding: isMobile ? '1rem' : '1.35rem 1.5rem' }}>
+      <div className="card analytics-header-card" style={{ padding: isMobile ? '0.65rem 0.7rem' : '1.35rem 1.5rem' }}>
         <div
+          className="analytics-header-top"
           style={{
             display: 'flex',
             flexWrap: 'wrap',
@@ -318,7 +319,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 <h1 style={{ fontSize: isMobile ? '1.15rem' : '1.35rem', fontWeight: 800, color: '#231710', margin: 0 }}>
                   Business Analytics &amp; Ledger
                 </h1>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
+                <p className="page-header-subtitle" style={{ fontSize: '0.8rem', margin: 0 }}>
                   Confirmed Due vs Paid collections, Unconfirmed product queue &amp; mill insights
                 </p>
               </div>
@@ -360,7 +361,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           }}
         >
           {/* Timeframe Pills */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <div className="analytics-timeframe-strip" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
             {TIMEFRAME_OPTIONS.map((opt) => {
               const active = timeframe === opt.id;
               return (

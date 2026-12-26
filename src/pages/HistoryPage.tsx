@@ -583,19 +583,19 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="history-page-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       {/* Header and Controls Card */}
       <div className="card history-header-card">
         <div className="history-header-top">
           <div style={{ minWidth: 0 }}>
-            <h2 style={{ fontSize: '1.35rem', margin: 0, color: 'var(--text-main)' }}>
+            <h2 className="history-page-title">
               {activeVoucherView === 'purchase'
                 ? (sheetLogType === 'round' ? 'Purchase — Round Log Sheets' : 'Purchase — Timber Sheets')
                 : activeVoucherView === 'sales'
                   ? (sheetLogType === 'round' ? 'Sales — Round Log Sheets' : 'Sales — Timber Sheets')
                   : (sheetLogType === 'round' ? 'Round Log Sheet Records' : 'Measurement Sheet Records')}
             </h2>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            <p className="page-header-subtitle">
               {activeVoucherView === 'purchase'
                 ? 'View, search, export, and reopen Purchase timber & round log entries'
                 : activeVoucherView === 'sales'
@@ -898,7 +898,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       </div>
 
       {/* Sheets Table */}
-      <div className="card" style={{ padding: '1.25rem' }}>
+      <div className="card sheet-list-card" style={{ padding: '1.25rem' }}>
         {loading ? (
           <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: 'var(--text-muted)' }}>
             Loading records from database...
@@ -1343,9 +1343,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         </div>
             )}
 
-        {/* Mobile Cards View (Fits 100% Mobile Screen, Zero Horizontal Scroll) */}
+        {/* Mobile Cards View (Ultra-compact, Zero Wasted Whitespace) */}
         {isMobileViewport && (
-        <div className="mobile-show" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        <div className="mobile-show" style={{ display: 'flex', flexDirection: 'column', gap: '0.36rem' }}>
           {visibleSheets.map((sheet, index) => (
             <div
               key={sheet.id}
@@ -1353,210 +1353,205 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
               style={{
                 backgroundColor: '#fff',
                 border: '1px solid var(--border-medium)',
-                borderRadius: '10px',
-                padding: '0.75rem',
+                borderRadius: '9px',
+                padding: '0.42rem 0.48rem',
                 boxShadow: 'var(--shadow-xs)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.45rem'
+                gap: '0.24rem'
               }}
             >
-              {/* Header: Customer Name (left) & Created Date/Time (top-right), with Ref No & Created By below */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--primary-700)', fontFamily: 'var(--font-mono)' }}>
-                      #{index + 1}
-                    </span>
-                    <strong
+              {/* Row 1: # + Name + Tag (left) & Timestamp (right) */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.35rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', minWidth: 0, flex: 1 }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 800, color: 'var(--primary-700)', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
+                    #{index + 1}
+                  </span>
+                  <strong
+                    style={{
+                      fontSize: '0.88rem',
+                      color: 'var(--text-main)',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      minWidth: 0
+                    }}
+                    onClick={async () => {
+                      const full = await loadFullSheet(sheet);
+                      if (full) onOpenSheet(full);
+                    }}
+                  >
+                    {sheet.customerName || 'Direct Customer'}
+                  </strong>
+                  {isRoundLogSheet(sheet) && (
+                    <span
                       style={{
-                        fontSize: '0.95rem',
-                        color: 'var(--text-main)',
+                        fontSize: '0.58rem',
                         fontWeight: 800,
-                        cursor: 'pointer',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap'
-                      }}
-                      onClick={async () => {
-                        const full = await loadFullSheet(sheet);
-                        if (full) onOpenSheet(full);
+                        color: '#462f20',
+                        backgroundColor: '#f4efe6',
+                        border: '1px solid #dfd5c7',
+                        padding: '0px 4px',
+                        borderRadius: '3px',
+                        flexShrink: 0
                       }}
                     >
-                      {sheet.customerName || 'Direct Customer'}
-                    </strong>
-                    {isRoundLogSheet(sheet) && (
-                      <span
-                        style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          color: '#462f20',
-                          backgroundColor: '#f4efe6',
-                          border: '1px solid #dfd5c7',
-                          padding: '1px 5px',
-                          borderRadius: '3px'
-                        }}
-                      >
-                        Round Log &bull; {getRoundLogSheetVolume(sheet).unit}
-                      </span>
-                    )}
-                    {sheet.sheetMode === 'measurement' && (
-                      <span
-                        style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          color: '#1d4ed8',
-                          backgroundColor: '#eff6ff',
-                          border: '1px solid #bfdbfe',
-                          padding: '1px 5px',
-                          borderRadius: '3px'
-                        }}
-                      >
-                        No Price
-                      </span>
-                    )}
-                    {sheet.voucherType === 'purchase' && (
-                      <span
-                        style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          color: '#7e22ce',
-                          backgroundColor: '#f3e8ff',
-                          border: '1px solid #d8b4fe',
-                          padding: '1px 5px',
-                          borderRadius: '3px'
-                        }}
-                      >
-                        Purchase
-                      </span>
-                    )}
-                    {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
-                      <span
-                        style={{
-                          fontSize: '0.65rem',
-                          fontWeight: 800,
-                          color: '#15803d',
-                          backgroundColor: '#dcfce7',
-                          border: '1px solid #86efac',
-                          padding: '1px 5px',
-                          borderRadius: '3px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '2px'
-                        }}
-                      >
-                        ✓ Confirmed
-                      </span>
-                    )}
-                  </div>
-
-                  <div style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
-                    {sheet.referenceNumber || 'NO-REF'}
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-main)', marginTop: '0.2rem' }}>
-                    <User size={11} color="var(--primary-600)" />
-                    <span>Created by: {sheet.createdByName || '—'}</span>
-                  </div>
+                      Round
+                    </span>
+                  )}
+                  {sheet.sheetMode === 'measurement' && (
+                    <span
+                      style={{
+                        fontSize: '0.58rem',
+                        fontWeight: 800,
+                        color: '#1d4ed8',
+                        backgroundColor: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        padding: '0px 4px',
+                        borderRadius: '3px',
+                        flexShrink: 0
+                      }}
+                    >
+                      No Price
+                    </span>
+                  )}
+                  {sheet.voucherType === 'purchase' && (
+                    <span
+                      style={{
+                        fontSize: '0.58rem',
+                        fontWeight: 800,
+                        color: '#7e22ce',
+                        backgroundColor: '#f3e8ff',
+                        border: '1px solid #d8b4fe',
+                        padding: '0px 4px',
+                        borderRadius: '3px',
+                        flexShrink: 0
+                      }}
+                    >
+                      Purch
+                    </span>
+                  )}
                 </div>
 
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
-                  <Clock size={11} color="var(--primary-600)" />
+                <div style={{ fontSize: '0.64rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+                  <Clock size={9} color="var(--primary-600)" />
                   <span>{formatInvoiceTimestamp(sheet.invoiceStartedAt || sheet.createdAt) || sheet.measurementDate}</span>
                 </div>
               </div>
 
-              {/* Totals & Price Summary */}
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.35rem',
-                backgroundColor: 'var(--bg-subtle, #faf7f2)',
-                borderRadius: '8px',
-                padding: '0.45rem 0.65rem',
-                fontSize: '0.78rem',
-                fontWeight: 700
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                  <span style={{ color: 'var(--text-main)' }}>
-                    {sheet.totalEntries || 0} rows • {formatCompact(sheet.totalPieces)} pcs
+              {/* Row 2 (Full Width — never wraps): Status • Ref • Created by */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.67rem', color: 'var(--text-muted)', lineHeight: 1.15, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
+                  <span
+                    style={{
+                      fontSize: '0.6rem',
+                      fontWeight: 800,
+                      color: '#15803d',
+                      backgroundColor: '#dcfce7',
+                      border: '1px solid #86efac',
+                      padding: '0px 4px',
+                      borderRadius: '4px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '1px',
+                      flexShrink: 0
+                    }}
+                  >
+                    ✓ Confirmed
                   </span>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    {isRoundLogSheet(sheet) ? (
-                      <span style={{ color: '#231710', fontWeight: 800 }}>
-                        {formatValue(getRoundLogSheetVolume(sheet).value, 3)} {getRoundLogSheetVolume(sheet).unit}
-                      </span>
-                    ) : (
-                      <>
-                        <span style={{ color: 'var(--primary-800)', fontWeight: 800 }}>
-                          {formatValue(sheet.totalCft, 3)} CFT
-                        </span>
-                        <span style={{ color: '#6b5b4c' }}>
-                          {formatValue(sheet.totalSqft, 2)} SQFT
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div style={{
+                )}
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, flexShrink: 0 }}>
+                  {sheet.referenceNumber || 'NO-REF'}
+                </span>
+                <span style={{ color: '#cbbfb0', flexShrink: 0 }}>•</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', fontWeight: 700, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
+                  <User size={9} color="var(--primary-600)" style={{ flexShrink: 0 }} />
+                  {sheet.createdByName || '—'}
+                </span>
+              </div>
+
+              {/* Row 3 (Single horizontal bar): Metrics on left, Total on right */}
+              <div
+                className="history-mobile-card-summary"
+                style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  paddingTop: '0.3rem',
-                  borderTop: '1px dashed var(--border-light, #e8dfd3)'
-                }}>
-                  {sheet.sheetMode === 'measurement' ? (
-                    <>
-                      <span style={{ fontSize: '0.75rem', color: '#6b5b4c', fontWeight: 700 }}>
-                        Measurement Sheet
-                      </span>
-                      <span
-                        style={{
-                          fontSize: '0.72rem',
-                          fontWeight: 800,
-                          color: '#1d4ed8',
-                          backgroundColor: '#eff6ff',
-                          border: '1px solid #bfdbfe',
-                          padding: '1px 8px',
-                          borderRadius: '999px'
-                        }}
-                      >
-                        Without Price
-                      </span>
-                    </>
+                  gap: '0.35rem',
+                  backgroundColor: 'var(--bg-subtle, #faf7f2)',
+                  borderRadius: '6px',
+                  padding: '0.22rem 0.42rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <span style={{ color: 'var(--text-main)' }}>
+                    {sheet.totalEntries || 0}r • {formatCompact(sheet.totalPieces)}p
+                  </span>
+                  <span style={{ color: '#cbbfb0' }}>•</span>
+                  {isRoundLogSheet(sheet) ? (
+                    <span style={{ color: '#231710', fontWeight: 800 }}>
+                      {formatValue(getRoundLogSheetVolume(sheet).value, 2)} {getRoundLogSheetVolume(sheet).unit}
+                    </span>
                   ) : (
                     <>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700 }}>
-                        Total Price
+                      <span style={{ color: 'var(--primary-800)', fontWeight: 800 }}>
+                        {formatValue(sheet.totalCft, 3)} CFT
                       </span>
-                      <span style={{ fontSize: '0.94rem', fontWeight: 800, color: '#0f766e' }}>
-                        ₹{formatIndianCurrency(sheet.finalGrandTotal ?? sheet.proformaExportData?.finalGrandTotal ?? 0)}
-                      </span>
+                      {(sheet.totalSqft || 0) > 0 && (
+                        <span style={{ color: '#6b5b4c' }}>
+                          {formatValue(sheet.totalSqft, 1)} SQ
+                        </span>
+                      )}
                     </>
                   )}
                 </div>
+
+                {sheet.sheetMode === 'measurement' ? (
+                  <span
+                    style={{
+                      fontSize: '0.64rem',
+                      fontWeight: 800,
+                      color: '#1d4ed8',
+                      backgroundColor: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      padding: '0px 6px',
+                      borderRadius: '999px',
+                      flexShrink: 0
+                    }}
+                  >
+                    Measure
+                  </span>
+                ) : (
+                  <span style={{ fontSize: '0.84rem', fontWeight: 900, color: '#0f766e', flexShrink: 0 }}>
+                    ₹{formatIndianCurrency(sheet.finalGrandTotal ?? sheet.proformaExportData?.finalGrandTotal ?? 0)}
+                  </span>
+                )}
               </div>
 
-              {/* Actions Grid (All primary buttons uniform size; Delete stays compact) */}
+              {/* Row 4 (Single slim action strip) */}
               <div
+                className="history-mobile-card-actions"
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: '0.4rem',
-                  paddingTop: '0.2rem',
-                  alignItems: 'center'
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '3px'
                 }}
               >
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
-                  style={uniformCardBtnStyle}
+                  style={{ ...uniformCardBtnStyle, flex: 1.1, minWidth: 0 }}
                   onClick={async () => {
                     const full = await loadFullSheet(sheet);
                     if (full) onOpenSheet(full);
                   }}
                 >
-                  <ExternalLink size={13} /> Open
+                  <ExternalLink size={11} /> Open
                 </button>
 
                 {sheet.sheetMode === 'measurement' ? (
@@ -1564,26 +1559,26 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     type="button"
                     className="btn btn-secondary btn-sm"
                     title="Measurement Preview"
-                    style={{ ...uniformCardBtnStyle, color: '#1d4ed8' }}
+                    style={{ ...uniformCardBtnStyle, flex: 1, minWidth: 0, color: '#1d4ed8' }}
                     onClick={async () => {
                       const full = await loadFullSheet(sheet);
                       if (full) onOpenSheet(full, 8);
                     }}
                   >
-                    <Eye size={13} /> Preview
+                    <Eye size={11} /> Prev
                   </button>
                 ) : (
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     title="Proforma Invoice"
-                    style={{ ...uniformCardBtnStyle, color: '#059669' }}
+                    style={{ ...uniformCardBtnStyle, flex: 1, minWidth: 0, color: '#059669' }}
                     onClick={async () => {
                       const full = await loadFullSheet(sheet);
                       if (full) setProformaSheet(full);
                     }}
                   >
-                    <FileText size={13} /> Invoice
+                    <FileText size={11} /> Inv
                   </button>
                 )}
 
@@ -1591,7 +1586,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   type="button"
                   className="btn btn-secondary btn-sm"
                   title="Export PDF"
-                  style={uniformCardBtnStyle}
+                  style={{ ...uniformCardBtnStyle, flex: 0.9, minWidth: 0 }}
                   onClick={async () => {
                     const full = await loadFullSheet(sheet);
                     if (full) {
@@ -1605,102 +1600,97 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     }
                   }}
                 >
-                  <FileDown size={13} /> PDF
+                  <FileDown size={11} /> PDF
                 </button>
 
                 <button
                   type="button"
-                  className="btn btn-secondary btn-sm"
+                  className="btn btn-secondary btn-sm history-mobile-card-icon-btn"
                   title="Share PDF directly"
                   disabled={sharingId === sheet.id}
                   style={{ ...uniformCardBtnStyle, color: '#2563eb', opacity: sharingId === sheet.id ? 0.55 : 1 }}
                   onClick={() => handleSharePdf(sheet)}
                 >
-                  <Share2 size={13} /> Share
+                  <Share2 size={12} />
                 </button>
 
-                <div style={{ gridColumn: '2 / 4', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  {sheet.sheetMode === 'measurement' ? (
+                {sheet.sheetMode === 'measurement' ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    title="Print Measurement Sheet"
+                    style={{
+                      ...uniformCardBtnStyle,
+                      width: 'auto',
+                      flex: 1,
+                      minWidth: 0,
+                      color: '#ffffff',
+                      backgroundColor: '#231710',
+                      border: '1.5px solid #231710'
+                    }}
+                    onClick={async () => {
+                      const full = await loadFullSheet(sheet);
+                      if (full) {
+                        const { printMeasurementSheetPdf } = await import('../utils/exportPdf');
+                        printMeasurementSheetPdf(full, businessSettings, full.proformaExportData);
+                      }
+                    }}
+                  >
+                    <Printer size={11} />
+                    <span>Print</span>
+                  </button>
+                ) : (
+                  <>
                     <button
                       type="button"
                       className="btn btn-sm"
-                      title="Print Measurement Sheet"
+                      title="Record payment received"
                       style={{
                         ...uniformCardBtnStyle,
                         width: 'auto',
-                        flex: 1,
-                        color: '#ffffff',
-                        backgroundColor: '#231710',
-                        border: '1.5px solid #231710'
+                        flex: 0.9,
+                        minWidth: 0,
+                        color: '#231710',
+                        backgroundColor: '#f5f0e7',
+                        border: '1.25px solid #d7c7b2'
                       }}
-                      onClick={async () => {
-                        const full = await loadFullSheet(sheet);
-                        if (full) {
-                          const { printMeasurementSheetPdf } = await import('../utils/exportPdf');
-                          printMeasurementSheetPdf(full, businessSettings, full.proformaExportData);
-                        }
-                      }}
+                      onClick={() => setPaymentSheet(sheet)}
                     >
-                      <Printer size={13} />
-                      <span>Print Sheet</span>
+                      <IndianRupee size={11} />
+                      <span>Pay</span>
                     </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        title="Record payment received"
-                        style={{
-                          ...uniformCardBtnStyle,
-                          width: 'auto',
-                          padding: '0 0.65rem',
-                          color: '#231710',
-                          backgroundColor: '#f5f0e7',
-                          border: '1.5px solid #d7c7b2',
-                          flexShrink: 0
-                        }}
-                        onClick={() => setPaymentSheet(sheet)}
-                      >
-                        <IndianRupee size={13} />
-                        <span>Pay</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
-                        style={{
-                          ...uniformCardBtnStyle,
-                          width: 'auto',
-                          flex: 1,
-                          color: sheet.isConfirmed ? '#ffffff' : '#332217',
-                          backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
-                          border: sheet.isConfirmed ? '1.5px solid #15803d' : '1.5px solid #dfd5c7',
-                          boxShadow: sheet.isConfirmed ? '0 2px 6px rgba(22, 163, 74, 0.25)' : 'none'
-                        }}
-                        onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
-                      >
-                        {sheet.isConfirmed ? <CheckSquare size={13} /> : <Square size={13} />}
-                        <span>{sheet.isConfirmed ? 'Confirmed' : 'Confirm'}</span>
-                      </button>
-                    </>
-                  )}
+                    <button
+                      type="button"
+                      className="btn btn-sm history-mobile-card-icon-btn"
+                      title={sheet.isConfirmed ? "Confirmed (Buyer ready to buy) - Click to unmark" : "Mark as Confirmed (Buyer ready to buy)"}
+                      style={{
+                        ...uniformCardBtnStyle,
+                        color: sheet.isConfirmed ? '#ffffff' : '#332217',
+                        backgroundColor: sheet.isConfirmed ? '#16a34a' : '#f4efe6',
+                        border: sheet.isConfirmed ? '1.25px solid #15803d' : '1.25px solid #dfd5c7'
+                      }}
+                      onClick={() => handleToggleConfirmed(sheet.id, sheet.isConfirmed)}
+                    >
+                      {sheet.isConfirmed ? <CheckSquare size={12} /> : <Square size={12} />}
+                    </button>
+                  </>
+                )}
 
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    title="Delete"
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      padding: 0,
-                      flexShrink: 0,
-                      color: 'var(--danger-500, #dc2626)'
-                    }}
-                    onClick={() => setSheetToDelete(sheet)}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm history-mobile-card-del"
+                  title="Delete"
+                  style={{
+                    width: '26px',
+                    height: '27px',
+                    padding: 0,
+                    flexShrink: 0,
+                    color: 'var(--danger-500, #dc2626)'
+                  }}
+                  onClick={() => setSheetToDelete(sheet)}
+                >
+                  <Trash2 size={13} />
+                </button>
               </div>
             </div>
           ))}

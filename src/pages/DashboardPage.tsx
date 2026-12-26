@@ -186,7 +186,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <h1 style={{ fontSize: '1.85rem', color: '#ffffff', margin: 0 }}>
               Welcome back, {user?.id === 'hindustan-staff' ? biz.companyName : (user?.fullName || biz.companyName)}
             </h1>
-            <p style={{ margin: '0.5rem 0 0', color: '#dfd5c7', fontSize: '0.95rem', maxWidth: '580px' }}>
+            <p className="page-header-subtitle" style={{ margin: '0.5rem 0 0', color: '#dfd5c7', fontSize: '0.95rem', maxWidth: '580px' }}>
               Industrial CFT (Cubic Feet) &amp; SQFT (Square Feet) measurement platform.
               Manage lumber tallies, record sawing dimensions, and export certified reports.
             </p>
