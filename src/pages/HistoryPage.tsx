@@ -24,7 +24,8 @@ import {
   Scissors,
   Eye,
   Printer,
-  IndianRupee
+  IndianRupee,
+  Truck
 } from 'lucide-react';
 import type { MeasurementSheet, BusinessSettings } from '../types';
 import { dbService } from '../services/db';
@@ -36,6 +37,7 @@ import { ConfirmModal } from '../components/ConfirmModal';
 import { RecordPaymentModal } from '../components/RecordPaymentModal';
 import { PAYMENT_QR_BASE64 } from '../utils/paymentQrBase64';
 import { useIsMobile } from '../utils/mobileViewport';
+import { resolveEffectiveDispatchStatus } from '../utils/sheetSerialization';
 
 const ProformaInvoiceModal = lazy(() =>
   import('../components/ProformaInvoiceModal').then((m) => ({ default: m.ProformaInvoiceModal }))
@@ -88,7 +90,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [sheets, setSheets] = useState<MeasurementSheet[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterOption, setFilterOption] = useState<'all' | 'confirmed' | 'unconfirmed' | 'today' | 'week' | 'month'>('all');
+  const [filterOption, setFilterOption] = useState<'all' | 'confirmed' | 'to_dispatch' | 'dispatched' | 'unconfirmed' | 'today' | 'week' | 'month'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'cft_desc' | 'pieces_desc'>('newest');
   const [visibleLimit, setVisibleLimit] = useState<number>(30);
   const [sheetLogType, setSheetLogType] = useState<'cut' | 'round'>('cut');
@@ -237,6 +239,44 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         sending: false,
         generatingQr: false
       });
+    }
+  };
+
+  const formatShortDispatchDate = (isoDate?: string): string => {
+    if (!isoDate) return '';
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+    if (!m) return isoDate;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const monthName = months[Math.max(0, Math.min(11, parseInt(m[2], 10) - 1))];
+    return `${parseInt(m[3], 10)} ${monthName}`;
+  };
+
+  const handleToggleDispatchStatus = async (sheet: MeasurementSheet) => {
+    const currentEffective = resolveEffectiveDispatchStatus(sheet);
+    const nextStatus = currentEffective === 'pending' ? 'dispatched' : 'pending';
+    const nextDispatchedAt = nextStatus === 'dispatched' ? new Date().toISOString() : undefined;
+    const nextExpectedDate = nextStatus === 'dispatched' ? undefined : sheet.expectedDispatchDate;
+    const optimistic: MeasurementSheet = {
+      ...sheet,
+      dispatchStatus: nextStatus,
+      dispatchedAt: nextDispatchedAt,
+      expectedDispatchDate: nextExpectedDate
+    };
+    setSheets((prev) => prev.map((s) => (s.id === sheet.id ? optimistic : s)));
+    try {
+      const full = await loadFullSheet(sheet);
+      if (!full) return;
+      const updatedPayload: MeasurementSheet = {
+        ...full,
+        dispatchStatus: nextStatus,
+        dispatchedAt: nextDispatchedAt,
+        expectedDispatchDate: nextExpectedDate
+      };
+      const res = await dbService.saveSheet(updatedPayload, user?.id || 'guest');
+      setSheets((prev) => prev.map((s) => (s.id === sheet.id ? res.sheet : s)));
+      onSheetUpdated?.(res.sheet);
+    } catch {
+      setSheets((prev) => prev.map((s) => (s.id === sheet.id ? sheet : s)));
     }
   };
 
@@ -489,8 +529,10 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
 
   const activeCategorySheets = sheetLogType === 'round' ? roundSheets : cutSheets;
 
-  const { confirmedCount, pendingCount, salesCount, purchaseCount, scopedTotalCount } = useMemo(() => {
+  const { confirmedCount, toDispatchCount, dispatchedCount, pendingCount, salesCount, purchaseCount, scopedTotalCount } = useMemo(() => {
     let confirmed = 0;
+    let toDispatch = 0;
+    let dispatched = 0;
     let sales = 0;
     let purchase = 0;
     for (const s of activeCategorySheets) {
@@ -498,7 +540,11 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       if (isPurch) purchase++;
       else sales++;
       if (effectiveVoucherFilter === 'all' || (effectiveVoucherFilter === 'purchase' ? isPurch : !isPurch)) {
-        if (s.isConfirmed) confirmed++;
+        if (s.isConfirmed) {
+          confirmed++;
+          if (resolveEffectiveDispatchStatus(s) === 'pending') toDispatch++;
+          else dispatched++;
+        }
       }
     }
     const scopedTotal =
@@ -509,6 +555,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
           : sales;
     return {
       confirmedCount: confirmed,
+      toDispatchCount: toDispatch,
+      dispatchedCount: dispatched,
       pendingCount: scopedTotal - confirmed,
       salesCount: sales,
       purchaseCount: purchase,
@@ -539,6 +587,8 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
       }
 
       if (filterOption === 'confirmed') return Boolean(sheet.isConfirmed);
+      if (filterOption === 'to_dispatch') return resolveEffectiveDispatchStatus(sheet) === 'pending';
+      if (filterOption === 'dispatched') return resolveEffectiveDispatchStatus(sheet) === 'dispatched';
       if (filterOption === 'unconfirmed') return !sheet.isConfirmed;
 
       if (filterOption === 'today') {
@@ -809,6 +859,52 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 padding: '3px 9px',
                 fontSize: '0.74rem',
                 borderRadius: '20px',
+                backgroundColor: filterOption === 'to_dispatch' ? '#fef3c7' : '#f5f0e7',
+                color: filterOption === 'to_dispatch' ? '#92400e' : 'var(--text-muted)',
+                borderColor: filterOption === 'to_dispatch' ? '#f59e0b' : 'var(--border-medium)',
+                fontWeight: filterOption === 'to_dispatch' ? 800 : 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              onClick={() => {
+                setFilterOption(filterOption === 'to_dispatch' ? 'all' : 'to_dispatch');
+                setVisibleLimit(30);
+              }}
+            >
+              <Truck size={12} color={filterOption === 'to_dispatch' ? '#92400e' : 'var(--text-muted)'} />
+              To Dispatch ({toDispatchCount})
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{
+                padding: '3px 9px',
+                fontSize: '0.74rem',
+                borderRadius: '20px',
+                backgroundColor: filterOption === 'dispatched' ? '#dcfce7' : '#f5f0e7',
+                color: filterOption === 'dispatched' ? '#166534' : 'var(--text-muted)',
+                borderColor: filterOption === 'dispatched' ? '#86efac' : 'var(--border-medium)',
+                fontWeight: filterOption === 'dispatched' ? 800 : 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              onClick={() => {
+                setFilterOption(filterOption === 'dispatched' ? 'all' : 'dispatched');
+                setVisibleLimit(30);
+              }}
+            >
+              <Truck size={12} color={filterOption === 'dispatched' ? '#166534' : 'var(--text-muted)'} />
+              Dispatched ({dispatchedCount})
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{
+                padding: '3px 9px',
+                fontSize: '0.74rem',
+                borderRadius: '20px',
                 backgroundColor: filterOption === 'unconfirmed' ? '#e8dfd3' : '#f5f0e7',
                 color: filterOption === 'unconfirmed' ? '#231710' : 'var(--text-muted)',
                 borderColor: filterOption === 'unconfirmed' ? '#c8b8a4' : 'var(--border-medium)',
@@ -1049,24 +1145,41 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                         Purchase
                       </span>
                     )}
-                    {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
-                              <span
-                                style={{
-                                  fontSize: '0.65rem',
-                                  fontWeight: 800,
-                                  color: '#15803d',
-                                  backgroundColor: '#dcfce7',
-                                  border: '1px solid #86efac',
-                                  padding: '1px 5px',
-                                  borderRadius: '3px',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '2px'
-                                }}
-                              >
-                                ✓ Confirmed
-                              </span>
-                            )}
+                    {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (() => {
+                              const dStatus = resolveEffectiveDispatchStatus(sheet);
+                              const dateTag = dStatus === 'pending' ? formatShortDispatchDate(sheet.expectedDispatchDate) : '';
+                              return (
+                                <>
+                                  <span
+                                    style={{
+                                      fontSize: '0.65rem',
+                                      fontWeight: 800,
+                                      color: '#15803d',
+                                      backgroundColor: '#dcfce7',
+                                      border: '1px solid #86efac',
+                                      padding: '1px 5px',
+                                      borderRadius: '3px',
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      gap: '2px'
+                                    }}
+                                  >
+                                    ✓ Confirmed
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className={`dispatch-badge ${dStatus === 'pending' ? 'is-pending' : 'is-dispatched'}`}
+                                    title={dStatus === 'pending' ? 'Click to mark as Dispatched' : 'Click to mark as Yet to Dispatch'}
+                                    onClick={() => void handleToggleDispatchStatus(sheet)}
+                                  >
+                                    <Truck size={10} />
+                                    {dStatus === 'pending'
+                                      ? `Yet to Dispatch${dateTag ? ` • ${dateTag}` : ''}`
+                                      : 'Dispatched'}
+                                  </button>
+                                </>
+                              );
+                            })()}
                             <button
                               type="button"
                               className="btn btn-ghost btn-sm"
@@ -1441,27 +1554,25 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                 </div>
               </div>
 
-              {/* Row 2 (Full Width — never wraps): Status • Ref • Created by */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', fontSize: '0.67rem', color: 'var(--text-muted)', lineHeight: 1.15, overflow: 'hidden', whiteSpace: 'nowrap' }}>
-                {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (
-                  <span
-                    style={{
-                      fontSize: '0.6rem',
-                      fontWeight: 800,
-                      color: '#15803d',
-                      backgroundColor: '#dcfce7',
-                      border: '1px solid #86efac',
-                      padding: '0px 4px',
-                      borderRadius: '4px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '1px',
-                      flexShrink: 0
-                    }}
-                  >
-                    ✓ Confirmed
-                  </span>
-                )}
+              {/* Row 2 (Full Width — never wraps): Status • Dispatch Badge • Ref • Created by */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.28rem', fontSize: '0.66rem', color: 'var(--text-muted)', lineHeight: 1.15, overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                {sheet.isConfirmed && sheet.sheetMode !== 'measurement' && (() => {
+                  const dStatus = resolveEffectiveDispatchStatus(sheet);
+                  const dateTag = dStatus === 'pending' ? formatShortDispatchDate(sheet.expectedDispatchDate) : '';
+                  return (
+                    <button
+                      type="button"
+                      className={`dispatch-badge ${dStatus === 'pending' ? 'is-pending' : 'is-dispatched'}`}
+                      title={dStatus === 'pending' ? 'Tap to mark as Dispatched' : 'Tap to mark as Yet to Dispatch'}
+                      onClick={() => void handleToggleDispatchStatus(sheet)}
+                    >
+                      <Truck size={9} />
+                      {dStatus === 'pending'
+                        ? `To Dispatch${dateTag ? ` ${dateTag}` : ''}`
+                        : 'Dispatched'}
+                    </button>
+                  );
+                })()}
                 <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, flexShrink: 0 }}>
                   {sheet.referenceNumber || 'NO-REF'}
                 </span>

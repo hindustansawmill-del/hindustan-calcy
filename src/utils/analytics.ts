@@ -7,6 +7,7 @@ import {
   isTimberRftBilled,
   isTimberSqftBilled
 } from './calculator.js';
+import { resolveEffectiveDispatchStatus } from './sheetSerialization.js';
 
 export type AnalyticsTimeframe = 'all' | 'today' | '7d' | '30d' | 'month';
 export type PaymentStatus = 'paid' | 'partial' | 'due';
@@ -139,6 +140,11 @@ export interface AnalyticsSummary {
   paidOrdersCount: number;
   partialOrdersCount: number;
   dueOrdersCount: number;
+  toDispatchCount: number;
+  toDispatchValue: number;
+  toDispatchAdvance: number;
+  dispatchedCount: number;
+  dispatchedSalesAmount: number;
 
   // Unconfirmed / Pending Financials & Inventory
   unconfirmedTotalAmount: number;
@@ -644,6 +650,11 @@ export function computeAnalyticsSummary(
   let paidOrdersCount = 0;
   let partialOrdersCount = 0;
   let dueOrdersCount = 0;
+  let toDispatchCount = 0;
+  let toDispatchValue = 0;
+  let toDispatchAdvance = 0;
+  let dispatchedCount = 0;
+  let dispatchedSalesAmount = 0;
 
   let unconfirmedTotalAmount = 0;
   let unconfirmedProductLines = 0;
@@ -855,10 +866,22 @@ export function computeAnalyticsSummary(
     mBucket.ordersCount++;
 
     if (isConfirmed) {
+      const dispStatus = resolveEffectiveDispatchStatus(sheet);
       confirmedCount++;
       confirmedTotalAmount += payment.billTotal;
       confirmedPaidAmount += payment.paidAmount;
       confirmedDueAmount += payment.dueAmount;
+
+      if (dispStatus === 'pending') {
+        toDispatchCount++;
+        toDispatchValue += payment.billTotal;
+        toDispatchAdvance += payment.paidAmount;
+      } else {
+        dispatchedCount++;
+        if (vType === 'sales') {
+          dispatchedSalesAmount += payment.billTotal;
+        }
+      }
 
       if (payment.status === 'paid') paidOrdersCount++;
       else if (payment.status === 'partial') partialOrdersCount++;
@@ -1147,6 +1170,11 @@ export function computeAnalyticsSummary(
     paidOrdersCount,
     partialOrdersCount,
     dueOrdersCount,
+    toDispatchCount,
+    toDispatchValue: round2(toDispatchValue),
+    toDispatchAdvance: round2(toDispatchAdvance),
+    dispatchedCount,
+    dispatchedSalesAmount: round2(dispatchedSalesAmount),
     unconfirmedTotalAmount: round2(unconfirmedTotalAmount),
     unconfirmedProductLines,
     unconfirmedDistinctProducts: unconfirmedProducts.length,

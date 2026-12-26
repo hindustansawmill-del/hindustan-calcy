@@ -19,7 +19,8 @@ import {
   X,
   RefreshCw,
   Trash2,
-  IndianRupee
+  IndianRupee,
+  Truck
 } from 'lucide-react';
 import type { BusinessSettings, MeasurementSheet } from '../types';
 import { dbService } from '../services/db';
@@ -33,6 +34,7 @@ import {
   formatValue
 } from '../utils/calculator';
 import { getRoundLogSheetVolume, isRoundLogSheet } from '../utils/roundLogCalculator';
+import { resolveEffectiveDispatchStatus } from '../utils/sheetSerialization';
 import { formatIndianCurrency } from '../utils/indianNumberWords';
 import { resolveSheetPaymentSummary, type SheetPaymentSummary } from '../utils/analytics';
 
@@ -949,6 +951,32 @@ export const CustomersPage: React.FC<CustomersPageProps> = ({
                           <span style={{ fontSize: '0.64rem', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', backgroundColor: statusBadge.bg, color: statusBadge.color, border: `1px solid ${statusBadge.border}` }}>
                             {statusBadge.label}
                           </span>
+                          {isConfirmed && !isMeasurement && (() => {
+                            const dStatus = resolveEffectiveDispatchStatus(sheet);
+                            return (
+                              <button
+                                type="button"
+                                className={`dispatch-badge ${dStatus === 'pending' ? 'is-pending' : 'is-dispatched'}`}
+                                title={dStatus === 'pending' ? 'Tap to mark as Dispatched' : 'Tap to mark as Yet to Dispatch'}
+                                onClick={async () => {
+                                  const nextStatus = dStatus === 'pending' ? 'dispatched' : 'pending';
+                                  const nextDispatchedAt = nextStatus === 'dispatched' ? new Date().toISOString() : undefined;
+                                  const nextExpectedDate = nextStatus === 'dispatched' ? undefined : sheet.expectedDispatchDate;
+                                  const full = await loadFullSheet(sheet);
+                                  if (!full) return;
+                                  const res = await dbService.saveSheet(
+                                    { ...full, dispatchStatus: nextStatus, dispatchedAt: nextDispatchedAt, expectedDispatchDate: nextExpectedDate },
+                                    user?.id || 'guest'
+                                  );
+                                  setSheets((prev) => prev.map((s) => (s.id === sheet.id ? res.sheet : s)));
+                                  onSheetUpdated?.(res.sheet);
+                                }}
+                              >
+                                <Truck size={10} />
+                                {dStatus === 'pending' ? 'Yet to Dispatch' : 'Dispatched'}
+                              </button>
+                            );
+                          })()}
                           <span style={{ fontSize: '0.62rem', fontWeight: 800, padding: '1px 6px', borderRadius: '999px', backgroundColor: sheet.voucherType === 'purchase' ? '#f3e8ff' : '#ffffff', color: sheet.voucherType === 'purchase' ? '#7e22ce' : '#6b5b4c', border: `1px solid ${sheet.voucherType === 'purchase' ? '#d8b4fe' : '#dfd5c7'}` }}>
                             {sheet.voucherType === 'purchase' ? 'Purchase' : 'Sales'}
                           </span>

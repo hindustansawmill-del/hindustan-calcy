@@ -37,7 +37,8 @@ import type {
   RoundLogItem,
   PaymentModeType,
   PaymentMethodType,
-  PaymentSplitBreakdown
+  PaymentSplitBreakdown,
+  DispatchStatusType
 } from '../types';
 import { MeasurementTable } from '../components/MeasurementTable';
 import { RoundLogTable } from '../components/RoundLogTable';
@@ -203,6 +204,22 @@ function resolveInitialPaymentMode(sheet?: Partial<MeasurementSheet> | null): Pa
   if (paid > 0 && total > 0 && paid >= total - 0.01) return 'full';
   if ((sheet?.advanceAmount || 0) > 0 || paid > 0) return 'advance';
   return undefined;
+}
+
+function resolveInitialDispatchStatus(sheet?: Partial<MeasurementSheet> | null): DispatchStatusType | undefined {
+  if (sheet?.dispatchStatus === 'pending' || sheet?.dispatchStatus === 'dispatched') {
+    return sheet.dispatchStatus;
+  }
+  if (sheet?.isConfirmed && sheet?.sheetMode !== 'measurement') {
+    return 'dispatched';
+  }
+  return undefined;
+}
+
+function getTomorrowIsoDate(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function resolveInitialPaymentMethod(sheet?: Partial<MeasurementSheet> | null): PaymentMethodType {
@@ -487,6 +504,14 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>(() => resolveInitialPaymentMethod(seedSheet));
   const [paymentSplit, setPaymentSplit] = useState<PaymentSplitBreakdown>(() => resolveInitialPaymentSplit(seedSheet));
   const [splitValidationError, setSplitValidationError] = useState<string | null>(null);
+  const [dispatchStatus, setDispatchStatus] = useState<DispatchStatusType | undefined>(() =>
+    resolveInitialDispatchStatus(seedSheet)
+  );
+  const [expectedDispatchDate, setExpectedDispatchDate] = useState<string>(
+    seedSheet?.expectedDispatchDate || ''
+  );
+  const [dispatchedAt, setDispatchedAt] = useState<string | undefined>(seedSheet?.dispatchedAt);
+  const [dispatchValidationError, setDispatchValidationError] = useState<string | null>(null);
 
   // Invoice & Dispatch editable fields for Final Invoice
   const [invoiceNo, setInvoiceNo] = useState<string>(
@@ -750,6 +775,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       setPaymentMethod(resolveInitialPaymentMethod(sheetToEdit));
       setPaymentSplit(resolveInitialPaymentSplit(sheetToEdit));
       setSplitValidationError(null);
+      setDispatchStatus(resolveInitialDispatchStatus(sheetToEdit));
+      setExpectedDispatchDate(sheetToEdit.expectedDispatchDate || '');
+      setDispatchedAt(sheetToEdit.dispatchedAt);
+      setDispatchValidationError(null);
       setInvoiceNo(
         sheetToEdit.proformaExportData?.invoiceNo ||
         (sheetToEdit.referenceNumber ? sheetToEdit.referenceNumber.replace('REF-', '') : '8')
@@ -1402,6 +1431,15 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
         isMeasurementMode || !paymentMode || paymentMode === 'credit' || paymentMethod !== 'split'
           ? undefined
           : paymentSplit,
+      dispatchStatus: isMeasurementMode ? undefined : dispatchStatus,
+      expectedDispatchDate:
+        isMeasurementMode || dispatchStatus !== 'pending'
+          ? undefined
+          : (expectedDispatchDate.trim() || undefined),
+      dispatchedAt:
+        isMeasurementMode || dispatchStatus !== 'dispatched'
+          ? undefined
+          : (dispatchedAt || undefined),
       isConfirmed: isMeasurementMode ? false : isConfirmedRef.current,
       attachedFiles,
       pageOrder,
@@ -1563,6 +1601,9 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     paymentMode,
     paymentMethod,
     paymentSplit,
+    dispatchStatus,
+    expectedDispatchDate,
+    dispatchedAt,
     invoiceNo,
     eWayBillNo,
     invoiceDate,
@@ -1764,6 +1805,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
 
   const handleSaveConfirmedBill = async () => {
     if (isFinalizingStatus) return;
+    if (!dispatchStatus) {
+      setDispatchValidationError('Please select Yet to Dispatch or Dispatched before saving.');
+      return;
+    }
     if (paymentMode === 'full' && paymentMethod === 'split' && finalGrandTotal > 0 && Math.abs(splitRemainingDiff) > 0.01) {
       setSplitValidationError(
         `Cash + UPI + Bank must equal ₹${formatIndianCurrency(finalGrandTotal)} before saving.`
@@ -1776,6 +1821,7 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
       );
       return;
     }
+    setDispatchValidationError(null);
     setSplitValidationError(null);
     setIsFinalizingStatus(true);
     try {
@@ -1935,6 +1981,10 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
     setPaymentMethod('cash');
     setPaymentSplit({ ...EMPTY_PAYMENT_SPLIT });
     setSplitValidationError(null);
+    setDispatchStatus(undefined);
+    setExpectedDispatchDate('');
+    setDispatchedAt(undefined);
+    setDispatchValidationError(null);
     setVoucherType('sales');
     setWhatsAppPhoneInput('');
     setWhatsAppRedirectInfo(null);
@@ -3660,6 +3710,78 @@ export const CalculatorPage: React.FC<CalculatorPageProps> = ({
                     <span style={{ fontSize: '0.7rem', fontWeight: 700 }}>Balance due</span>
                     <strong style={{ fontSize: '0.94rem', fontWeight: 900 }}>₹{formatIndianCurrency(remainingPayableAmount)}</strong>
                   </div>
+                </div>
+
+                {/* Compulsory Dispatch Status Selector: Yet to Dispatch | Dispatched */}
+                <div
+                  className={`calc-dispatch-box ${dispatchValidationError ? 'has-error' : ''}`}
+                >
+                  <div className="calc-dispatch-header">
+                    <span className="calc-dispatch-title">
+                      <Truck size={13} />
+                      Dispatch Status <span className="calc-dispatch-req">*</span>
+                    </span>
+                    {!dispatchStatus && (
+                      <span className="calc-dispatch-hint">Select required</span>
+                    )}
+                  </div>
+                  <div className="calc-dispatch-grid">
+                    <button
+                      type="button"
+                      className={`calc-dispatch-btn is-pending ${dispatchStatus === 'pending' ? 'active' : ''}`}
+                      onClick={() => {
+                        setDispatchStatus('pending');
+                        setDispatchedAt(undefined);
+                        setDispatchValidationError(null);
+                      }}
+                    >
+                      <Clock size={14} />
+                      <span>Yet to Dispatch</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`calc-dispatch-btn is-dispatched ${dispatchStatus === 'dispatched' ? 'active' : ''}`}
+                      onClick={() => {
+                        setDispatchStatus('dispatched');
+                        setDispatchedAt((prev) => prev || new Date().toISOString());
+                        setExpectedDispatchDate('');
+                        setDispatchValidationError(null);
+                      }}
+                    >
+                      <CheckCircle size={14} />
+                      <span>Dispatched</span>
+                    </button>
+                  </div>
+
+                  {dispatchStatus === 'pending' && (
+                    <div className="calc-dispatch-date-row">
+                      <label htmlFor="expected-dispatch-date" className="calc-dispatch-date-label">
+                        Dispatch date
+                      </label>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+                        <button
+                          type="button"
+                          className={`calc-dispatch-chip ${expectedDispatchDate === getTomorrowIsoDate() ? 'active' : ''}`}
+                          onClick={() => setExpectedDispatchDate(getTomorrowIsoDate())}
+                        >
+                          Tomorrow
+                        </button>
+                        <input
+                          id="expected-dispatch-date"
+                          type="date"
+                          className="calc-dispatch-date-input"
+                          value={expectedDispatchDate}
+                          onChange={(e) => setExpectedDispatchDate(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {dispatchValidationError && (
+                    <div className="calc-split-notice is-error" style={{ marginTop: '0.2rem' }}>
+                      {dispatchValidationError}
+                    </div>
+                  )}
                 </div>
 
                 {splitValidationError && (

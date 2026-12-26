@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   TrendingUp,
+  Truck,
   UserCheck,
   Users,
   X
@@ -550,6 +551,52 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
               </div>
             )}
           </div>
+
+          {summary.toDispatchCount > 0 && (
+            <div
+              className="card"
+              style={{
+                padding: '0.68rem 0.9rem',
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)',
+                border: '1px solid #f59e0b',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.5rem'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0 }}>
+                <span
+                  style={{
+                    width: '30px',
+                    height: '30px',
+                    borderRadius: '8px',
+                    backgroundColor: '#f59e0b',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}
+                >
+                  <Truck size={16} />
+                </span>
+                <div>
+                  <div style={{ fontSize: '0.82rem', fontWeight: 800, color: '#92400e' }}>
+                    Yet to Dispatch ({summary.toDispatchCount} {summary.toDispatchCount === 1 ? 'order' : 'orders'})
+                  </div>
+                  <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#a16207' }}>
+                    Order value ₹{formatIndianCurrency(summary.toDispatchValue)} • Advance held ₹{formatIndianCurrency(summary.toDispatchAdvance)} (excluded from completed sales until dispatched)
+                  </div>
+                </div>
+              </div>
+              <div style={{ fontSize: '0.76rem', fontWeight: 800, color: '#166534', backgroundColor: '#dcfce7', border: '1px solid #86efac', borderRadius: '999px', padding: '0.22rem 0.65rem', whiteSpace: 'nowrap' }}>
+                Dispatched Sales: ₹{formatIndianCurrency(summary.dispatchedSalesAmount)}
+              </div>
+            </div>
+          )}
 
           {/* Hero KPI Grid */}
           <div

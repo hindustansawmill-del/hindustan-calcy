@@ -172,6 +172,7 @@ export interface SheetDiscount {
 
 export type PaymentModeType = 'full' | 'advance' | 'credit';
 export type PaymentMethodType = 'cash' | 'upi' | 'bank' | 'split';
+export type DispatchStatusType = 'pending' | 'dispatched';
 
 export interface PaymentSplitBreakdown {
   cash: number;
@@ -232,6 +233,9 @@ export interface MeasurementSheet {
   paymentSplit?: PaymentSplitBreakdown;
   paymentUpdatedAt?: string;
   paymentNote?: string;
+  dispatchStatus?: DispatchStatusType;
+  expectedDispatchDate?: string;
+  dispatchedAt?: string;
   proformaExportData?: Record<string, any>;
   attachedFiles?: MeasurementSheetAttachment[];
   pageOrder?: string[];

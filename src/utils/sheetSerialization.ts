@@ -1,4 +1,5 @@
 import type {
+  DispatchStatusType,
   MeasurementItem,
   MeasurementSheet,
   MeasurementSheetAttachment,
@@ -44,6 +45,26 @@ function sanitizePaymentMethod(method: unknown): PaymentMethodType | undefined {
   return method === 'cash' || method === 'upi' || method === 'bank' || method === 'split'
     ? method
     : undefined;
+}
+
+export function sanitizeDispatchStatus(status: unknown): DispatchStatusType | undefined {
+  return status === 'pending' || status === 'dispatched' ? status : undefined;
+}
+
+/**
+ * Single source of truth for effective dispatch status:
+ * - Unconfirmed or measurement-only sheets -> undefined
+ * - Explicitly saved 'pending' -> 'pending' (Yet to Dispatch)
+ * - Explicitly saved 'dispatched' OR legacy confirmed sheets without dispatchStatus -> 'dispatched'
+ */
+export function resolveEffectiveDispatchStatus(sheet?: {
+  isConfirmed?: boolean;
+  sheetMode?: string;
+  dispatchStatus?: DispatchStatusType | string;
+} | null): DispatchStatusType | undefined {
+  if (!sheet || !sheet.isConfirmed || sheet.sheetMode === 'measurement') return undefined;
+  if (sheet.dispatchStatus === 'pending') return 'pending';
+  return 'dispatched';
 }
 
 function sanitizePaymentSplit(raw: unknown): PaymentSplitBreakdown | undefined {
@@ -620,6 +641,9 @@ export function sanitizeAndComputeSheet(
     paymentSplit: isMeasurementOnly ? undefined : sanitizePaymentSplit(sheet.paymentSplit),
     paymentUpdatedAt: sheet.paymentUpdatedAt?.trim() || undefined,
     paymentNote: sheet.paymentNote?.trim() || undefined,
+    dispatchStatus: isMeasurementOnly ? undefined : sanitizeDispatchStatus(sheet.dispatchStatus),
+    expectedDispatchDate: isMeasurementOnly ? undefined : (sheet.expectedDispatchDate?.trim() || undefined),
+    dispatchedAt: isMeasurementOnly ? undefined : (sheet.dispatchedAt?.trim() || undefined),
     proformaExportData: sheet.proformaExportData,
     attachedFiles: sanitizeAttachedFiles(sheet.attachedFiles),
     pageOrder: sanitizePageOrder(sheet.pageOrder),
@@ -709,6 +733,9 @@ export function buildSheetMetaPayload(sheet: MeasurementSheet): Record<string, a
     paymentSplit: sheet.paymentSplit,
     paymentUpdatedAt: sheet.paymentUpdatedAt,
     paymentNote: sheet.paymentNote,
+    dispatchStatus: sheet.dispatchStatus,
+    expectedDispatchDate: sheet.expectedDispatchDate,
+    dispatchedAt: sheet.dispatchedAt,
     attachedFiles: sheet.attachedFiles,
     pageOrder: sheet.pageOrder,
     isImported: Boolean(sheet.isImported),
@@ -1016,6 +1043,9 @@ export function hydrateMeasurementSheetFromRow(
     paymentSplit: sanitizePaymentSplit(meta?.paymentSplit ?? localSheet?.paymentSplit),
     paymentUpdatedAt: meta?.paymentUpdatedAt || localSheet?.paymentUpdatedAt,
     paymentNote: meta?.paymentNote || localSheet?.paymentNote,
+    dispatchStatus: sanitizeDispatchStatus(meta?.dispatchStatus ?? localSheet?.dispatchStatus),
+    expectedDispatchDate: meta?.expectedDispatchDate || localSheet?.expectedDispatchDate,
+    dispatchedAt: meta?.dispatchedAt || localSheet?.dispatchedAt,
     proformaExportData,
     attachedFiles,
     pageOrder,

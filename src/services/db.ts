@@ -428,6 +428,15 @@ export const dbService = {
             paymentUpdatedAt: existingLocal.paymentUpdatedAt,
             paymentNote: existingLocal.paymentNote
           }
+        : {}),
+      ...(sheetData.sheetMode !== 'measurement' &&
+      sheetData.dispatchStatus === undefined &&
+      existingLocal?.dispatchStatus !== undefined
+        ? {
+            dispatchStatus: existingLocal.dispatchStatus,
+            expectedDispatchDate: sheetData.expectedDispatchDate ?? existingLocal.expectedDispatchDate,
+            dispatchedAt: sheetData.dispatchedAt ?? existingLocal.dispatchedAt
+          }
         : {})
     };
     const sanitized = sanitizeAndComputeSheet(normalizedInput, userId);
